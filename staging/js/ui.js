@@ -349,6 +349,11 @@ const UI = {
               this.showCgt23DraftPicker(finish); // CGT48 引援窗（本部与各分团各一人，必须完成）
               return;
             }
+            if (ch.pickMode === "yx24pick") {
+              this.closeModal();
+              this.showYx24Picker(finish);       // 2024 游学计划：预备生兼任 BEJ48 拍板窗（必须完成）
+              return;
+            }
             if (ch.pickMode === "ge20branch1") {
               this.closeModal();
               this.showGe20Branch1Picker(finish); // 2020总选新机制：分团TOP1兼任本部安排窗
@@ -535,6 +540,7 @@ const UI = {
     } catch (e) { info = null; }
     const eraName = info && info.era === "2027" ? "大河新篇"
       : info && info.era === "2026" ? "革新征程"
+      : info && info.era === "2024" ? "焕新"
       : info && info.era === "2023" ? "交棒"
       : info && info.era === "2022" ? "元宇宙"
       : info && info.era === "2021" ? "春潮"
@@ -698,11 +704,13 @@ const UI = {
   startPrologue() {
     const name = this.$("input-name").value.trim();
     if (!name) { this.toast("先写下你的名字吧"); return; }
-    const FAST = ["2017", "2018", "2019", "2020", "2021", "2022", "2027"];
+    /* 快速通道：开局前补选影响当年的关键决策（缺失决策按史实默认），再伪造年末实况交接
+       （2023 在列——与 showStart 的 FAST_YEARS / showFastEraMenu 的 INFO 对齐，漏列=选 2023 后
+       「请选择一个开局年代」无法开局，2026-XX 修复） */
+    const FAST = ["2017", "2018", "2019", "2020", "2021", "2022", "2023", "2027"];
     if (this._pickedEra !== "2016" && this._pickedEra !== "2026" && FAST.indexOf(this._pickedEra) < 0) {
       this.toast("请选择一个开局年代"); return;
     }
-    /* 快速通道：开局前补选影响当年的关键决策（缺失决策按史实默认），再伪造年末实况交接 */
     if (FAST.indexOf(this._pickedEra) >= 0) {
       const era = this._pickedEra;
       this.showFastTrackChoices(era, name, choices => {
@@ -984,6 +992,7 @@ const UI = {
     /* 按 era 取对应序章（2016 任职会议 / 2017 本部新章 / 2018 星阵重列 / 2019 双岸 / 2026 临危受命 / 2027 年度决策会议） */
     const pro = Game.st.era === "2027" ? STORY.prologue27
       : Game.st.era === "2026" ? STORY.prologue26
+      : Game.st.era === "2024" ? STORY.prologue24
       : Game.st.era === "2023" ? STORY.prologue23
       : Game.st.era === "2022" ? STORY.prologue22
       : Game.st.era === "2021" ? STORY.prologue21
@@ -1711,6 +1720,84 @@ const UI = {
       return;
     }
 
+    /* ============ 2024 线（焕新）：主线看板 ============ */
+    if (st.era === "2024") {
+      const mkCard = (name, tag, tagCls, body) => {
+        const c = this.el("div", "quest-card");
+        const head = this.el("div", "quest-head", this.el("span", "quest-name", name));
+        head.appendChild(this.el("span", "quest-tag " + tagCls, tag));
+        c.appendChild(head);
+        if (body) c.appendChild(body);
+        return c;
+      };
+      const dots = (n, cur) => {
+        const d = this.el("div", "quest-progress");
+        for (let i = 1; i <= n; i++) d.appendChild(this.el("div", "p-dot" + (cur >= i ? " on" : "")));
+        return d;
+      };
+      /* 经济态势 */
+      box.appendChild(mkCard("经济态势 · 融资到位", "王陶体制", "q-open",
+        this.el("div", "quest-detail", "陶莺主持台前、王婧退居幕后——子杰的融资到位，董事会组建之年"
+          + (st.flags.virt23Done ? "；虚拟常态化每月+" + (STORY.VIRT23_INCOME || 8) + "万" : "")
+          + (st.flags.cgt23Open ? "；成都丝芭每月+" + (STORY.CGT23_INCOME || 15) + "万" : "")
+          + (st.flags.hx24Done ? "；猎星少女每月+" + (STORY.HX24_INCOME || 6) + "万" : "")
+          + (st.flags.aw9Shop21Done ? "；电商常态化每月+15万" : ""))));
+      /* 主线一 董事会组建 */
+      box.appendChild(mkCard("主线一 · 董事会组建", st.flags.board24Done ? "✔ 已成席" : "进行中", st.flags.board24Done ? "q-done" : "q-open",
+        this.el("div", "quest-detail", st.flags.board24Done
+          ? "✔ 董事推荐名单过会：" + (st.decisions.board24 || []).join("、")
+          : "融资到位——推荐名额按章程：基础 1 人；兼任任意分团 +1；原创路线 +1。当前可推荐 " + (STORY.board24Seats ? STORY.board24Seats(st) : 3) + " 人入董事会（行动「董事会组建」）")));
+      /* 主线二 猎星少女（4 场月度比拼 → 获胜队伍点将首发） */
+      box.appendChild(mkCard("主线二 · 元宇宙推进（猎星少女）", st.flags.hx24Done ? "✔ 已成团" : "进行中", st.flags.hx24Done ? "q-done" : "q-open",
+        this.el("div", "quest-detail", st.flags.hx24Done
+          ? "✔ 首发成团：" + (st.decisions.hx24 || []).join("、") + "（每月+" + (STORY.HX24_INCOME || 6) + "万）"
+          : (st.hx24 && st.hx24.winner)
+            ? "★四场比拼收官，获胜队伍：「" + st.hx24.winner + "」——点将五人作为首发成员"
+            : "拍板后共 4 个月：每月选一支队伍（本部/分团，成员>5人）出战比拼（" + (st.hx24 ? st.hx24.rounds.length : 0) + "/4 场）\n比拼因素：队伍磨合度、成员人气总和、成员与总监羁绊总和、成员MC值总和——得分最高的出战队伍获胜")));
+      /* 主线三 最佳拍档收官季 + 总选恢复传统 */
+      const bBp24 = this.el("div", "");
+      bBp24.appendChild(this.el("div", "quest-detail", st.bp24.done ? "✔ 收官特辑已播出（综艺体面收官）" : "综艺两段：收官季立项 → 收官特辑录制"));
+      if (!st.bp24.done) bBp24.appendChild(dots(2, st.bp24.stage));
+      box.appendChild(mkCard("主线三 · 最佳拍档收官季", st.bp24.done ? "✔ 已收官" : "进行中", st.bp24.done ? "q-done" : "q-open", bBp24));
+      const bGe24 = this.el("div", "");
+      bGe24.appendChild(this.el("div", "quest-detail",
+        "总选恢复传统模式 · 青春盛典（8月开榜）　|　" + (st.geDone ? "开榜 ✔（第一名：" + (st.geResult && st.geResult.top1 || "——") + "）" : "8月开榜")
+        + "　|　" + (st.rtDone ? "金曲大赏 ✔（" + st.rtScore + "/100）" : "金曲大赏 12月")));
+      if (!st.geDone || !st.rtDone) {
+        if (!st.geDone) {
+          const bar24ge = this.el("div", "mc-bar pop"); bar24ge.innerHTML = "<i style=\"width:" + st.gePlan + "%\"></i>";
+          bGe24.appendChild(this.el("div", "mc-bar-label", [this.el("span", "", "年度活动筹备度"), this.el("span", "", st.gePlan + "/100")]));
+          bGe24.appendChild(bar24ge);
+        }
+        if (!st.rtDone) {
+          const bar24rt = this.el("div", "mc-bar bond"); bar24rt.innerHTML = "<i style=\"width:" + st.rtPlan + "%\"></i>";
+          bGe24.appendChild(this.el("div", "mc-bar-label", [this.el("span", "", "金曲大赏筹备度"), this.el("span", "", st.rtPlan + "/100")]));
+          bGe24.appendChild(bar24rt);
+        }
+      }
+      box.appendChild(mkCard("主线三' · 总选恢复传统",
+        st.geDone && st.rtDone ? "✔ 双活动收官" : "进行中", st.geDone && st.rtDone ? "q-done" : "q-open", bGe24));
+      /* 主线四 年度活动策划 */
+      const bAct24 = this.el("div", "");
+      bAct24.appendChild(this.el("div", "quest-detail", st.act24.done ? "✔ 去年TOP16巡演收官（年度活动模板立住）" : "三步：与陶莺谈话·总选章程改革拍板 → 方案定稿 → 去年TOP16巡演落地"));
+      if (!st.act24.done) bAct24.appendChild(dots(3, st.act24.stage));
+      box.appendChild(mkCard("主线四 · 年度活动策划", st.act24.done ? "✔ 已落地" : "进行中", st.act24.done ? "q-done" : "q-open", bAct24));
+      /* 主线五 AIGC 探索 */
+      const bAigc = this.el("div", "");
+      bAigc.appendChild(this.el("div", "quest-detail", st.aigc24.done ? "✔ 储备白皮书已定稿（移交 2025 规划）" : "三段：行业调研 → 内部试点 → 储备评估（明年发展方向）"));
+      if (!st.aigc24.done) bAigc.appendChild(dots(3, st.aigc24.stage));
+      box.appendChild(mkCard("主线五 · AIGC 探索", st.aigc24.done ? "✔ 已探路" : "进行中", st.aigc24.done ? "q-done" : "q-open", bAigc));
+      /* 延续：成都丝芭（now 未开幕：2023 跨年 / 自动立项；两年期限最后一年） */
+      if (st.decisions.cgt23Plan === "now" && !st.flags.cgt23Open) {
+        const bCg24 = this.el("div", "");
+        bCg24.appendChild(this.el("div", "quest-detail", "两年期限最后一年：立项签约 → 场馆建设 → 开业筹备（开幕后每月+" + (STORY.CGT23_INCOME || 15) + "万）"));
+        bCg24.appendChild(dots(3, st.cgt23.stage));
+        box.appendChild(mkCard("延续 · 成都丝芭", "两年期限", "q-open", bCg24));
+      }
+      this.renderActions();
+      return;
+    }
+
     /* ============ 2023 线（交棒）：主线看板 ============ */
     if (st.era === "2023") {
       const mkCard = (name, tag, tagCls, body) => {
@@ -2287,6 +2374,9 @@ const UI = {
     if (res.tone === "layoff17Pick") { this.showLayoff17Picker(res.names); return; }
     /* 【2021】成员精简补偿拍板：弹支付/不支付窗，落地在 Game.applyLayoff21(names, pay) */
     if (res.tone === "layoff21Pick") { this.showLayoff21Picker(res.names); return; }
+    /* 【2024·游学计划（用户口径 2026-XX）】预备生兼任 BEJ48 拍板：弹选将窗（去向：
+       BEJ48 建制队伍/预备生），落地在 Game.applyYx24(dst) */
+    if (res.tone === "yx24pick") { this.showYx24Picker(); return; }
     /* 【全线通用】公演站位调整：先弹队伍选择窗，选队后进入站位编辑窗 */
     if (res.tone === "stageTeamPick") { this.showStageTeamPicker(); return; }
     if (res.tone === "stageEdit") { this.showStageEditor(res.team); return; }
@@ -2323,6 +2413,11 @@ const UI = {
     if (res.tone === "dqfinePick") { this.showDqFinePicker(); return; }
     /* 【2023 延续】二期生延迟安置（gen2Defer23 池）逐人拍板窗；落地在 Game.applyGen223 */
     if (res.tone === "pickGen223") { this.showGen223Picker(); return; }
+    /* 【2024 主线一】董事会组建·推荐窗（多选 3 人）；落地在 Game.applyBoard24 */
+    if (res.tone === "board24pick") { this.showBoard24Picker(); return; }   // 董事会推荐窗（名额随兼任/当年放弃日方扶持独立运营变动）
+    /* 【2024 主线二】猎星少女·点将窗（多选 5 人）；落地在 Game.applyHx24 */
+    if (res.tone === "hx24team") { this.showHx24TeamPicker(); return; }   // 猎星少女·月度比拼选队窗
+    if (res.tone === "hx24pick") { this.showHx24Picker(); return; }   // 猎星少女·获胜队伍首发点将窗
     /* TEB48 派遣移籍决定（2019 主线①第四段）：弹 0~5 人可选点将窗 */
     if (res.tone === "pickTeb19") { this.showTeb19Picker(); return; }
     /* 选秀派遣点将（2018）：弹十一人点将窗（葛佳慧承诺自动占位） */
@@ -2356,6 +2451,7 @@ const UI = {
       this.playScene(res.vn, () => {
         this.renderGame();
         if (res.tone === "pickCity") this.showCityPicker();
+        else if (res.tone === "act24reform") this.showAct24ReformPick();   // 【2024 主线四】谈话后总选章程必拍板
         else if (res.text) this.toast(res.text);
       });
       return;
@@ -3409,6 +3505,39 @@ const UI = {
     this.modal(c);   // 不给关闭按钮——必须完成引援名单
   },
 
+  /* 【2024·游学计划（用户口径 2026-XX）】预备生兼任 BEJ48 拍板窗：为待拍板的本部预备生
+     选择兼任去向（BEJ48 建制队伍按卡面实况 branchLabel / BEJ48 预备生）。默认去向=
+     BEJ48 预备生（低点击量规范：只点需编入建制队伍的成员）；正式队伍调动后不得超限 20
+     （落地时 Game.applyYx24 兑底：建制队不在册或超限自动落预备生）。兼任不调动，保留
+     本部在籍，经 memberConcurTeam 可入 BEJ48 公演站位名单。调用方：3月事件 pickMode
+     yx24pick 与行动区 yx24（res.tone yx24pick）。 */
+  showYx24Picker(onDone) {
+    const st = Game.st;
+    const pend = st.flags.yx24Pending || [];
+    const pool = pend.map(nm => st.members.find(m => m.name === nm)).filter(m => m && (m.status === "active" || m.status === "branch"));
+    /* BEJ48 建制队伍按实况（branchLabel ≠ 预备生的在册 BEJ48 卡），无则仅预备生可选 */
+    const labels = [];
+    for (const m of st.members) {
+      if (m.branchTeam === "BEJ48" && m.status === "branch" && m.branchLabel && m.branchLabel !== "预备生" && labels.indexOf(m.branchLabel) < 0) labels.push(m.branchLabel);
+    }
+    const teams = labels.map(lb => ({ key: lb, label: "兼任 " + lb + "（≤20）", cls: "" }));
+    teams.push({ key: "预备生", label: "兼任 BEJ48 预备生", cls: "" });
+    this.showTeamAssignPicker({
+      title: "游学计划 · 兼任拍板",
+      sub: "本部预备生兼任 BEJ48 加速历练（点击卡片循环切换去向；默认兼任 BEJ48 预备生，只需点击需编入建制队伍的成员——正式队伍调动后不得超限 20，无建制队可接收时兼任预备生）；兼任不调动，保留本部在籍，可入 BEJ48 公演站位名单",
+      pool: pool,
+      teams: teams,
+      defaultKey: "预备生",
+      confirmLabel: "游学名单敲定 →",
+      onConfirm: dst => {
+        const res = Game.applyYx24(dst);
+        this.renderGame();
+        this.toast(res.text);
+        if (onDone) onDone();
+      },
+    });
+  },
+
   /* 电商女团浪彩少女AW9 预备役点将窗（2020·9月事件①）：全团在册（本部/分团）、
      非殿堂、未属 AW9 者可选九人；落地在 engine.setAW9Reserve（含史实成员自动挂载） */
   /* 【全线通用·战略重组】①目标队选择窗（人数<10 的队伍） */
@@ -3965,6 +4094,138 @@ const UI = {
       confirmLabel: "合约名单敲定 →",
       onConfirm: dst => {
         const res = Game.doAction("gen223", dst);
+        this.renderGame();
+        this.toast(res.text);
+      },
+    });
+  },
+
+  /* 【2024 总选改革·章程拍板窗（主线四第一步谈话后，必拍板：无取消按钮）】
+     三选一落地在 Game.applyGeReform24（decisions.geReform24 幂等卫兵）。 */
+  showAct24ReformPick() {
+    const c = this.card("总选改革 · 章程拍板",
+      "与陶莺谈下来的方案落在了章程修订案上——刀怎么落，你定。三选一：\n\n"
+      + "① 改为移籍 IDFT：总选名次最末十位移籍IDFT训练生池，停发工资直到重新升格——新人不豁免；\n"
+      + "② 改为移籍 IDFT（新人豁免）：同上，但出道不足一年者留一年成长期；\n"
+      + "③ 同意末位淘汰：按《末位淘汰机制》季度评审执行（同 2026 年口径，评审选项不含移籍），总选开榜夜不再另行末位移籍。\n\n"
+      + "（三案均含：连霸/累计两届第一可选不升堂转任总团长；第66~49位公布名字不公布票数并兑现人气奖励。）");
+    const grid = this.el("div", "modal-choices");
+    const mk = (label, hint, kind) => {
+      const b = this.el("button", "vn-choice", "");
+      b.innerHTML = "<b>" + label + "</b>　<span style=\"font-size:12px;color:var(--text-dim)\">" + hint + "</span>";
+      b.onclick = () => {
+        this.closeModal();
+        const res = Game.applyGeReform24(kind);
+        this.renderGame();
+        this.toast(res.text);
+      };
+      grid.appendChild(b);
+    };
+    mk("① 改为移籍 IDFT（不含新人豁免）", "末位十人全体移籍，新人也不例外", "idftAll");
+    mk("② 改为移籍 IDFT（含新人豁免）", "新人留一年成长期，其余末位十人移籍", "idftSpare");
+    mk("③ 同意末位淘汰", "季度评审落地（无移籍选项），开榜夜不动名册", "elim");
+    c.appendChild(grid);
+    this.modal(c);   // 不给关闭按钮——章程必须拍板
+  },
+
+  /* 【2024 主线一】董事会组建·推荐窗（多选 N 人，名额 STORY.board24Seats(st)：
+     基础 1；兼任任意分团 +1；原创路线 +1；候选池按 gate 过滤在席者）。
+     落地在 Game.applyBoard24。低点击量设计：点选即高亮，满名额确认键亮起——一键确认。 */
+  showBoard24Picker() {
+    const st = Game.st;
+    const pool = (STORY.BOARD24_POOL || []).filter(p => !p.gate || p.gate(st));
+    const need = STORY.board24Seats ? STORY.board24Seats(st) : 3;
+    const picked = {};
+    const c = this.card("董事会组建 · 推荐 " + need + " 人",
+      "融资到位，公司要有像样的董事会——推荐名额按章程：基础 1 人；兼任任意分团 +1；原创路线 +1。\n"
+      + "候选人与入职加成如下，点选 " + need + " 人后确认：\n"
+      + pool.map(p => "· " + p.name + "（" + p.role + "）：" + p.d).join("\n"));
+    const grid = this.el("div", "pick-grid");
+    const confirmBtn = this.el("button", "btn btn-primary modal-close", "推荐名单过会 →（已选 0/" + need + "）");
+    confirmBtn.disabled = true;
+    const refresh = () => {
+      const n = Object.keys(picked).length;
+      confirmBtn.textContent = "推荐名单过会 →（已选 " + n + "/" + need + "）";
+      confirmBtn.disabled = n !== need;
+    };
+    for (const p of pool) {
+      const b = this.el("button", "pick-btn", "");
+      b.innerHTML = p.name + '<span class="pb-team">' + p.role + " · " + p.d + "</span>";
+      b.onclick = () => {
+        if (picked[p.name]) { delete picked[p.name]; b.classList.remove("on"); }
+        else if (Object.keys(picked).length < need) { picked[p.name] = true; b.classList.add("on"); }
+        refresh();
+      };
+      grid.appendChild(b);
+    }
+    c.appendChild(grid);
+    confirmBtn.onclick = () => {
+      this.closeModal();
+      const res = Game.doAction("board24", { picked: Object.keys(picked) });
+      this.renderGame();
+      this.toast(res.text);
+    };
+    c.appendChild(confirmBtn);
+    const cancel = this.el("button", "btn btn-ghost modal-close", "再考虑一下（不消耗行动）");
+    cancel.onclick = () => this.closeModal();
+    c.appendChild(cancel);
+    this.modal(c);
+  },
+
+  /* 【2024 主线二·用户口径 2026-XX】猎星少女·月度比拼选队窗（单选一队即出战，
+     低点击量：每月一场，点队伍按钮直接出战；落地在 Game.hx24RecordRound）。
+     候选：本部/分团在册队伍（成员>5 人）；每队展示四项比拼因素与预计得分。 */
+  showHx24TeamPicker() {
+    const st = Game.st;
+    const h = st.hx24 || { rounds: [] };
+    const teams = Game.hx24EligibleTeams(st);
+    const c = this.card("猎星少女 · 月度比拼（第 " + (h.rounds.length + 1) + "/4 场 · " + st.month + "月）",
+      "拍板后连续四个月，每月选一支队伍出战一场（本部/分团均可，成员需大于 5 人）；四场必须用四支不同的队伍。\n"
+      + "比拼因素：队伍磨合度、成员人气总和、成员与总监羁绊总和、成员MC值总和。\n"
+      + "四场打完，得分最高的出战队伍获胜——首发五人从获胜队伍里点。\n"
+      + (h.rounds.length
+        ? "已出战：" + h.rounds.map(r => r.month + "月 " + r.team + " " + r.score + " 分").join("；") + "\n"
+        : ""));
+    const grid = this.el("div", "pick-grid");
+    for (const k of teams) {
+      const f = Game.hx24TeamFactors(st, k);
+      const roster = Game.teamRoster(st, k);
+      const used = h.rounds.some(r => r.team === k);
+      const b = this.el("button", "pick-btn", "");
+      b.innerHTML = (k.length <= 3 ? "Team " + k : k)
+        + '<span class="pb-team">' + roster.length + " 人 · 磨合 " + f.chem + " · 人气 " + f.pop + " · 羁绊 " + f.bond + " · MC " + f.mc + " → 得分 " + f.score + (used ? " · ✔ 已出战（本届不可重复）" : "") + "</span>";
+      b.onclick = () => {
+        if (used) return;   // 本届已出战：按钮禁用兑底（disabled 同口径）
+        this.closeModal();
+        const res = Game.doAction("hx24", { team: k });
+        this.renderGame();
+        this.toast(res.text);
+      };
+      grid.appendChild(b);
+    }
+    c.appendChild(grid);
+    const cancel = this.el("button", "btn btn-ghost modal-close", "再考虑一下（不消耗行动）");
+    cancel.onclick = () => this.closeModal();
+    c.appendChild(cancel);
+    this.modal(c);
+  },
+
+  /* 【2024 主线二】猎星少女·获胜队伍首发点将窗（多选 5 人；showMultiPick 批量选择）。
+     候选：获胜队伍在册成员（active/branch，非殿堂），成员保留原队仅备注登记。 */
+  showHx24Picker() {
+    const st = Game.st;
+    const win = st.hx24 && st.hx24.winner;
+    const pool = st.members
+      .filter(m => (m.status === "active" || m.status === "branch") && !m.hall && Game.teamKeyOf(m) === win)
+      .sort((a, b) => (b.pop || 0) - (a.pop || 0));
+    this.showMultiPick({
+      title: "猎星少女 · 从获胜队伍（" + win + "）点将 " + (STORY.HX24_SEATS || 5) + " 人首发",
+      sub: "四场比拼收官，获胜队伍：「" + win + "」——首发成员保留原队（备注登记），成团后每月收入+" + (STORY.HX24_INCOME || 6) + " 万",
+      pool: pool, count: STORY.HX24_SEATS || 5,
+      confirmLabel: "成团首播 →",
+      cardInfo: m => (m.status === "branch" ? (m.branchTeam || "") + " · " : m.team + " · ") + "人气" + (m.pop || 0) + " 羁绊" + (m.bond || 0),
+      onConfirm: ids => {
+        const res = Game.doAction("hx24", { memberIds: ids });
         this.renderGame();
         this.toast(res.text);
       },
@@ -5334,6 +5595,12 @@ const UI = {
 
   onMonthEnd() {
     const st = Game.st;
+    /* 【2024 主线二·底线月份】比拼未满场次时不允许过月（endMonth 引擎层另有兑底） */
+    const hxBlock = Game.hx24DeadlineBlock ? Game.hx24DeadlineBlock() : null;
+    if (hxBlock) { this.toast(hxBlock); return; }
+    /* 【2024 主线四·总选月门禁】主线④第一步未完成不允许推进到总选月（endMonth 兑底另有） */
+    const talkGate = Game.ge24TalkGate ? Game.ge24TalkGate() : null;
+    if (talkGate) { this.toast(talkGate); return; }
     if (st.ap > 0 && !confirm("本月还有 " + st.ap + " 点行动力，确定提前进入月末结算？")) return;
     const steps = Game.endMonth();
     this.playSteps(steps, () => {
@@ -5467,6 +5734,7 @@ const UI = {
       const metaText = (m.gen || "")
         + (isBranch ? " · " + (m.branchLabel || m.branchTeam) : "")
         + (m.hallIdol ? " · 荣誉殿堂" : "")            // 总选连霸升堂（v0.14.9 分类拆分）
+        + (m.ztc ? " · 总团长" : "")                   // 2024 总选改革：冠军转任总团长（在籍不参选，工资照计）
         + (m.film ? " · 影视部" : "")                  // 事件转入影视发展
         + (m.honorGrad ? " · 荣誉毕业生" : "")
         + (m.siba ? " · 丝芭传媒" : "")
@@ -5802,6 +6070,7 @@ const UI = {
     const st = Game.st;
     const endingsSrc = st.era === "2027" ? STORY.endings27
       : st.era === "2026" ? STORY.endings26
+      : st.era === "2024" ? STORY.endings24
       : st.era === "2023" ? STORY.endings23
       : st.era === "2022" ? STORY.endings22
       : st.era === "2021" ? STORY.endings21
@@ -5973,13 +6242,14 @@ const UI = {
     this.$("btn-ending-title").onclick = () => this.showTitle();
     /* 【「进入下一年」入口】2016→2017「本部新章」/ 2017→2018「星阵重列」/ 2020→2021「春潮」/
        2026→2027「大河新篇」：继承年末成员卡与经营状态开启续写线（破产结局除外）。 */
-    if ((st.era === "2016" || st.era === "2017" || st.era === "2018" || st.era === "2019" || st.era === "2020" || st.era === "2021" || st.era === "2022" || st.era === "2026") && grade !== "bankrupt") {
+    if ((st.era === "2016" || st.era === "2017" || st.era === "2018" || st.era === "2019" || st.era === "2020" || st.era === "2021" || st.era === "2022" || st.era === "2023" || st.era === "2026") && grade !== "bankrupt") {
       const oldNext = document.getElementById("btn-ending-next");
       if (oldNext) oldNext.remove();   // 防重复：上一次结局界面的残留按钮（点击会回跳旧线）先移除
       const btnNext = this.el("button", "btn btn-primary", "进入下一年 →");
       btnNext.id = "btn-ending-next";
       btnNext.onclick = () => {
         if (st.era === "2026") Game.carryTo2027();
+        else if (st.era === "2023") Game.carryTo2024();   // 2023「交棒」→ 2024「焕新」
         else if (st.era === "2022") Game.carryTo2023();
         else if (st.era === "2021") Game.carryTo2022();
         else if (st.era === "2020") Game.carryTo2021();
