@@ -751,7 +751,17 @@ const Game = {
         this.st.decisions.ge2022Top1All = champ22 ? [champ22[0], champ22[1]] : [];
         this.st.decisions.bp22Travel22 = { members: champ22 ? [champ22[0], champ22[1]] : [], used: false };
       }
-      if (this.st.decisions.bp21Travel21 && !this.st.decisions.bp21Travel21.used) this.st.decisions.bp21Travel21.used = true;
+      /* 【fast 补兑（用户口径：每季拍档奖励均须回收；2026-XX 审计补）】S1 双人旅行特辑
+         在 fast 档跳过了 2022-02 回收事件（未实播）——tag 照旧结转 used=true（避免悬空），
+         奖励在此一并补兑：资金+30 热度+6（同 m2_22_travel 回收口径；当事人人气不补——
+         名单系人气预填简化口径，不宜定点加成）。compensated 标记供存档/测试识别
+         （此处 addLog 会随 carryTo2023 重建状态被清，不落日志）。 */
+      if (this.st.decisions.bp21Travel21 && !this.st.decisions.bp21Travel21.used) {
+        this.st.decisions.bp21Travel21.used = true;
+        this.st.decisions.bp21Travel21.compensated = true;
+        this.st.money += 30;
+        this.st.heat = this.clamp(this.st.heat + 6, 0, 100);
+      }
       this.carryTo2023();
       return this.st;
     }
@@ -1211,9 +1221,9 @@ const Game = {
        毕业；绕过 applyGen221 的 Math.random 确定性落地）；成团未回归/选秀成团既往者照常
        延入 2022 池（gen2Defer22，carryTo2022 年末兜底重算同口径）；
      · 年度总选：ge2021Top1 / ge2021Top1All 按人气预填（2022 applyHallReign 连霸判定基准；
-       partner=第一名队伍全员口径）；partner 模式补齐 gePairs21（2022《最佳拍档》第二季
+       partner=第一名队伍全员口径）；两模式均补齐 gePairs21（2022《最佳拍档》第二季
        「不重复去年组队」基准，人气降序两两配对简化口径，实跑为好感度团内优先自动配对）
-       与 bp21Travel21 双人旅行伏笔（2022-02 回收事件）；
+       与 bp21Travel21 双人旅行伏笔（2022-02 回收事件；classic 线系 2026-XX 审计补登）；
      · 年末：unit20 期满归队扫描（2021-08 起）+ geBoost 清账 + 经营盘面中位值。 */
   fastSim2021(choices) {
     const st = this.st;
@@ -1269,6 +1279,16 @@ const Game = {
     } else {
       st.decisions.ge2021Top1 = ranked[0] ? ranked[0].name : null;
       st.decisions.ge2021Top1All = ranked[0] ? [ranked[0].name] : [];
+      /* 【fast 补登（用户口径：每季拍档奖励均须回收；2026-XX 审计补）】classic 线《最佳拍档》
+         第一季独立综艺 6 月开榜被快速通道跳过 → 此前 gePairs21/bp21Travel21 均未登记：
+         ① 2022 classic 组队「不重复去年组队」基准（bp21BasePairs 读 gePairs21）缺失；
+         ② 2022-02 回收事件（m2_22_travel）永不触发。
+         与 partner 快进同口径补登：人气降序两两配对 + 第一名组合双人旅行伏笔。 */
+      const pairsC = [];
+      for (let i = 0; i + 1 < ranked.length; i += 2) pairsC.push([ranked[i].name, ranked[i + 1].name]);
+      st.decisions.gePairs21 = pairsC;
+      const champC = pairsC[0] || null;
+      st.decisions.bp21Travel21 = { members: champC ? [champC[0], champC[1]] : [], used: false };   // 双人旅行伏笔（2022-02 回收）
     }
 
     /* 年末经营盘面（回暖年合理中位值）——月份先落 12 月，供下方期满归队扫描 */
@@ -4230,8 +4250,9 @@ const Game = {
     return { text: "虚拟直播小分队「猎星少女」首发成团：" + names.join("、") + "（出自比拼获胜队伍 " + h.winner + "）。首播当晚，同时在线人数把测试峰值翻了一倍。\n\n（★主线二达成：成员保留原队，备注登记；热度+6 士气+2；此后每月收入+" + (STORY.HX24_INCOME || 6) + " 万。决策已登记：hx24。）", tone: "main", vn: STORY.scenes24.hxDone };
   },
 
-  /* 【2024 主线三】最佳拍档收官季（综艺两段）：筹备立项 → 收官特辑录制。
-     2024 总选恢复传统模式（resolveGE era 2024 走 classic 路径），拍档 IP 以综艺收官。 */
+  /* 【2024 主线三】最佳拍档收官季：筹备立项 → 第四季正赛（复用 2023 综艺线结构，
+     见 bp24* 机制）→ 收官特辑录制。2024 总选恢复传统模式（resolveGE era 2024 走
+     classic 路径），拍档 IP 以综艺收官。 */
   advanceBp24() {
     const st = this.st, c = st.bp24;
     if (c.done) return { text: "《最佳拍档》收官季已播完——综艺体面收官。", tone: "blocked" };
@@ -4241,15 +4262,15 @@ const Game = {
     if (c.stage === 0) {
       c.stage = 1;
       st.heat = this.clamp(st.heat + 4, 0, 100);
-      return { text: "《最佳拍档》收官季立项：历季拍档回访、新老混编特辑、收官盛典三板块入册。（资金-" + cost + " 万 热度+4）", tone: "main", vn: STORY.scenes24.bp24Plan };
+      return { text: "《最佳拍档》收官季立项：历季拍档回访、第四季正赛（沿用往季赛制）、收官盛典入册。（资金-" + cost + " 万 热度+4）", tone: "main", vn: STORY.scenes24.bp24Plan };
     }
     c.done = true; st.flags.bp24Done = true;
     st.money += 40;
     st.heat = this.clamp(st.heat + 10, 0, 100);
     st.morale = this.clamp(st.morale + 2, 0, 100);
-    this.addLog(st, st.month, "★主线三「最佳拍档收官季」达成：收官特辑播出，综艺体面收官（冠名与版权收入 " + 40 + " 万）。", "main");
+    this.addLog(st, st.month, "★主线三「最佳拍档收官季」达成：第四季开榜＋收官特辑播出，综艺体面收官（冠名与版权收入 " + 40 + " 万）。", "main");
     this.save();
-    return { text: "收官特辑播出：三季拍档的名字一起打上大屏——综艺有收官，搭档没有。\n\n（★主线三达成：资金-" + cost + " +40 热度+10 士气+2。flags.bp24Done。）", tone: "main", vn: STORY.scenes24.bp24Finale };
+    return { text: "收官特辑播出：四季拍档的名字一起打上大屏——综艺有收官，搭档没有。\n\n（★主线三达成：资金-" + cost + " +40 热度+10 士气+2。flags.bp24Done。）", tone: "main", vn: STORY.scenes24.bp24Finale };
   },
 
   /* 【2024 主线四】年度活动策划（三段）：与陶莺谈话（免费 VN）→ 方案定稿 → 感谢祭巡演落地。
@@ -4343,6 +4364,271 @@ const Game = {
     this.addLog(st, st.month, "★主线五「AIGC 探索」达成：《AIGC 应用储备白皮书》定稿移交 2025 规划（2025 线待建接线）。", "main");
     this.save();
     return { text: "《AIGC 应用储备白皮书》定稿：明年的三个落地方向、预算框架、伦理红线一并列进规划草案。\n\n（★主线五达成：资金-" + cost + " 训练+3 热度+5。flags.aigc24Done——2025 线待建接线。）", tone: "main", vn: STORY.scenes24.aigcDone };
+  },
+
+  /* 【2024·三期生安置（用户口径 2026-XX，同一期二期生安置同构）】
+     池 = gen「三期生」在籍成员（active/rest/暂休/idft 移籍池），含分团在籍
+     （status=branch）——按用户口径「在籍的全部参与安置」；殿堂（hall）除外。
+     同名双卡免疫：分团三期生为「XX48三期生」gen（如 GNZ48三期生），与 SNH48
+     三期生（gen=三期生）天然不冲突，无需按名字消歧。
+     去向同四项：续约（丝芭传媒）/ 影视约（需演技达标，转入影视部）/ 毕业
+     （荣誉毕业生）/ 转任工作人员（丝芭传媒），概率口径同 applyGen1/applyGen221；
+     不设延迟分支（二期生的延迟池系选秀限定团特例，用户口径三期生全部参与）。 */
+  gen3Pool24(st) {
+    st = st || this.st;
+    return st.members.filter(m => m.gen === "三期生"
+      && (m.status === "active" || m.status === "rest" || m.status === "branch" || m.status === "idft")
+      && !m.hall);
+  },
+  applyGen324(assign) {
+    const st = this.st;
+    const pool = this.gen3Pool24(st);
+    if (!pool.length) return { text: "当前没有可拍板的三期生合约。", tone: "blocked" };
+    assign = assign || {};
+    for (const m of pool) {
+      const t = assign[m.id];
+      if (t !== "renew" && t !== "grad" && t !== "staff" && t !== "film") return { text: "还有成员未拍板去留（续约 / 影视约 / 毕业 / 工作人员）。" };
+      if (t === "film" && !(m.skills && m.skills.ac >= this.ACT_FILM_MIN))
+        return { text: m.name + " 演技未达标（需演技≥" + this.ACT_FILM_MIN + "），不能签影视约。", tone: "blocked" };
+    }
+    const inUnit = m => !!this.memberSubUnit(st, m.name) || (m.note || "").indexOf("7SENSES") >= 0;
+    const top3Ever = m => (st.flags.geTop3All || []).indexOf(m.name) >= 0;
+    const by = { renew: [], grad: [], staff: [], fail: [], film: [] };
+    for (const m of pool) {
+      const t = assign[m.id];
+      const tagY = "2024 · 三期生长约到期安置";
+      m.captain = false; m.vice = false; delete m.sub;
+      m.branchTeam = null; m.branchLabel = null;   // 分团在籍卡随安置清分团挂载
+      if (t === "renew") {
+        const rate = inUnit(m) ? 0.85 : top3Ever(m) ? 0.65 : 0.5;
+        if (Math.random() < rate) {
+          m.status = "left"; m.siba = true;
+          m.note = tagY + "（丝芭传媒签约艺人，剧场在籍名册除名）";
+          by.renew.push(m.name);
+        } else {
+          m.status = "left"; m.honorGrad = true;
+          m.note = tagY + "：续约未谈拢，合约期满毕业（荣誉毕业生）";
+          by.grad.push(m.name); by.fail.push(m.name);
+        }
+      } else if (t === "film") {
+        const rate = Math.min(0.95, (inUnit(m) ? 0.85 : top3Ever(m) ? 0.65 : 0.5) + 0.05);
+        if (Math.random() < rate) {
+          m.status = "active"; m.team = "HALL"; m.film = true;
+          m.note = tagY + "（影视约续约，转入影视部，属性页影视部分类可见）";
+          by.film.push(m.name); by.renew.push(m.name);
+        } else {
+          m.status = "left"; m.honorGrad = true;
+          m.note = tagY + "：影视约未谈拢，合约期满毕业（荣誉毕业生）";
+          by.grad.push(m.name); by.fail.push(m.name);
+        }
+      } else if (t === "grad") {
+        m.status = "left"; m.honorGrad = true;
+        m.note = tagY + "（荣誉毕业生）";
+        by.grad.push(m.name);
+      } else {
+        const rate = (m.bond || 0) >= 70 ? 0.75 : 0.5;
+        if (Math.random() < rate) {
+          m.status = "staff"; m.siba = true;
+          m.note = tagY + "（转任工作人员·丝芭传媒）";
+          by.staff.push(m.name);
+        } else {
+          m.status = "left"; m.honorGrad = true;
+          m.note = tagY + "：转岗未谈拢，合约期满毕业（荣誉毕业生）";
+          by.grad.push(m.name); by.fail.push(m.name);
+        }
+      }
+    }
+    st.flags.gen3Done24 = true;
+    this.syncTeams(st);
+    const text = "三期生长约安置完成：续约成功 " + by.renew.length + " 人（含影视约 " + by.film.length + " 人）· 转任工作人员成功 " + by.staff.length
+      + " 人 · 毕业 " + by.grad.length + " 人（其中续约/转岗未谈拢自动转毕业 " + by.fail.length + " 人）。三期生这份「长约」，也到站了。";
+    this.addLog(st, st.month, text, "main");
+    this.save();
+    return { text: text, tone: "main" };
+  },
+
+  /* 【2024·10月（用户口径 2026-XX）】毕业安置四人（同三期生安置口径）：
+     农燕萍/刘倩倩 年满 30 岁合约到期；陈楠茜/陈珂 接近 30 岁、合约即将到期，培养到位。
+     拍板权限（用户口径）：仅「成员在本部」或「玩家兼任其所在分团」时可逐人拍板；
+     分团在籍且玩家未兼任该分团者，默认走荣誉毕业生（落地时自动处理，不进拍板窗）。
+     去向同四项（续约/影视约/毕业/转岗，概率口径同 applyGen1/applyGen221/applyGen324）；
+     合同到期事项非违纪不挂失格值；分团卡随安置清 branchTeam/branchLabel。 */
+  GRAD24_FOUR: ["陈楠茜", "农燕萍", "刘倩倩", "陈珂"],
+  grad24PoolAll(st) {
+    st = st || this.st;
+    return st.members.filter(m => this.GRAD24_FOUR.indexOf(m.name) >= 0
+      && (m.status === "active" || m.status === "rest" || m.status === "branch" || m.status === "idft")
+      && !m.hall);
+  },
+  /* 可拍板：本部在籍（active/rest/idft）或分团在籍且玩家兼任其所在分团 */
+  grad24Decidable(st, m) {
+    st = st || this.st;
+    return m.status !== "branch" || !!(st.flags.concur17 && st.flags.concur17[m.branchTeam]);
+  },
+  grad24Pool(st) {
+    st = st || this.st;
+    return this.grad24PoolAll(st).filter(m => this.grad24Decidable(st, m));
+  },
+  /* 不可拍板者（分团在籍且未兼任该分团）：默认荣誉毕业生 */
+  grad24AutoList(st) {
+    st = st || this.st;
+    return this.grad24PoolAll(st).filter(m => !this.grad24Decidable(st, m));
+  },
+  applyGrad24(assign) {
+    const st = this.st;
+    const pool = this.grad24Pool(st);
+    const auto = this.grad24AutoList(st);
+    if (!pool.length && !auto.length) return { text: "当前没有待安置的成员。", tone: "blocked" };
+    assign = assign || {};
+    for (const m of pool) {
+      const t = assign[m.id];
+      if (t !== "renew" && t !== "grad" && t !== "staff" && t !== "film") return { text: "还有成员未拍板去留（续约 / 影视约 / 毕业 / 工作人员）。" };
+      if (t === "film" && !(m.skills && m.skills.ac >= this.ACT_FILM_MIN))
+        return { text: m.name + " 演技未达标（需演技≥" + this.ACT_FILM_MIN + "），不能签影视约。", tone: "blocked" };
+    }
+    const inUnit = m => !!this.memberSubUnit(st, m.name) || (m.note || "").indexOf("7SENSES") >= 0;
+    const top3Ever = m => (st.flags.geTop3All || []).indexOf(m.name) >= 0;
+    const by = { renew: [], grad: [], staff: [], fail: [], film: [], auto: [] };
+    for (const m of pool) {
+      const t = assign[m.id];
+      const tagY = "2024 · 毕业安置（合约到期）";
+      m.captain = false; m.vice = false; delete m.sub;
+      m.branchTeam = null; m.branchLabel = null;   // 分团在籍卡随安置清分团挂载
+      if (t === "renew") {
+        const rate = inUnit(m) ? 0.85 : top3Ever(m) ? 0.65 : 0.5;
+        if (Math.random() < rate) {
+          m.status = "left"; m.siba = true;
+          m.note = tagY + "（丝芭传媒签约艺人，剧场在籍名册除名）";
+          by.renew.push(m.name);
+        } else {
+          m.status = "left"; m.honorGrad = true;
+          m.note = tagY + "：续约未谈拢，合约期满毕业（荣誉毕业生）";
+          by.grad.push(m.name); by.fail.push(m.name);
+        }
+      } else if (t === "film") {
+        const rate = Math.min(0.95, (inUnit(m) ? 0.85 : top3Ever(m) ? 0.65 : 0.5) + 0.05);
+        if (Math.random() < rate) {
+          m.status = "active"; m.team = "HALL"; m.film = true;
+          m.note = tagY + "（影视约续约，转入影视部，属性页影视部分类可见）";
+          by.film.push(m.name); by.renew.push(m.name);
+        } else {
+          m.status = "left"; m.honorGrad = true;
+          m.note = tagY + "：影视约未谈拢，合约期满毕业（荣誉毕业生）";
+          by.grad.push(m.name); by.fail.push(m.name);
+        }
+      } else if (t === "grad") {
+        m.status = "left"; m.honorGrad = true;
+        m.note = tagY + "（荣誉毕业生）";
+        by.grad.push(m.name);
+      } else {
+        const rate = (m.bond || 0) >= 70 ? 0.75 : 0.5;
+        if (Math.random() < rate) {
+          m.status = "staff"; m.siba = true;
+          m.note = tagY + "（转任工作人员·丝芭传媒）";
+          by.staff.push(m.name);
+        } else {
+          m.status = "left"; m.honorGrad = true;
+          m.note = tagY + "：转岗未谈拢，合约期满毕业（荣誉毕业生）";
+          by.grad.push(m.name); by.fail.push(m.name);
+        }
+      }
+    }
+    /* 【用户口径】分团在籍且未兼任该分团者：默认走荣誉毕业生（不进拍板窗） */
+    for (const m of auto) {
+      m.captain = false; m.vice = false; delete m.sub;
+      m.status = "left"; m.honorGrad = true;
+      m.note = "2024 · 毕业安置（分团在籍·未兼任，按公司章程默认荣誉毕业生）";
+      by.grad.push(m.name); by.auto.push(m.name);
+    }
+    st.flags.grad24Done = true;
+    this.syncTeams(st);
+    const text = "毕业安置完成：续约成功 " + by.renew.length + " 人（含影视约 " + by.film.length + " 人）· 转任工作人员成功 " + by.staff.length
+      + " 人 · 毕业 " + by.grad.length + " 人（其中续约/转岗未谈拢自动转毕业 " + by.fail.length + " 人"
+      + (by.auto.length ? "；未兼任分团默认毕业 " + by.auto.join("、") : "") + "）。又一批人的合同，到站了。";
+    this.addLog(st, st.month, text, "main");
+    this.save();
+    return { text: text, tone: "main" };
+  },
+
+
+  /* 【2024·9月（用户口径 2026-XX）】三人合约安置（与三期生安置同月，同口径）：
+     口径：刘姝贤 年满 30 岁合约到期；姜杉 接近 30 岁、合约即将到期，培养到位；
+     袁一琦 培养到位。安置池 = 三人在籍成员（active/rest/branch 分团在籍/idft），
+     殿堂除外——「在籍含分团在籍可拍板」（同 gen3Pool24 口径，无兼任限制）。
+     去向同四项（续约/影视约/毕业/转岗，概率口径同 applyGen1/applyGen221/applyGen324）；
+     合同到期事项非违纪不挂失格值；分团卡随安置清 branchTeam/branchLabel。 */
+  TRIO24_LIST: ["姜杉", "刘姝贤", "袁一琦"],
+  trio24Pool(st) {
+    st = st || this.st;
+    return st.members.filter(m => this.TRIO24_LIST.indexOf(m.name) >= 0
+      && (m.status === "active" || m.status === "rest" || m.status === "branch" || m.status === "idft")
+      && !m.hall);
+  },
+  applyTrio24(assign) {
+    const st = this.st;
+    const pool = this.trio24Pool(st);
+    if (!pool.length) return { text: "当前没有可拍板的合约。", tone: "blocked" };
+    assign = assign || {};
+    for (const m of pool) {
+      const t = assign[m.id];
+      if (t !== "renew" && t !== "grad" && t !== "staff" && t !== "film") return { text: "还有成员未拍板去留（续约 / 影视约 / 毕业 / 工作人员）。" };
+      if (t === "film" && !(m.skills && m.skills.ac >= this.ACT_FILM_MIN))
+        return { text: m.name + " 演技未达标（需演技≥" + this.ACT_FILM_MIN + "），不能签影视约。", tone: "blocked" };
+    }
+    const inUnit = m => !!this.memberSubUnit(st, m.name) || (m.note || "").indexOf("7SENSES") >= 0;
+    const top3Ever = m => (st.flags.geTop3All || []).indexOf(m.name) >= 0;
+    const by = { renew: [], grad: [], staff: [], fail: [], film: [] };
+    for (const m of pool) {
+      const t = assign[m.id];
+      const tagY = "2024 · 三人合约安置（九月）";
+      m.captain = false; m.vice = false; delete m.sub;
+      m.branchTeam = null; m.branchLabel = null;   // 分团在籍卡随安置清分团挂载
+      if (t === "renew") {
+        const rate = inUnit(m) ? 0.85 : top3Ever(m) ? 0.65 : 0.5;
+        if (Math.random() < rate) {
+          m.status = "left"; m.siba = true;
+          m.note = tagY + "（丝芭传媒签约艺人，剧场在籍名册除名）";
+          by.renew.push(m.name);
+        } else {
+          m.status = "left"; m.honorGrad = true;
+          m.note = tagY + "：续约未谈拢，合约期满毕业（荣誉毕业生）";
+          by.grad.push(m.name); by.fail.push(m.name);
+        }
+      } else if (t === "film") {
+        const rate = Math.min(0.95, (inUnit(m) ? 0.85 : top3Ever(m) ? 0.65 : 0.5) + 0.05);
+        if (Math.random() < rate) {
+          m.status = "active"; m.team = "HALL"; m.film = true;
+          m.note = tagY + "（影视约续约，转入影视部，属性页影视部分类可见）";
+          by.film.push(m.name); by.renew.push(m.name);
+        } else {
+          m.status = "left"; m.honorGrad = true;
+          m.note = tagY + "：影视约未谈拢，合约期满毕业（荣誉毕业生）";
+          by.grad.push(m.name); by.fail.push(m.name);
+        }
+      } else if (t === "grad") {
+        m.status = "left"; m.honorGrad = true;
+        m.note = tagY + "（荣誉毕业生）";
+        by.grad.push(m.name);
+      } else {
+        const rate = (m.bond || 0) >= 70 ? 0.75 : 0.5;
+        if (Math.random() < rate) {
+          m.status = "staff"; m.siba = true;
+          m.note = tagY + "（转任工作人员·丝芭传媒）";
+          by.staff.push(m.name);
+        } else {
+          m.status = "left"; m.honorGrad = true;
+          m.note = tagY + "：转岗未谈拢，合约期满毕业（荣誉毕业生）";
+          by.grad.push(m.name); by.fail.push(m.name);
+        }
+      }
+    }
+    st.flags.trio24Done = true;
+    this.syncTeams(st);
+    const text = "三人合约安置完成：续约成功 " + by.renew.length + " 人（含影视约 " + by.film.length + " 人）· 转任工作人员成功 " + by.staff.length
+      + " 人 · 毕业 " + by.grad.length + " 人（其中续约/转岗未谈拢自动转毕业 " + by.fail.length + " 人）。又一批人的培养，到了交答卷的时候。";
+    this.addLog(st, st.month, text, "main");
+    this.save();
+    return { text: text, tone: "main" };
   },
 
   /* 【2023·二期生延迟安置】2021 安置延入 2023 池（flags.gen2Defer23，曾经成团/成团未回归
@@ -7772,6 +8058,18 @@ const Game = {
           + "\n\n（最终拍档名单已汇总：" + (st.decisions.gePairs23 || []).length + " 组。）" },
       ] });
     }
+    /* 【2024·主线三】收官季第四季：期限月首收口（6月，镜像 2023 classic；
+       以收官季立项为前提），汇总 gePairs24。 */
+    if (st.era === "2024" && st.bp24 && st.bp24.stage >= 1 && st.month === this.bp24Deadline()
+      && st.decisions.geAutoPairs24 && !st.flags.b24Filled24) {
+      const r24 = this.bp24AutoFill(st);
+      steps.push({ type: "vn", title: "《最佳拍档》第四季 · 单身赛道收口", pages: [
+        { nar: true, t: "期限已到，节目组按规则收口单身赛道（自动配对已避开第三季的组队名单）："
+          + (r24.dropped.length ? r24.dropped.join("、") + " 人气最低且人数为单，本轮不参加拍档活动。" : "")
+          + (r24.fill.length ? "未配对的成员按好感度自动配对：" + r24.fill.map(p => p.join(" & ")).join("、") + "。" : "")
+          + "\n\n（最终拍档名单已汇总：" + (st.decisions.gePairs24 || []).length + " 组。）" },
+      ] });
+    }
     /* 【2022·十周年演唱会定档10月（用户口径）】10月已过仍未举办 → 错过档期：
         当年不可再办，年度评分扣分（computeGrade22）。 */
     if (st.era === "2022" && st.month === 11 && !st.concert22.done && !st.flags.concert22Missed) {
@@ -8029,9 +8327,8 @@ const Game = {
             ? "★比拼收官，获胜队伍：「" + st.hx24.winner + "」——点将五人作为首发成员"
             : "元宇宙推进：每月选一支队伍（本部/分团，成员>5人）出战比拼（" + (st.hx24 ? st.hx24.rounds.length : 0) + "/4 场；因素：磨合度、人气总和、羁绊总和、MC总和）",
           disabled: st.flags.hx24Done },
-        { id: "bp24", main: true, name: "拍档收官季", desc: st.bp24.done
-          ? "✔ 收官特辑已播出（综艺体面收官）"
-          : ["收官季立项（需资金≥" + STORY.BP24_COST[0] + "万）", "收官特辑录制（需资金≥" + STORY.BP24_COST[1] + "万）"][st.bp24.stage] },
+        { id: "bp24", main: true, name: "拍档收官季", desc: this.bp24ActionDesc(st),
+          disabled: this.bp24ActionLocked(st) },
         { id: "act24", main: true, name: "年度活动策划", desc: st.act24.done
           ? "✔ 星梦感谢祭巡演收官（年度活动模板立住）"
           : ["与陶莺谈话：总选章程改革三选一拍板 + 感谢祭构想（免费）", "方案定稿（需资金≥" + STORY.ACT24_COST[1] + "万）", "去年TOP16巡演落地（需资金≥" + STORY.ACT24_COST[2] + "万）"][st.act24.stage] },
@@ -8060,6 +8357,26 @@ const Game = {
       if ((st.flags.gen2Defer23 || []).length && this.gen2Pool23(st).length) {
         acts24.push({ id: "gen223", main: true, name: "二期生安置（延迟池）",
           desc: "限定团归队后的二期生在此拍板去向（" + this.gen2Pool23(st).map(m => m.name).join("、") + "）" });
+      }
+
+      /* 【2024·9月起】三期生长约到期安置（用户口径：SNH48 三期生在籍的全部参与，含分团在籍；
+         同一期二期生安置口径，逐人拍板去向续约/影视约/毕业/转岗） */
+      if (st.month >= 9 && !st.flags.gen3Done24 && this.gen3Pool24(st).length) {
+        acts24.push({ id: "gen324", main: true, name: "三期生安置",
+          desc: "三期生长约陆续到期，培养已经到位——在籍的全部参与，逐人拍板去向（" + this.gen3Pool24(st).map(m => m.name).join("、") + "）" });
+      }
+      /* 【2024·9月起】三人合约安置（姜杉/刘姝贤/袁一琦，用户口径：刘姝贤年满三十合约到期，
+         姜杉接近三十合约即将到期培养到位、袁一琦培养到位；同三期生安置同月同口径，
+         在籍含分团在籍全部可拍板） */
+      if (st.month >= 9 && !st.flags.trio24Done && this.trio24Pool(st).length) {
+        acts24.push({ id: "trio24", main: true, name: "三人合约安置",
+          desc: "刘姝贤年满三十，姜杉、袁一琦培养到位——在籍的全部参与，逐人拍板去向（" + this.trio24Pool(st).map(m => m.name).join("、") + "）" });
+      }
+      /* 【2024·10月起】毕业安置四人（用户口径：农燕萍/刘倩倩年满三十合约到期，
+         陈楠茜/陈珂接近三十合约即将到期培养到位；同三期生安置口径；分团在籍未兼任者默认荣誉毕业生） */
+      if (st.month >= 10 && !st.flags.grad24Done && this.grad24PoolAll(st).length) {
+        acts24.push({ id: "grad24", main: true, name: "毕业安置",
+          desc: "农燕萍、刘倩倩年满三十，陈楠茜、陈珂接近三十培养到位——逐人拍板去向（" + this.grad24PoolAll(st).map(m => m.name).join("、") + "）" });
       }
       /* 【延续·用户口径】总选奖励机制（8月开榜后开放安排）：分团 TOP1 兼任本部 / 入榜 IDFT 升格移籍 */
       if (st.geDone && (st.flags.ge20BranchTop1 || []).length && !st.flags.ge20Branch1Done) {
@@ -8793,9 +9110,15 @@ const Game = {
         return { text: "", tone: "hx24pick" };
       }
       case "bp24": {
-        /* 【2024 主线三】最佳拍档收官季（综艺两段） */
+        /* 【2024 主线三】收官季：立项 → 第四季组队（复用 2023 综艺线结构：4月钦点/
+           5月补配，开窗不耗 AP）→ 收官特辑；6月开榜走月末链（bp24ClassicSettle，
+           S4 双人旅行 bp24Travel24 留档待 2025 线回收） */
         if (st.era !== "2024") return { text: "拍档收官季为 2024 线主线。", tone: "blocked" };
-        res = this.advanceBp24();
+        if (st.bp24.stage === 0) { res = this.advanceBp24(); break; }   // 立项
+        if (st.month === 4 && !st.decisions.geAutoPairs24) return { text: "", tone: "bp24pick" };   // 钦点窗（4月内可反复，重开即覆盖）
+        if (st.decisions.geAutoPairs24 && !st.flags.b24Filled24 && st.month === 5 && this.bp24RemainingSingles(st).length)
+          return { text: "", tone: "bp24singles" };   // 补配窗（不耗 AP）
+        res = this.advanceBp24();   // 立项后其余时段：收官特辑录制
         break;
       }
       case "act24": {
@@ -8839,6 +9162,26 @@ const Game = {
         /* 【2023 延续】二期生延迟安置（gen2Defer23 池）：复用二期生逐人拍板窗 */
         if (!payload || Object.keys(payload).length === 0) return { text: "", tone: "pickGen223" };
         res = this.applyGen223(payload);
+        break;
+      }
+      case "gen324": {
+        /* 【2024】三期生安置（同一期二期生安置同构，含分团在籍）：逐人拍板窗 */
+        if (!payload || Object.keys(payload).length === 0) return { text: "", tone: "pickGen324" };
+        res = this.applyGen324(payload);
+        break;
+      }
+      case "grad24": {
+        /* 【2024】毕业安置四人（同三期生安置口径；分团在籍未兼任者默认荣誉毕业生）：
+           可拍板池非空 → 开拍板窗（不耗 AP）；仅剩默认档 → 直接落地 */
+        if (this.grad24Pool(st).length && (!payload || Object.keys(payload).length === 0)) return { text: "", tone: "pickGrad24" };
+        res = this.applyGrad24(payload);
+        break;
+      }
+      case "trio24": {
+        /* 【2024】三人合约安置（姜杉/刘姝贤/袁一琦，同三期生安置同月同口径，
+           在籍含分团在籍全部可拍板）：逐人拍板窗 */
+        if (!payload || Object.keys(payload).length === 0) return { text: "", tone: "pickTrio24" };
+        res = this.applyTrio24(payload);
         break;
       }
       case "bp23": {
@@ -9455,6 +9798,12 @@ const Game = {
       const pub23 = this.bp23Publish(st);
       if (pub23) steps.push({ type: "vn", title: pub23.title, pages: pub23.pages.map(p => ({ ...p, t: this.fmt(p.t) })) });
     }
+    /* 【2024·主线三】收官季第四季组队公布（复用 2023 综艺线结构）：4月末自动组队
+       （避开第三季名单），未组队者入单身赛道（以收官季立项为前提）。 */
+    if (st.era === "2024" && st.bp24 && st.bp24.stage >= 1 && st.month === 4 && !st.decisions.geAutoPairs24) {
+      const pub24 = this.bp24Publish(st);
+      if (pub24) steps.push({ type: "vn", title: pub24.title, pages: pub24.pages.map(p => ({ ...p, t: this.fmt(p.t) })) });
+    }
     /* 【2021·综艺线】classic 线 6 月开榜：公布前五、低额奖励、第一名组合双人旅行（tag 待明年回收）。
        （monthStart 已在 6 月月首完成单身赛道收口，此处结算用最终名单。） */
     if (st.era === "2021" && st.decisions.geMode21 === "classic" && st.month === 6
@@ -9473,10 +9822,18 @@ const Game = {
     /* 【2023·主线四】classic 线《最佳拍档》第三季 6 月开榜：公布前五、奖励与去年同、
        第一名组合双人旅行（tag bp23Travel23 留档待明年回收）。
        （monthStart 已在 6 月月首完成单身赛道收口，此处结算用最终名单。） */
-    if (st.era === "2023" && st.decisions.geMode21 === "classic" && st.month === 6
+    if (st.era === "2023" && st.decisions.geMode21 && st.month === 6
       && st.decisions.geAutoPairs23 && !st.flags.bp23ClassicDone) {
       const vn6c = this.bp23ClassicSettle(st);
       if (vn6c) steps.push({ type: "vn", title: vn6c.title, pages: vn6c.pages.map(p => ({ ...p, t: this.fmt(p.t) })) });
+    }
+    /* 【2024·主线三】收官季第四季 6 月开榜：公布前五、奖励与去年同、第一名组合
+       双人旅行（tag bp24Travel24 留档待 2025 线回收）。
+       （monthStart 已在 6 月月首完成单身赛道收口，此处结算用最终名单。） */
+    if (st.era === "2024" && st.bp24 && st.bp24.stage >= 1 && st.month === 6
+      && st.decisions.geAutoPairs24 && !st.flags.bp24ClassicDone) {
+      const vn6d = this.bp24ClassicSettle(st);
+      if (vn6d) steps.push({ type: "vn", title: vn6d.title, pages: vn6d.pages.map(p => ({ ...p, t: this.fmt(p.t) })) });
     }
 
     /* ① 收支结算 */
@@ -10113,6 +10470,245 @@ const Game = {
         { nar: true, t: "（前三组奖励：" + rewards.join("/") + " 万，搭档好感度 +" + relUp.join("/") + "；决策 tag bp23Travel23 已登记：第一名组合 " + champ.map(m => m.name).join("、") + " 的双人旅行综艺，待明年回收。）" },
       ],
     };
+  },
+
+  /* ==================== 2024《最佳拍档》第四季（收官季正赛，主线三·用户口径 2026-XX） ====================
+     在收官季综艺板块（历季回访/收官特辑，bp24 两段）基础上叠加「原来的模式」——
+     复用 2023 综艺线（classic 第三季）结构，镜像 bp23* 机制（decisions 键位换 *24）：
+     4月钦点 5 队（同团两两，允许重复往届组队）→ 4月末自动组队（避开第三季名单）
+     → 5月单身赛道补配 → 6月月首收口（奇数剔除人气最低者）→ 6月开榜（前五、
+     前三组奖励 50/30/20 万 + 搭档好感度 +3/+2/+2），第一名组合人气+4。
+     第一名组合双人旅行综艺（decisions.bp24Travel24 留档 used=false）——
+     **待 2025 线回收**（2025 线待建；建线时 carryTo2025 全量携带 decisions，
+     2025-02 回收事件同 m2_24_travel 口径）。
+     组队/收口/开榜均以收官季立项（st.bp24.stage>=1）为前提；2024 总选恢复传统
+     模式，第四季为纯综艺线，无 partner 变体。 */
+  bp24ForbidPairs(st) {
+    st = st || this.st;
+    return st.decisions && Array.isArray(st.decisions.gePairs23) ? st.decisions.gePairs23 : [];
+  },
+
+  bp24Deadline() {
+    return 6;   // classic 口径：6月月首收口、同月开榜（镜像 2023 classic）
+  },
+
+  /* 团内贪心组队（2024 版）：避开第三季组队约束（同队内全部候选对都被禁时跳出） */
+  bp24AutoPairs(st, excludeNames) {
+    const forbid = {};
+    this.bp24ForbidPairs(st).forEach(p => { if (Array.isArray(p)) forbid[p.slice().sort().join("|")] = true; });
+    const ex = {}; (excludeNames || []).forEach(n => { ex[n] = true; });
+    const byTeam = {};
+    for (const m of this.bp21Pool(st)) {
+      if (ex[m.name]) continue;
+      const k = this.bp21KeyOf(m);
+      (byTeam[k] = byTeam[k] || []).push(m);
+    }
+    const pairs = [];
+    for (const k in byTeam) {
+      const list = byTeam[k].slice();
+      while (list.length >= 2) {
+        let bi = -1, bj = -1, bs = -1;
+        for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+          if (forbid[[list[i].name, list[j].name].sort().join("|")]) continue;   // 不重复第三季组队
+          const s = this.bp21RelScore(st, list[i], list[j]);
+          if (s > bs) { bs = s; bi = i; bj = j; }
+        }
+        if (bi < 0) break;
+        pairs.push([list[bi].name, list[bj].name]);
+        list.splice(bj, 1); list.splice(bi, 1);
+      }
+    }
+    return pairs;
+  },
+
+  /* ① 玩家钦点登记（UI.showB24PickPicker）：最多 5 组，每组 2 人同团（不可跨团指定）；
+     玩家拍板允许重复往届组队 */
+  setGePicked24(pairs) {
+    const st = this.st;
+    const used = {};
+    const pool = this.bp21Pool(st);
+    const valid = [];
+    for (const p of (pairs || [])) {
+      if (!Array.isArray(p) || p.length !== 2 || p[0] === p[1]) continue;
+      const ma = pool.find(m => m.name === p[0]), mb = pool.find(m => m.name === p[1]);
+      if (!ma || !mb || used[ma.name] || used[mb.name]) continue;
+      if (this.bp21KeyOf(ma) !== this.bp21KeyOf(mb)) continue;
+      used[ma.name] = used[mb.name] = true;
+      valid.push([ma.name, mb.name]);
+    }
+    st.decisions.gePicked24 = valid.slice(0, 5);
+    this.addLog(st, st.month, "《最佳拍档》第四季钦点登记（" + valid.slice(0, 5).length + "/5 组）：" + (valid.length ? valid.slice(0, 5).map(p => p.join(" & ")).join("、") : "未钦点，全团走自动组队") + "。", "main");
+    this.save();
+    return { text: "钦点登记完成：" + valid.slice(0, 5).length + "/5 组（同团限制内；玩家点将允许重复往届组队）。余下成员将在 4 月末按好感度自动组队（避开第三季名单）。", tone: "main" };
+  },
+
+  /* ② 4月末：团内自动组队公布——余下成员按好感度团内组队（避开第三季名单），未组队者入单身赛道 */
+  bp24Publish(st) {
+    if (st.decisions.geAutoPairs24) return null;
+    const picked = st.decisions.gePicked24 || [];
+    const exNames = [].concat.apply([], picked);
+    const auto = this.bp24AutoPairs(st, exNames);
+    const used = {};
+    exNames.forEach(n => { used[n] = true; });
+    auto.forEach(p => p.forEach(n => { used[n] = true; }));
+    const singles = this.bp21Pool(st).filter(m => !used[m.name]).sort((a, b) => (b.pop || 0) - (a.pop || 0));
+    st.decisions.geAutoPairs24 = auto;
+    st.decisions.geSingles24 = singles.map(m => m.name);
+    this.addLog(st, st.month, "《最佳拍档》第四季组队结果公布：钦点 " + picked.length + " 组 + 自动组队 " + auto.length + " 组（已避开第三季名单）；单身赛道 " + singles.length + " 人（" + singles.map(m => m.name).join("、") + "）。", "main");
+    return {
+      title: "4月末 · 《最佳拍档》第四季组队公布",
+      pages: [
+        { nar: true, t: "四月末，《最佳拍档》第四季的首批组队名单贴上了排练室的白板：\n\n" +
+          (picked.length ? "【总监钦点】" + picked.map(p => p.join(" & ")).join("、") + "\n\n" : "") +
+          (auto.length ? "【自动组队】" + auto.map(p => p.join(" & ")).join("、") + "（均已避开第三季的组队名单）\n\n" : "") +
+          (singles.length ? "【单身赛道】" + singles.map(m => m.name).join("、") + "——期限前还没找到拍档的话，就要靠节目组帮忙了。" : "全员配对完毕，没有单身赛道。") },
+        { s: "邓森林", cls: "", t: "总监，收官季的规矩和第三季一样：上一季的配对锁死，更早的老搭档可以重逢。正赛打完打收官盛典——这一季，是把《最佳拍档》四个字体面地送进档案室。剩下没配上的孩子，期限前您亲自安排。" },
+      ],
+    };
+  },
+
+  /* 当前仍在单身赛道（2024 版，*24 键位） */
+  bp24RemainingSingles(st) {
+    st = st || this.st;
+    if (!st.decisions || !st.decisions.geSingles24) return [];
+    const used = {};
+    [].concat(st.decisions.gePicked24 || [], st.decisions.geAutoPairs24 || [], st.decisions.geSupPairs24 || [], st.decisions.geAutoFill24 || []).forEach(p => { if (Array.isArray(p)) p.forEach(n => { used[n] = true; }); });
+    return (st.decisions.geSingles24 || []).filter(n => !used[n] && (st.decisions.geB24Dropped || []).indexOf(n) < 0);
+  },
+
+  /* ③ 单身赛道补配登记（UI.showB24SinglesPicker）：不限同团，玩家拍板允许重复往届组队 */
+  setGeSupPairs24(pairs) {
+    const st = this.st;
+    const pool = this.bp21Pool(st);
+    const taken = {};
+    [].concat(st.decisions.gePicked24 || [], st.decisions.geAutoPairs24 || [], st.decisions.geSupPairs24 || []).forEach(p => p.forEach(n => { taken[n] = true; }));
+    const valid = [];
+    for (const p of (pairs || [])) {
+      if (!Array.isArray(p) || p.length !== 2 || p[0] === p[1]) continue;
+      const ma = pool.find(m => m.name === p[0]), mb = pool.find(m => m.name === p[1]);
+      if (!ma || !mb || taken[ma.name] || taken[mb.name]) continue;
+      taken[ma.name] = taken[mb.name] = true;
+      valid.push([ma.name, mb.name]);
+    }
+    st.decisions.geSupPairs24 = (st.decisions.geSupPairs24 || []).concat(valid);
+    this.addLog(st, st.month, "《最佳拍档》第四季单身赛道补配（+" + valid.length + " 组）：" + (valid.length ? valid.map(p => p.join(" & ")).join("、") : "本轮未补配") + "。", "main");
+    this.save();
+    const left = this.bp24RemainingSingles(st);
+    return { text: "补配完成：新增 " + valid.length + " 组；单身赛道还剩 " + left.length + " 人（" + left.join("、") + "）。", tone: "main" };
+  },
+
+  /* ④ 期限月首（6月）：单身赛道收口——奇数剔除人气最低者，其余自动配对
+     （团内优先、跨团兑底，均避开第三季名单），汇总 gePairs24 */
+  bp24AutoFill(st) {
+    st.flags.b24Filled24 = true;
+    const forbid = {};
+    this.bp24ForbidPairs(st).forEach(p => { if (Array.isArray(p)) forbid[p.slice().sort().join("|")] = true; });
+    const used = {};
+    const take = arr => { for (const p of (arr || [])) if (Array.isArray(p)) p.forEach(n => { used[n] = true; }); };
+    take(st.decisions.gePicked24); take(st.decisions.geAutoPairs24); take(st.decisions.geSupPairs24);
+    let singles = this.bp21Pool(st).filter(m => !used[m.name] && (st.decisions.geB24Dropped || []).indexOf(m.name) < 0);
+    const dropped = [];
+    if (singles.length % 2 === 1) {
+      const low = singles.slice().sort((a, b) => (a.pop || 0) - (b.pop || 0))[0];
+      dropped.push(low.name);
+      st.decisions.geB24Dropped = (st.decisions.geB24Dropped || []).concat(low.name);
+      singles = singles.filter(m => m !== low);
+    }
+    const fill = [];
+    const grab = list => {
+      while (list.length >= 2) {
+        let bi = -1, bj = -1, bs = -1;
+        for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+          if (forbid[[list[i].name, list[j].name].sort().join("|")]) continue;
+          const s = this.bp21RelScore(st, list[i], list[j]);
+          if (s > bs) { bs = s; bi = i; bj = j; }
+        }
+        if (bi < 0) break;
+        fill.push([list[bi].name, list[bj].name]);
+        list.splice(bj, 1); list.splice(bi, 1);
+      }
+    };
+    const byTeam = {};
+    for (const m of singles) { const k = this.bp21KeyOf(m); (byTeam[k] = byTeam[k] || []).push(m); }
+    for (const k in byTeam) grab(byTeam[k]);
+    grab(singles.filter(m => !fill.some(p => p.indexOf(m.name) >= 0)));
+    st.decisions.geAutoFill24 = (st.decisions.geAutoFill24 || []).concat(fill);
+    if (dropped.length) this.addLog(st, st.month, "《最佳拍档》第四季单身赛道收口：" + dropped.join("、") + " 人气最低且人数为单，本轮不参加拍档活动。", "warn");
+    const seen = {};
+    const all = [].concat(st.decisions.gePicked24 || [], st.decisions.geAutoPairs24 || [], st.decisions.geSupPairs24 || [], st.decisions.geAutoFill24 || [])
+      .filter(p => { const k = p.slice().sort().join("|"); if (seen[k]) return false; seen[k] = true; return true; });
+    st.decisions.gePairs24 = all;
+    this.addLog(st, st.month, "《最佳拍档》第四季拍档名单收口：共 " + all.length + " 组（" + all.map(p => p.join(" & ")).join("、") + "）。", "main");
+    return { dropped, fill };
+  },
+
+  /* 【2024·主线三】《最佳拍档》第四季 6 月开榜（赛制同第三季，赛制同去年＋不重复第三届组队）：
+     只公布前五；组分同 bp21PairScore 口径但不含总监羻绊加成；奖励与去年同
+     （第1组50万/第2组30万/第3组20万 + 搭档好感度 +3/+2/+2）；第一名组合人气+4；
+     第一名组合双人旅行综艺 tag bp24Travel24 留档——**待 2025 线回收**。 */
+  bp24ClassicSettle(st) {
+    if (st.flags.bp24ClassicDone) return null;
+    const pairs = (st.decisions.gePairs24 || []).filter(p => Array.isArray(p) && p.length === 2);
+    if (!pairs.length) return null;
+    const pool = st.members.filter(m => (m.status === "active" || m.status === "branch" || m.status === "idft") && !m.hall && m.team !== "HALL");
+    const byName = {};
+    pool.forEach(m => { byName[m.name] = m; });
+    const used = {};
+    const entries = [];
+    for (const pr of pairs) {
+      const ma = byName[pr[0]], mb = byName[pr[1]];
+      if (!ma || !mb || used[ma.name] || used[mb.name]) continue;
+      used[ma.name] = used[mb.name] = true;
+      entries.push({ ms: [ma, mb], score: this.bp21PairScore(st, ma, mb, false) });
+    }
+    if (!entries.length) return null;
+    entries.sort((a, b) => b.score - a.score);
+    const top5 = entries.slice(0, 5);
+    st.flags.bp24ClassicDone = true;
+    st.decisions.bp24ClassicTop5 = top5.map((e, i) => ({ rank: i + 1, names: e.ms.map(m => m.name), votes: Math.round(e.score * 1200) }));
+    const rewards = [50, 30, 20], relUp = [3, 2, 2];
+    let money = 0;
+    const lines = top5.map((e, i) => "第" + (i + 1) + "名 " + e.ms.map(m => m.name).join(" & "));
+    top5.slice(0, 3).forEach((e, i) => { money += rewards[i]; this.relAdd(st, e.ms[0].id, e.ms[1].id, relUp[i]); });
+    st.money += money;
+    st.heat = this.clamp(st.heat + 8, 0, 100);
+    const champ = top5[0].ms;
+    /* 第一名组合双人旅行综艺（tag 留档，待 2025 线回收——2025 线待建，建线时接线） */
+    st.decisions.bp24Travel24 = { members: champ.map(m => m.name), used: false };
+    champ.forEach(m => { m.pop = this.clamp(m.pop + 4, 0, 100); });
+    this.addLog(st, st.month, "《最佳拍档》第四季开榜（公布前五），年度拍档：" + champ.map(m => m.name).join(" & ") + "。奖励合计 " + money + " 万；双人旅行综艺已立项（tag bp24Travel24，待 2025 线回收）。", "gold");
+    return {
+      title: "6月 · 《最佳拍档》第四季 · 开榜",
+      pages: [
+        { nar: true, t: "六月，《最佳拍档》第四季正片收官，名次揭晓：\n\n" + lines.join("\n") + "\n\n年度拍档 " + champ.map(m => m.name).join(" & ") + " 将获得一次双人旅行，全程跟拍，录成综艺特辑。" },
+        { s: "邓森林", cls: "", t: "第四季稳稳落地——上一季的名单锁死，更早的老搭档重返赛场，收官季的门票反而更抢手了。旅行特辑照旧压一压，留到明年回收。" },
+        { nar: true, t: "（前三组奖励：" + rewards.join("/") + " 万，搭档好感度 +" + relUp.join("/") + "；决策 tag bp24Travel24 已登记：第一名组合 " + champ.map(m => m.name).join("、") + " 的双人旅行综艺，待 2025 线回收。）" },
+      ],
+    };
+  },
+
+  /* 行动「拍档收官季」（bp24）的描述/禁用判定（listActionsCore 2024）：
+     立项 → 第四季组队（4月钦点/5月补配，复用 2023 综艺线结构）→ 收官特辑；
+     6月开榜走月末链（S4 双人旅行 bp24Travel24 留档待 2025 线回收）。 */
+  bp24ActionDesc(st) {
+    if (st.bp24.done) return "✔ 收官特辑已播出（综艺体面收官）" + (st.flags.bp24ClassicDone ? "；第四季已开榜" : "");
+    if (st.bp24.stage === 0) return "收官季立项（需资金≥" + STORY.BP24_COST[0] + "万）：历季拍档回访＋第四季正赛（沿用往季赛制）＋收官盛典";
+    if (st.month < 4 && !st.decisions.geAutoPairs24) return "4 月启动第四季组队（钦点 5 组→自动组队避开第三季名单）→ 6月开榜（前三组奖励）→ 收官特辑（需资金≥" + STORY.BP24_COST[1] + "万）";
+    if (st.flags.b24Filled24) return "✔ 第四季拍档名单已收口（共 " + (st.decisions.gePairs24 || []).length + " 组）——收官特辑待录制（需资金≥" + STORY.BP24_COST[1] + "万）";
+    if (!st.decisions.geAutoPairs24) return (st.decisions.gePicked24 || []).length
+      ? "钦点已登记（" + st.decisions.gePicked24.length + "/5 组），4 月末公布自动组队结果"
+      : "钦点 5 组拍档（玩家点将允许重复往届组队）；未钦点者自动组队避开第三季名单；4月末公布结果";
+    const left = this.bp24RemainingSingles(st);
+    return "单身赛道补配（剩 " + left.length + " 人；6 月月首收口、同月开榜）→ 收官特辑（需资金≥" + STORY.BP24_COST[1] + "万）";
+  },
+
+  bp24ActionLocked(st) {
+    if (st.bp24.done) return true;
+    if (st.bp24.stage === 0) return st.money < (STORY.BP24_COST[0] || 0);
+    /* 立项后：组队窗开放时不禁用（钦点/补配不耗资金）；其余时段特辑需资金 */
+    if (st.month === 4 && !st.decisions.geAutoPairs24) return false;
+    if (st.decisions.geAutoPairs24 && !st.flags.b24Filled24 && st.month === 5 && this.bp24RemainingSingles(st).length) return false;
+    return st.money < (STORY.BP24_COST[1] || 0);
   },
 
   /* 【2022·组合模式】年度最佳拍档总选结算（geMode21=partner，赛制同去年）：

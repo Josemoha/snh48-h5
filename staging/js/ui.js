@@ -399,6 +399,21 @@ const UI = {
               this.showGen2Picker(finish);   // 【2021】二期生/赵嘉敏安置逐人拍板窗（同一期生口径）
               return;
             }
+            if (ch.pickMode === "pickGen324") {
+              this.closeModal();
+              this.showGen324Picker(finish);   // 【2024】三期生安置逐人拍板窗（同一期二期生口径，含分团在籍）
+              return;
+            }
+            if (ch.pickMode === "pickGrad24") {
+              this.closeModal();
+              this.showGrad24Picker(finish);   // 【2024】毕业安置四人逐人拍板窗（仅本部或兼任其所在分团者）
+              return;
+            }
+            if (ch.pickMode === "pickTrio24") {
+              this.closeModal();
+              this.showTrio24Picker(finish);   // 【2024】三人合约安置逐人拍板窗（同三期生安置同月同口径，含分团在籍）
+              return;
+            }
             if (ch.pickMode === "reorg20") {
               this.closeModal();
               this.showReorg20Picker();
@@ -2406,6 +2421,10 @@ const UI = {
        落地在 Game.setGePicked23 / Game.setGeSupPairs23 */
     if (res.tone === "bp23pick") { this.showB23PickPicker(); return; }
     if (res.tone === "bp23singles") { this.showB23SinglesPicker(); return; }
+    /* 【2024 主线三】《最佳拍档》第四季组队窗（收官季正赛，镜像 B23，键位换 *24）；
+       落地在 Game.setGePicked24 / Game.setGeSupPairs24 */
+    if (res.tone === "bp24pick") { this.showB24PickPicker(); return; }
+    if (res.tone === "bp24singles") { this.showB24SinglesPicker(); return; }
     /* 【2023 主线③】恢复旗号小组阁：分队窗逐团拍板（BEJ48 → CKG48）；落地在 Game.applyReorg23 */
     if (res.tone === "reorg23Bej") { this.showReorg23BejPicker(); return; }
     if (res.tone === "reorg23Ckg") { this.showReorg23CkgPicker(); return; }
@@ -2413,6 +2432,13 @@ const UI = {
     if (res.tone === "dqfinePick") { this.showDqFinePicker(); return; }
     /* 【2023 延续】二期生延迟安置（gen2Defer23 池）逐人拍板窗；落地在 Game.applyGen223 */
     if (res.tone === "pickGen223") { this.showGen223Picker(); return; }
+    /* 【2024】三期生安置逐人拍板窗（同一期二期生口径，含分团在籍）；落地在 Game.applyGen324 */
+    if (res.tone === "pickGen324") { this.showGen324Picker(); return; }
+    /* 【2024】三人合约安置逐人拍板窗（同三期生安置同月同口径，在籍含分团在籍）；
+       落地在 Game.applyTrio24 */
+    if (res.tone === "pickTrio24") { this.showTrio24Picker(); return; }
+    /* 【2024】毕业安置四人逐人拍板窗（仅本部或兼任其所在分团者）；落地在 Game.applyGrad24 */
+    if (res.tone === "pickGrad24") { this.showGrad24Picker(); return; }
     /* 【2024 主线一】董事会组建·推荐窗（多选 3 人）；落地在 Game.applyBoard24 */
     if (res.tone === "board24pick") { this.showBoard24Picker(); return; }   // 董事会推荐窗（名额随兼任/当年放弃日方扶持独立运营变动）
     /* 【2024 主线二】猎星少女·点将窗（多选 5 人）；落地在 Game.applyHx24 */
@@ -3969,6 +3995,104 @@ const UI = {
     this.modal(c);
   },
 
+  /* 【2024 主线三】《最佳拍档》第四季组队窗（收官季正赛，镜像 showB23PickPicker，键位换 *24）：
+     钦点 5 队 / 单身赛道补配；落地在 Game.setGePicked24 / Game.setGeSupPairs24 */
+  showB24PickPicker() {
+    const st = Game.st;
+    const pairs = [];
+    const usedIds = {};
+    const remaining = () => Game.bp21Pool(st).filter(m => !usedIds[m.id]);
+    const pickOnePair = () => {
+      if (pairs.length >= 5) { finish(); return; }
+      const pool = remaining().sort((a, b) => (b.pop || 0) - (a.pop || 0));
+      if (pool.length < 2) { finish(); return; }
+      this.showMultiPick({
+        title: "《最佳拍档》第四季 · 总监钦点（第 " + (pairs.length + 1) + "/5 组）",
+        sub: "点将 2 人为一组拍档——不可跨团指定（两人须同团）；玩家点将允许重复往届组队；余下成员自动组队时避开第三季名单",
+        pool: pool, count: 2,
+        confirmLabel: "确认这一组 →",
+        alt: { label: "「就点这几组 →」", sub: "不点满 5 组也可提前结束（余下成员走自动组队）", fn: () => finish() },
+        cardInfo: m => (m.status === "branch" ? m.branchTeam + " · " : m.status === "idft" ? "IDFT · " : m.team + " · ") + "人气" + (m.pop || 0),
+        onConfirm: ids => {
+          const ms = ids.map(id => st.members.find(x => x.id === id)).filter(Boolean);
+          if (ms.length === 2 && Game.bp21KeyOf(ms[0]) !== Game.bp21KeyOf(ms[1])) {
+            this.toast("不可跨团指定：" + ms[0].name + "（" + Game.bp21KeyOf(ms[0]) + "）与 " + ms[1].name + "（" + Game.bp21KeyOf(ms[1]) + "）不同团。");
+            pickOnePair(); return;
+          }
+          ids.forEach(id => { usedIds[id] = true; });
+          const names = ms.map(m => m.name);
+          if (names.length === 2) pairs.push(names);
+          pickOnePair();
+        },
+      });
+    };
+    const finish = () => {
+      const r = Game.setGePicked24(pairs);
+      this.renderGame();
+      this.toast(r.text);
+    };
+    const c = this.card("《最佳拍档》第四季 · 总监钦点",
+      "收官季正赛沿用往季赛制——钦点 5 组门面拍档（每组两人须同团；玩家点将允许重复往届组队）；余下成员按好感度自动组队（避开第三季名单），4 月末公布，未组队者进入单身赛道。 不钦点则全团走自动组队。");
+    const box = this.el("div", "modal-choices ft-group");
+    const opt = (label, sub, fn) => {
+      const b = this.el("button", "ft-opt", "");
+      b.innerHTML = "<b>" + label + "</b><span>" + sub + "</span>";
+      b.onclick = () => { this.closeModal(); fn(); };
+      box.appendChild(b);
+    };
+    opt("「开始钦点。」", "链式点将 5 组，每组 2 人（同团限制；允许重复往届组队）", () => pickOnePair());
+    opt("「不钦点，全团自动组队。」", "余下成员全部按好感度自动组队（避开第三季名单，4月末公布）", finish);
+    c.appendChild(box);
+    this.modal(c);
+  },
+
+  /* 【2024 主线三】《最佳拍档》第四季·单身赛道补配（镜像 showB23SinglesPicker）：
+     期限月首奇数剔除人气最低者、其余自动配对（避开第三季名单）。 */
+  showB24SinglesPicker() {
+    const st = Game.st;
+    const usedIds = {};
+    const dl = Game.bp24Deadline();
+    const remaining = () => Game.bp24RemainingSingles(st)
+      .map(n => st.members.find(m => m.name === n)).filter(Boolean).filter(m => !usedIds[m.id]);
+    const picked = [];
+    const pickOnePair = () => {
+      const pool = remaining().sort((a, b) => (b.pop || 0) - (a.pop || 0));
+      if (pool.length < 2) { finish(); return; }
+      this.showMultiPick({
+        title: "《最佳拍档》第四季 · 单身赛道补配",
+        sub: "为单身赛道成员配对拍档（不限同团；玩家拍板允许重复往届组队）；期限 " + dl + " 月月首收口——人数为单时剔除人气最低者，未配对者自动配对（避开第三季名单）",
+        pool: pool, count: 2,
+        confirmLabel: "确认这一组 →",
+        cardInfo: m => (m.status === "branch" ? m.branchTeam + " · " : m.status === "idft" ? "IDFT · " : m.team + " · ") + "人气" + (m.pop || 0) + " 羁绊" + (m.bond || 0)
+          + ((m.bond || 0) >= 70 ? "（✚默契加成候选）" : ""),
+        onConfirm: ids => {
+          ids.forEach(id => { usedIds[id] = true; });
+          const names = ids.map(id => { const m = st.members.find(x => x.id === id); return m ? m.name : null; }).filter(Boolean);
+          if (names.length === 2) picked.push(names);
+          pickOnePair();
+        },
+      });
+    };
+    const finish = () => {
+      const r = Game.setGeSupPairs24(picked);
+      this.renderGame();
+      this.toast(r.text);
+    };
+    const c = this.card("《最佳拍档》第四季 · 单身赛道补配",
+      "4月自动组队后仍未配上拍档的成员在此补配（不限同团；允许重复往届组队）。期限前未配对的，节目组将按好感度自动配对（避开第三季名单）；人数为单时剔除人气最低者。");
+    const box = this.el("div", "modal-choices ft-group");
+    const b = this.el("button", "ft-opt", "");
+    b.innerHTML = "<b>「开始补配。」</b><span>链式两两配对，可连续多组</span>";
+    b.onclick = () => { this.closeModal(); pickOnePair(); };
+    box.appendChild(b);
+    const b2 = this.el("button", "ft-opt", "");
+    b2.innerHTML = "<b>「交给节目组自动配对。」</b><span>期限月首按好感度自动配对（避开第三季名单）</span>";
+    b2.onclick = () => { this.closeModal(); this.toast("已登记：期限月首未配对成员将按好感度自动配对（避开第三季名单）。"); };
+    box.appendChild(b2);
+    c.appendChild(box);
+    this.modal(c);
+  },
+
   /* 【2023 主线③】恢复旗号小组阁·分队窗（低点击量：默认去向预填，只点需变更的成员）：
      BEJ48 → Team B/E/J（默认 Team B）、CKG48 → Team K/C（默认 Team K）逐团拍板；
      BEJ48 落地后自动接 CKG48 窗；两团全部落地 flags.reorg23Done；落地在 Game.applyReorg23。 */
@@ -4428,6 +4552,96 @@ const UI = {
       confirmLabel: "合约名单敲定 →",
       onConfirm: dst => {
         const res = Game.applyGen221(dst);
+        this.renderGame();
+        this.toast(res.text);
+        if (onDone) onDone();
+      },
+    });
+  },
+
+  /* 【2024】三期生安置窗（同一期二期生口径）：逐人续约/影视约/毕业/转工作人员
+     （默认预填续约，低点击量规范）；池含分团在籍/暂休/IDFT（gen3Pool24，殿堂除外）；
+     影视约需演技达标（引擎校验）；落地在 engine.applyGen324 */
+  showGen324Picker(onDone) {
+    const st = Game.st;
+    const targets = Game.gen3Pool24(st);
+    const teams = [
+      { key: "renew", label: "说服续约", cls: "" },
+      { key: "film",  label: "影视约续约（需演技≥" + Game.ACT_FILM_MIN + "）", cls: "" },
+      { key: "grad",  label: "合约期满毕业", cls: "" },
+      { key: "staff", label: "转为工作人员", cls: "" },
+    ];
+    this.showTeamAssignPicker({
+      title: "三期生长约 · 逐人拍板",
+      sub: "从二期生开始签的都是长约，三期生这批培养也已经到位——默认全员续约（成功进「丝芭传媒」分类）；只需点击需变更的成员：影视约续约（需演技≥" + Game.ACT_FILM_MIN + "，基础概率+5%，成功转入影视部）/ 毕业 / 转岗。",
+      pool: targets,
+      teams: teams,
+      defaultKey: "renew",
+      cardInfo: m => "三期生 · " + (m.status === "branch" ? (m.branchTeam || m.team) + " · " : m.status === "idft" ? "IDFT · " : m.status === "rest" ? "暂休 · " : "") + (m.skills ? "演技" + m.skills.ac + " · " : "") + m.team,
+      confirmLabel: "合约名单敲定 →",
+      onConfirm: dst => {
+        const res = Game.applyGen324(dst);   // 同二期生安置口径：拍板不耗行动点
+        this.renderGame();
+        this.toast(res.text);
+        if (onDone) onDone();
+      },
+    });
+  },
+
+  /* 【2024】三人合约安置窗（姜杉/刘姝贤/袁一琦，同三期生安置同月同口径）：
+     逐人续约/影视约/毕业/转工作人员（默认预填续约，低点击量规范）；
+     池含分团在籍/暂休/IDFT（trio24Pool，殿堂除外）；影视约需演技达标（引擎校验）；
+     落地在 engine.applyTrio24 */
+  showTrio24Picker(onDone) {
+    const st = Game.st;
+    const targets = Game.trio24Pool(st);
+    const teams = [
+      { key: "renew", label: "说服续约", cls: "" },
+      { key: "film",  label: "影视约续约（需演技≥" + Game.ACT_FILM_MIN + "）", cls: "" },
+      { key: "grad",  label: "合约期满毕业", cls: "" },
+      { key: "staff", label: "转为工作人员", cls: "" },
+    ];
+    this.showTeamAssignPicker({
+      title: "三人合约安置 · 逐人拍板",
+      sub: "刘姝贤年满三十合约到期，姜杉、袁一琦培养到位——在籍的全部参与（含分团在籍）；默认全员续约（成功进「丝芭传媒」分类）；只需点击需变更的成员：影视约续约（需演技≥" + Game.ACT_FILM_MIN + "，基础概率+5%，成功转入影视部）/ 毕业 / 转岗。",
+      pool: targets,
+      teams: teams,
+      defaultKey: "renew",
+      cardInfo: m => "合约将满 · " + (m.status === "branch" ? (m.branchTeam || m.team) + " · " : m.status === "idft" ? "IDFT · " : m.status === "rest" ? "暂休 · " : "") + (m.skills ? "演技" + m.skills.ac + " · " : "") + m.team,
+      confirmLabel: "合约名单敲定 →",
+      onConfirm: dst => {
+        const res = Game.applyTrio24(dst);   // 同三期生安置口径：拍板不耗行动点
+        this.renderGame();
+        this.toast(res.text);
+        if (onDone) onDone();
+      },
+    });
+  },
+
+  /* 【2024】毕业安置四人窗（同三期生口径）：仅可拍板者入窗（本部或兼任其所在分团；
+     分团在籍未兼任者不进窗、落地时默认荣誉毕业生）；默认预填续约，低点击量规范；
+     影视约需演技达标（引擎校验）；落地在 engine.applyGrad24 */
+  showGrad24Picker(onDone) {
+    const st = Game.st;
+    const targets = Game.grad24Pool(st);
+    const teams = [
+      { key: "renew", label: "说服续约", cls: "" },
+      { key: "film",  label: "影视约续约（需演技≥" + Game.ACT_FILM_MIN + "）", cls: "" },
+      { key: "grad",  label: "合约期满毕业", cls: "" },
+      { key: "staff", label: "转为工作人员", cls: "" },
+    ];
+    const autoNames = Game.grad24AutoList(st);
+    this.showTeamAssignPicker({
+      title: "毕业安置 · 逐人拍板",
+      sub: "农燕萍、刘倩倩年满三十合约到期，陈楠茜、陈珂接近三十培养到位——默认全员续约（成功进「丝芭传媒」分类）；只需点击需变更的成员：影视约续约（需演技≥" + Game.ACT_FILM_MIN + "，基础概率+5%，成功转入影视部）/ 毕业 / 转岗。"
+        + (autoNames.length ? "\n（" + autoNames.join("、") + " 在分团而未兼任——按章程默认荣誉毕业生，不在本窗。）" : ""),
+      pool: targets,
+      teams: teams,
+      defaultKey: "renew",
+      cardInfo: m => "合约将满 · " + (m.status === "branch" ? (m.branchTeam || m.team) + " · " : m.status === "idft" ? "IDFT · " : m.status === "rest" ? "暂休 · " : "") + (m.skills ? "演技" + m.skills.ac + " · " : "") + m.team,
+      confirmLabel: "合约名单敲定 →",
+      onConfirm: dst => {
+        const res = Game.applyGrad24(dst);   // 同三期生安置口径：拍板不耗行动点
         this.renderGame();
         this.toast(res.text);
         if (onDone) onDone();
