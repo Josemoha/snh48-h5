@@ -332,12 +332,12 @@ const DATA2026 = {
      【BEJ48 十九期生批次人数存疑】用户口径标 9 人但仅列 8 名（范小天、刘雨硕、
      刘卓尔、李祉瑶、武佳凝、王馨怡、张旭、张怡璐）——按 8 人挂载，
      缺失第 9 人待用户补充（宁缺毋滥）。
-     【重名核查】47 个新名字与 2026 名册（data_members_2026.js）查无重名；
+     【重名核查】57 个新名字与 2026 名册（data_members_2026.js）查无重名；
      二十四期生李沁洁备注「与GNZ48李沁洁同名的另一人」为预防性说明，
      2026 名册查无 GNZ48 李沁洁卡，去重不会误拦。
-     【汇总】全年 56 人：GNZ48 二十期 6 + BEJ48 十八期 6 + 本部二十四期 9 +
+     【汇总】全年 66 人：GNZ48 二十期 6 + BEJ48 十八期 6 + 本部二十四期 9 +
      CGT48 六期 4（特殊处理）+ CGT48 七期 12（特殊处理）+ GNZ48 二十一期 11 +
-     BEJ48 十九期 8。 */
+     BEJ48 十九期 8 + 本部二十五期 10（2026-10，按用户口径挂载·月份精度入团日期待补充）。 */
   joining2026: [
     /* —— 2月：GNZ48 二十期生（2026-02-08，6 人） —— */
     { month: 2, name: "赵子涵", branchTeam: "GNZ48", gen: "GNZ48 二十期生", join: "2026-02-08" },
@@ -402,21 +402,32 @@ const DATA2026 = {
     { month: 9, name: "王馨怡", branchTeam: "BEJ48", gen: "BEJ48 十九期生", join: "2026-09-26" },
     { month: 9, name: "张旭",   branchTeam: "BEJ48", gen: "BEJ48 十九期生", join: "2026-09-26" },
     { month: 9, name: "张怡璐", branchTeam: "BEJ48", gen: "BEJ48 十九期生", join: "2026-09-26" },
+    /* —— 10月：SNH48 二十五期生（2026-10，10 人，按用户口径挂载·月份精度入团日期待补充） —— */
+    { month: 10, name: "国嘉睿",   team: "PREP", gen: "二十五期生", join: "2026-10" },
+    { month: 10, name: "姜佳玉格", team: "PREP", gen: "二十五期生", join: "2026-10" },
+    { month: 10, name: "姜又荣",   team: "PREP", gen: "二十五期生", join: "2026-10" },
+    { month: 10, name: "李茵茵",   team: "PREP", gen: "二十五期生", join: "2026-10" },
+    { month: 10, name: "刘珈希",   team: "PREP", gen: "二十五期生", join: "2026-10" },
+    { month: 10, name: "任亿宸",   team: "PREP", gen: "二十五期生", join: "2026-10" },
+    { month: 10, name: "孙瑾",     team: "PREP", gen: "二十五期生", join: "2026-10" },
+    { month: 10, name: "吴妮珊",   team: "PREP", gen: "二十五期生", join: "2026-10" },
+    { month: 10, name: "周司燚",   team: "PREP", gen: "二十五期生", join: "2026-10" },
+    { month: 10, name: "朱迅",     team: "PREP", gen: "二十五期生", join: "2026-10" },
   ],
 
   /* ---------------- 2027 年人员变动（2027「大河新篇」线） ----------------
-     【同人虚构说明】2027 年为未来年份，官方名单尚未公布——二十五期生 6 人为
+     【同人虚构说明】2027 年为未来年份，官方名单尚未公布——二十六期生 6 人为
      【同人虚构人物】（成员卡备注已标注，现实无对应）；
      官方名单公布后可整表替换为史实数据（joining2026 同款格式 month/name/team/gen/join）。
      引擎装载：engine.monthStart 按 DATA2026.joining2027 / leaving2027 逐月生效（era==="2027"）。
-     参考口径：二十五期生按惯例约 2027 年 5 月前后公布（加入本部预备生）。 */
+     参考口径：二十六期生按惯例约 2027 年 5 月前后公布（加入本部预备生）。 */
   joining2027: [
-    { month: 5, name: "苏念安", team: "PREP", gen: "二十五期生", join: "2027-05-01", note: "同人虚构角色（二十五期生）" },
-    { month: 5, name: "顾星晚", team: "PREP", gen: "二十五期生", join: "2027-05-01", note: "同人虚构角色（二十五期生）" },
-    { month: 5, name: "温书宁", team: "PREP", gen: "二十五期生", join: "2027-05-01", note: "同人虚构角色（二十五期生）" },
-    { month: 5, name: "程夏至", team: "PREP", gen: "二十五期生", join: "2027-05-01", note: "同人虚构角色（二十五期生）" },
-    { month: 5, name: "白诗晗", team: "PREP", gen: "二十五期生", join: "2027-05-01", note: "同人虚构角色（二十五期生）" },
-    { month: 5, name: "贺清圆", team: "PREP", gen: "二十五期生", join: "2027-05-01", note: "同人虚构角色（二十五期生）" },
+    { month: 5, name: "苏念安", team: "PREP", gen: "二十六期生", join: "2027-05-01", note: "同人虚构角色（二十六期生）" },
+    { month: 5, name: "顾星晚", team: "PREP", gen: "二十六期生", join: "2027-05-01", note: "同人虚构角色（二十六期生）" },
+    { month: 5, name: "温书宁", team: "PREP", gen: "二十六期生", join: "2027-05-01", note: "同人虚构角色（二十六期生）" },
+    { month: 5, name: "程夏至", team: "PREP", gen: "二十六期生", join: "2027-05-01", note: "同人虚构角色（二十六期生）" },
+    { month: 5, name: "白诗晗", team: "PREP", gen: "二十六期生", join: "2027-05-01", note: "同人虚构角色（二十六期生）" },
+    { month: 5, name: "贺清圆", team: "PREP", gen: "二十六期生", join: "2027-05-01", note: "同人虚构角色（二十六期生）" },
   ],
   leaving2027: [
     // { month: 7, name: "——", team: "X", type: "毕业", note: "——" },   ← 预挂载：官方名单公布后按格式填入
@@ -425,25 +436,26 @@ const DATA2026 = {
   /* ---------------- WHN48（武汉）成立名单（2027「大河新篇」线·同人虚构） ----------------
      【重要】WHN48 本身为架空设定（王子杰地图伏笔的同人回收），现实中不存在该团体，
      以下一期生为【同人虚构人物】，非真实成员——若官方日后公布真实名单可整表替换。
-     Team W 8 人 + Team H 8 人；deployWH 在 WHN48 首演亮灯时建卡（预备生起步），
+     Team 4 8 人 + Team 8 8 人（【用户口径 2026-XX】建制队名 Team 4 / Team 8——原拟 Team W/H 更名）；
+     deployWH 在 WHN48 首演亮灯时建卡（预备生起步），
      并将 2026 线末位淘汰「调往 CGT48 委培」时约定移籍的成员（whAgreed26）一并转入。 */
   whFoundingRoster: [
-    { name: "江雨眠", branchLabel: "Team W" },
-    { name: "夏晚晴", branchLabel: "Team W" },
-    { name: "林知夏", branchLabel: "Team W" },
-    { name: "周芷宁", branchLabel: "Team W" },
-    { name: "许清晏", branchLabel: "Team W" },
-    { name: "唐诗遥", branchLabel: "Team W" },
-    { name: "罗小满", branchLabel: "Team W" },
-    { name: "韩霁月", branchLabel: "Team W" },
-    { name: "方念楚", branchLabel: "Team H" },
-    { name: "阮青禾", branchLabel: "Team H" },
-    { name: "闻人镜", branchLabel: "Team H" },
-    { name: "池鹿鸣", branchLabel: "Team H" },
-    { name: "岑今是", branchLabel: "Team H" },
-    { name: "易绾云", branchLabel: "Team H" },
-    { name: "任平生", branchLabel: "Team H" },
-    { name: "纪云裳", branchLabel: "Team H" },
+    { name: "江雨眠", branchLabel: "Team 4" },
+    { name: "夏晚晴", branchLabel: "Team 4" },
+    { name: "林知夏", branchLabel: "Team 4" },
+    { name: "周芷宁", branchLabel: "Team 4" },
+    { name: "许清晏", branchLabel: "Team 4" },
+    { name: "唐诗遥", branchLabel: "Team 4" },
+    { name: "罗小满", branchLabel: "Team 4" },
+    { name: "韩霁月", branchLabel: "Team 4" },
+    { name: "方念楚", branchLabel: "Team 8" },
+    { name: "阮青禾", branchLabel: "Team 8" },
+    { name: "闻人镜", branchLabel: "Team 8" },
+    { name: "池鹿鸣", branchLabel: "Team 8" },
+    { name: "岑今是", branchLabel: "Team 8" },
+    { name: "易绾云", branchLabel: "Team 8" },
+    { name: "任平生", branchLabel: "Team 8" },
+    { name: "纪云裳", branchLabel: "Team 8" },
   ],
 };
 

@@ -646,7 +646,7 @@ STORY.monthly22 = {
             const hitTail = Game.violationDqHit(st, "熊素君");   // 违规事件·同队失格值连带（处置前调用，保留队伍归属）
             const m = st.members.find(x => x.name === "熊素君" && (x.status === "active" || x.status === "branch"));
             if (m) {
-              if (m.status === "branch") { m.branchLabel = "预备生"; m.captain = false; m.vice = false; }
+              if (m.status === "branch") { m.branchLabel = "预备生"; m.captain = false; m.vice = false; m.branchPrepSince = { y: parseInt(st.era, 10), m: st.month }; }   // 【移入分团时长标记】一年内移入分团预备生不参选汇报公演（用户口径 2026-12-03）
               else { m.team = "PREP"; }
               m.promoBanUntil = st.era + "-12";   // 处罚类下放：当年内不得参与升格评定（汇报公演 promoBanActive 过滤）
               m.note = (m.note ? m.note + "；" : "") + "2022-07 直播攻击队友（多犯）：下放预备生，总监诫勉谈话；当年内不得参与升格评定";

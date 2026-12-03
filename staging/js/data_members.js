@@ -719,7 +719,9 @@ const DATA = {
        杨肖/陈乐添（8月精简）、陈奕君/郑依灵/李沐遥/刘小末/逯芳竹（10月精简）、
        樊曦月（12月精简）；南翎璞（8月通用）、李熙凝/寇承希（11月通用）。
        【用户口径 2026-XX 补挂】陈婧文（4月精简）、徐静妍（8月精简）——均为 SHY48
-       一期生（次批补挂建卡），离团按名册精简口径挂载（杨肖 8 月精简已挂，未动）。 */
+       一期生（次批补挂建卡），离团按名册精简口径挂载（杨肖 8 月精简已挂，未动）。
+       【用户口径 2026-12-03 补挂】文文（9月精简）——八期生·2017-04-28 入册本部
+       预备生（joining2017 补挂卡），离团按名册精简口径挂载（layoff17 拍板口径）。 */
     { month: 2,  name: "单习文", team: "BEJ48", date: "2017-02",    type: "离团",     story: false, note: "名册精简" },
     { month: 2,  name: "毕梦媛", team: "BEJ48", date: "2017-02",    type: "离团",     story: false, note: "名册精简" },
     { month: 3,  name: "胡博文", team: "BEJ48", date: "2017-03",    type: "退团",     story: false, note: "BEJ48" },
@@ -746,6 +748,7 @@ const DATA = {
     { month: 8,  name: "赵翊民", team: "GNZ48", date: "2017-08",    type: "退团",     story: false, note: "GNZ48" },
     { month: 8,  name: "南翎璞", team: "SHY48", date: "2017-08",    type: "退团",     story: false, note: "SHY48" },
     { month: 9,  name: "赵韩倩", team: "SII",  date: "2017-09-10", type: "暂休",     story: false, note: "学业规划" },
+    { month: 9,  name: "文文",   team: "PREP", date: "2017-09",    type: "离团",     story: false, note: "名册精简" },   // 用户口径 2026-12-03 补挂（八期生·2017-04 入册，本部预备生→layoff17 拍板口径）
     { month: 10, name: "陈奕君", team: "SHY48", date: "2017-10",    type: "离团",     story: false, note: "名册精简" },
     { month: 10, name: "郑依灵", team: "BEJ48", date: "2017-10",    type: "离团",     story: false, note: "名册精简" },
     { month: 10, name: "李沐遥", team: "BEJ48", date: "2017-10",    type: "离团",     story: false, note: "名册精简" },
@@ -1751,6 +1754,176 @@ const DATA = {
      { month: 12, name: "费沁源", date: "2024-12", type: "离团", story: false, note: "通用离团（五期生·Team XII）" },
      { month: 12, name: "张智杰", date: "2024-12", type: "离团", story: false, note: "通用离团（BEJ48 七期生）", branchTeam: "BEJ48" },
   ],
+  /* 【2025】史实人员变动表（空表占位——待用户口径挂载；宁缺毋滥，Agent 不虚构）。
+     monthStart joinSrc/leaveSrc 已接 era 2025 分支（漏接则误落 joining2026/leaving2016——同源陷阱③⑤）。 */
+  /* ================================================================================
+     【2025 年内入团（2025「启航」线用·全年批）】
+     【按用户口径挂载（2026-12-01 对话批次，精确到日）】共 85 人：
+       1月 GNZ48 十八期 6 人／3月 BEJ48 十六期 1 人＋CKG48 八期 6 人＋SNH48 二十二期 16 人（本部 PREP）／
+       5月 CGT48 四期 7 人（mountCgt25Join 收口）／6月 CKG48 九期 4 人／8月 SNH48 二十三期 3 人（本部 PREP）／
+       9月 SNH48 二十三期 16 人（本部 PREP）／10月 CGT48 五期 8 人（收口）＋BEJ48 十七期 4 人＋GNZ48 十九期 8 人／
+       12月 SNH48 二十三期 1 人（本部 PREP）＋CKG48 九期 5 人。
+     【删除建卡（用户口径）】易思桐/李怡淳（CGT48 四期）、徐小旭（二十三期）、梁艺馨（CGT48 五期）
+       入团离团时间不足一月，游戏内无意义——不建卡（口径 2026-12-01 批次）。
+     【CGT48 条目】不在 monthStart ①常规落地：成立（cgt23Open，2025 自动开幕）后按批次月入册，
+       统一由 mountCgt25Join 收口（同 2023/2024 口径）。 */
+  joining2025: [
+    /* —— 1月：GNZ48 十八期生（2025-01-01，6 人） —— */
+    { month: 1,  name: "陈诗莹", branchTeam: "GNZ48", gen: "GNZ48 十八期生", join: "2025-01-01" },
+    { month: 1,  name: "和丹丹", branchTeam: "GNZ48", gen: "GNZ48 十八期生", join: "2025-01-01" },
+    { month: 1,  name: "万芳源", branchTeam: "GNZ48", gen: "GNZ48 十八期生", join: "2025-01-01" },
+    { month: 1,  name: "谢林容", branchTeam: "GNZ48", gen: "GNZ48 十八期生", join: "2025-01-01" },
+    { month: 1,  name: "张佳仪", branchTeam: "GNZ48", gen: "GNZ48 十八期生", join: "2025-01-01" },
+    { month: 1,  name: "朱丽娜", branchTeam: "GNZ48", gen: "GNZ48 十八期生", join: "2025-01-01" },
+    /* —— 3月：BEJ48 十六期生（2025-03-08，1 人）+ CKG48 八期生（2025-03-08，6 人）
+            + SNH48 二十二期生（2025-03-29，16 人，本部 PREP） —— */
+    { month: 3,  name: "乔诗然", branchTeam: "BEJ48", gen: "BEJ48 十六期生", join: "2025-03-08" },
+    { month: 3,  name: "罗婕桢", branchTeam: "CKG48", gen: "CKG48 八期生", join: "2025-03-08" },
+    { month: 3,  name: "刘莹莹", branchTeam: "CKG48", gen: "CKG48 八期生", join: "2025-03-08" },
+    { month: 3,  name: "刘艾萌", branchTeam: "CKG48", gen: "CKG48 八期生", join: "2025-03-08" },
+    { month: 3,  name: "陈子悦", branchTeam: "CKG48", gen: "CKG48 八期生", join: "2025-03-08" },
+    { month: 3,  name: "秦晓芸", branchTeam: "CKG48", gen: "CKG48 八期生", join: "2025-03-08" },
+    { month: 3,  name: "朱怡霖", branchTeam: "CKG48", gen: "CKG48 八期生", join: "2025-03-08" },
+    { month: 3,  name: "冯雪",   team: "PREP", gen: "二十二期生", join: "2025-03-29" },
+    { month: 3,  name: "龚晨美", team: "PREP", gen: "二十二期生", join: "2025-03-29" },
+    { month: 3,  name: "黄紫怡", team: "PREP", gen: "二十二期生", join: "2025-03-29" },
+    { month: 3,  name: "蒋夏羽", team: "PREP", gen: "二十二期生", join: "2025-03-29" },
+    { month: 3,  name: "康楚翊", team: "PREP", gen: "二十二期生", join: "2025-03-29" },
+    { month: 3,  name: "李嘉怡", team: "PREP", gen: "二十二期生", join: "2025-03-29" },
+    { month: 3,  name: "李芊",   team: "PREP", gen: "二十二期生", join: "2025-03-29" },
+    { month: 3,  name: "阙佳慧", team: "PREP", gen: "二十二期生", join: "2025-03-29" },
+    { month: 3,  name: "覃柯蒙", team: "PREP", gen: "二十二期生", join: "2025-03-29" },
+    { month: 3,  name: "盛乐",   team: "PREP", gen: "二十二期生", join: "2025-03-29" },
+    { month: 3,  name: "王禹诺", team: "PREP", gen: "二十二期生", join: "2025-03-29" },
+    { month: 3,  name: "谢珊珊", team: "PREP", gen: "二十二期生", join: "2025-03-29" },
+    { month: 3,  name: "徐一平", team: "PREP", gen: "二十二期生", join: "2025-03-29" },
+    { month: 3,  name: "钟亚男", team: "PREP", gen: "二十二期生", join: "2025-03-29" },
+    { month: 3,  name: "应籽言", team: "PREP", gen: "二十二期生", join: "2025-03-29" },
+    { month: 3,  name: "张婷婷", team: "PREP", gen: "二十二期生", join: "2025-03-29" },
+    /* —— 5月：CGT48 四期生（2025-05-02，7 人；易思桐/李怡淳不足一月删除建卡——用户口径；mountCgt25Join 收口） —— */
+    { month: 5,  name: "耿钰嘉", branchTeam: "CGT48", gen: "CGT48 四期生", join: "2025-05-02" },
+    { month: 5,  name: "黄蔚",   branchTeam: "CGT48", gen: "CGT48 四期生", join: "2025-05-02" },
+    { month: 5,  name: "程怡雯", branchTeam: "CGT48", gen: "CGT48 四期生", join: "2025-05-02" },
+    { month: 5,  name: "许恩乔", branchTeam: "CGT48", gen: "CGT48 四期生", join: "2025-05-02" },
+    { month: 5,  name: "张伶",   branchTeam: "CGT48", gen: "CGT48 四期生", join: "2025-05-02" },
+    { month: 5,  name: "胡琪涵", branchTeam: "CGT48", gen: "CGT48 四期生", join: "2025-05-02" },
+    { month: 5,  name: "王相懿", branchTeam: "CGT48", gen: "CGT48 四期生", join: "2025-05-02" },
+    /* —— 6月：CKG48 九期生（2025-06-02，4 人） —— */
+    { month: 6,  name: "葛俊言", branchTeam: "CKG48", gen: "CKG48 九期生", join: "2025-06-02" },
+    { month: 6,  name: "郝冰圆", branchTeam: "CKG48", gen: "CKG48 九期生", join: "2025-06-02" },
+    { month: 6,  name: "黄孟浠", branchTeam: "CKG48", gen: "CKG48 九期生", join: "2025-06-02" },
+    { month: 6,  name: "林柔廷", branchTeam: "CKG48", gen: "CKG48 九期生", join: "2025-06-02" },
+    /* —— 8月：SNH48 二十三期生（2025-08-16，3 人，本部 PREP） —— */
+    { month: 8,  name: "柳雨呈", team: "PREP", gen: "二十三期生", join: "2025-08-16" },
+    { month: 8,  name: "刘诗彤", team: "PREP", gen: "二十三期生", join: "2025-08-16" },
+    { month: 8,  name: "曹可甜", team: "PREP", gen: "二十三期生", join: "2025-08-16" },
+    /* —— 9月：SNH48 二十三期生（2025-09-23，16 人；徐小旭不足一月删除建卡——用户口径；本部 PREP） —— */
+    { month: 9,  name: "陈嘉仪", team: "PREP", gen: "二十三期生", join: "2025-09-23" },
+    { month: 9,  name: "邓甲楠", team: "PREP", gen: "二十三期生", join: "2025-09-23" },
+    { month: 9,  name: "黄子欣", team: "PREP", gen: "二十三期生", join: "2025-09-23" },
+    { month: 9,  name: "蒋欣洳", team: "PREP", gen: "二十三期生", join: "2025-09-23" },
+    { month: 9,  name: "康圣洁", team: "PREP", gen: "二十三期生", join: "2025-09-23" },
+    { month: 9,  name: "李继醇", team: "PREP", gen: "二十三期生", join: "2025-09-23" },
+    { month: 9,  name: "李婷",   team: "PREP", gen: "二十三期生", join: "2025-09-23" },
+    { month: 9,  name: "刘婧阳", team: "PREP", gen: "二十三期生", join: "2025-09-23" },
+    { month: 9,  name: "刘思雨", team: "PREP", gen: "二十三期生", join: "2025-09-23" },
+    { month: 9,  name: "刘若熙", team: "PREP", gen: "二十三期生", join: "2025-09-23" },
+    { month: 9,  name: "沈馨",   team: "PREP", gen: "二十三期生", join: "2025-09-23" },
+    { month: 9,  name: "徐佳琳", team: "PREP", gen: "二十三期生", join: "2025-09-23" },
+    { month: 9,  name: "钟郭菲杨", team: "PREP", gen: "二十三期生", join: "2025-09-23" },
+    { month: 9,  name: "郑柯炜", team: "PREP", gen: "二十三期生", join: "2025-09-23" },
+    { month: 9,  name: "曾雪婷", team: "PREP", gen: "二十三期生", join: "2025-09-23" },
+    { month: 9,  name: "曾昕妍", team: "PREP", gen: "二十三期生", join: "2025-09-23" },
+    /* —— 10月：CGT48 五期生（2025-10-03，8 人；梁艺馨不足一月删除建卡——用户口径；mountCgt25Join 收口）
+            + BEJ48 十七期生（2025-10-05，4 人）+ GNZ48 十九期生（2025-10-08，8 人） —— */
+    { month: 10, name: "李嘉琪", branchTeam: "CGT48", gen: "CGT48 五期生", join: "2025-10-03" },
+    { month: 10, name: "吴婳祎", branchTeam: "CGT48", gen: "CGT48 五期生", join: "2025-10-03" },
+    { month: 10, name: "王靖雨", branchTeam: "CGT48", gen: "CGT48 五期生", join: "2025-10-03" },
+    { month: 10, name: "王小萌", branchTeam: "CGT48", gen: "CGT48 五期生", join: "2025-10-03" },
+    { month: 10, name: "王艺淇", branchTeam: "CGT48", gen: "CGT48 五期生", join: "2025-10-03" },
+    { month: 10, name: "熊玊清", branchTeam: "CGT48", gen: "CGT48 五期生", join: "2025-10-03" },
+    { month: 10, name: "郑佳男", branchTeam: "CGT48", gen: "CGT48 五期生", join: "2025-10-03" },
+    { month: 10, name: "张于馨", branchTeam: "CGT48", gen: "CGT48 五期生", join: "2025-10-03" },
+    { month: 10, name: "李梓源", branchTeam: "BEJ48", gen: "BEJ48 十七期生", join: "2025-10-05" },
+    { month: 10, name: "王思文", branchTeam: "BEJ48", gen: "BEJ48 十七期生", join: "2025-10-05" },
+    { month: 10, name: "朱语凝", branchTeam: "BEJ48", gen: "BEJ48 十七期生", join: "2025-10-05" },
+    { month: 10, name: "张雅童", branchTeam: "BEJ48", gen: "BEJ48 十七期生", join: "2025-10-05" },
+    { month: 10, name: "魏诗绮", branchTeam: "GNZ48", gen: "GNZ48 十九期生", join: "2025-10-08" },
+    { month: 10, name: "刘柳茜", branchTeam: "GNZ48", gen: "GNZ48 十九期生", join: "2025-10-08" },
+    { month: 10, name: "丁甄奥果", branchTeam: "GNZ48", gen: "GNZ48 十九期生", join: "2025-10-08" },
+    { month: 10, name: "韩梓轩", branchTeam: "GNZ48", gen: "GNZ48 十九期生", join: "2025-10-08" },
+    { month: 10, name: "王紫萱", branchTeam: "GNZ48", gen: "GNZ48 十九期生", join: "2025-10-08" },
+    { month: 10, name: "曾雨思", branchTeam: "GNZ48", gen: "GNZ48 十九期生", join: "2025-10-08" },
+    { month: 10, name: "李家敏", branchTeam: "GNZ48", gen: "GNZ48 十九期生", join: "2025-10-08" },
+    { month: 10, name: "王紫媛", branchTeam: "GNZ48", gen: "GNZ48 十九期生", join: "2025-10-08" },
+    /* —— 12月：SNH48 二十三期生（2025-12-05，1 人，本部 PREP）
+            + CKG48 九期生（2025-12-31，5 人） —— */
+    { month: 12, name: "韩云伊", team: "PREP", gen: "二十三期生", join: "2025-12-05" },
+    { month: 12, name: "周雨涵", branchTeam: "CKG48", gen: "CKG48 九期生", join: "2025-12-31" },
+    { month: 12, name: "余茜果", branchTeam: "CKG48", gen: "CKG48 九期生", join: "2025-12-31" },
+    { month: 12, name: "王振楠", branchTeam: "CKG48", gen: "CKG48 九期生", join: "2025-12-31" },
+    { month: 12, name: "廖雨涵", branchTeam: "CKG48", gen: "CKG48 九期生", join: "2025-12-31" },
+    { month: 12, name: "何诗雨", branchTeam: "CKG48", gen: "CKG48 九期生", join: "2025-12-31" },
+  ],
+  /* ---------------- 2025 年内离团（2025「启航」线用·全年批） ----------------
+     【按用户口径挂载（2026-12-01 批次，月份精度）】共 49 人：通用离团 30 人（直落 left）
+       + 名册精简 19 人（note 含「成员精简」，同 2021~2024 线 layoff21 机制：动态分配+补偿拍板）。
+     【口径】条目不带 branchTeam——按姓名命中（在册同名唯一；同名双卡保护不适用）。
+     【删除建卡联动】易思桐/李怡淳/徐小旭/梁艺馨入团离团不足一月已删除建卡，
+       不入本表（joining2025 已同步）。 */
+  leaving2025: [
+    /* —— 通用离团（30 人，直落 left） —— */
+    { month: 1,  name: "任烨彦", date: "2025-01", type: "离团", story: false, note: "通用离团" },
+    { month: 1,  name: "张咏琪", date: "2025-01", type: "离团", story: false, note: "通用离团" },
+    { month: 1,  name: "石梦湲", date: "2025-01", type: "离团", story: false, note: "通用离团" },
+    { month: 2,  name: "彭夕株", date: "2025-02", type: "离团", story: false, note: "通用离团" },
+    { month: 3,  name: "吴云",   date: "2025-03", type: "离团", story: false, note: "通用离团" },
+    { month: 3,  name: "郭爽",   date: "2025-03", type: "离团", story: false, note: "通用离团（CKG48 三期）" },
+    { month: 3,  name: "张芷欣", date: "2025-03", type: "离团", story: false, note: "通用离团" },
+    { month: 4,  name: "张月铭", date: "2025-04", type: "离团", story: false, note: "通用离团" },
+    { month: 4,  name: "吴羽霏", date: "2025-04", type: "离团", story: false, note: "通用离团（GNZ48 三期）" },
+    { month: 5,  name: "兰雅心", date: "2025-05", type: "离团", story: false, note: "通用离团" },
+    { month: 5,  name: "马可悦", date: "2025-05", type: "离团", story: false, note: "通用离团" },
+    { month: 5,  name: "王奕",   date: "2025-05", type: "离团", story: false, note: "通用离团" },
+    { month: 5,  name: "郑丹妮", date: "2025-05", type: "离团", story: false, note: "通用离团" },
+    { month: 5,  name: "庄雅雯", date: "2025-05", type: "离团", story: false, note: "通用离团" },
+    { month: 6,  name: "洪静雯", date: "2025-06", type: "离团", story: false, note: "通用离团" },
+    { month: 6,  name: "周诗雨", date: "2025-06", type: "离团", story: false, note: "通用离团" },
+    { month: 6,  name: "陈真允一", date: "2025-06", type: "离团", story: false, note: "通用离团（二十期生）" },
+    { month: 6,  name: "张润",   date: "2025-06", type: "离团", story: false, note: "通用离团" },
+    { month: 6,  name: "彭嘉敏", date: "2025-06", type: "离团", story: false, note: "通用离团" },
+    { month: 6,  name: "邓惠恩", date: "2025-06", type: "离团", story: false, note: "通用离团（GNZ48 三期）" },
+    { month: 7,  name: "肖彦竹", date: "2025-07", type: "离团", story: false, note: "通用离团（二十一期生）" },
+    { month: 7,  name: "林芝",   date: "2025-07", type: "离团", story: false, note: "通用离团（GNZ48 三期）" },
+    { month: 7,  name: "符冰冰", date: "2025-07", type: "离团", story: false, note: "通用离团（GNZ48 三期）" },
+    { month: 8,  name: "姬梦真", date: "2025-08", type: "离团", story: false, note: "通用离团" },
+    { month: 8,  name: "黄怡慈", date: "2025-08", type: "离团", story: false, note: "通用离团" },
+    { month: 11, name: "张宸祎", date: "2025-11", type: "离团", story: false, note: "通用离团" },
+    { month: 12, name: "高志娴", date: "2025-12", type: "离团", story: false, note: "通用离团" },
+    { month: 12, name: "黄汝彤", date: "2025-12", type: "离团", story: false, note: "通用离团" },
+    { month: 12, name: "陆靖婷", date: "2025-12", type: "离团", story: false, note: "通用离团" },
+    { month: 12, name: "陈蓁蓁", date: "2025-12", type: "离团", story: false, note: "通用离团（BEJ48）" },
+    /* —— 名册精简（19 人，note 含「成员精简」→ layoff21 机制：动态分配+补偿拍板） —— */
+    { month: 1,  name: "林仪",   date: "2025-01", type: "离团", story: false, note: "成员精简（GNZ48 十七期生）" },
+    { month: 3,  name: "李妍",   date: "2025-03", type: "离团", story: false, note: "成员精简（二十一期生）" },
+    { month: 5,  name: "和丹丹", date: "2025-05", type: "离团", story: false, note: "成员精简（GNZ48 十八期生）" },
+    { month: 5,  name: "王宇清", date: "2025-05", type: "离团", story: false, note: "成员精简（CGT48 三期生）" },
+    { month: 6,  name: "徐一平", date: "2025-06", type: "离团", story: false, note: "成员精简（二十二期生）" },
+    { month: 6,  name: "谷雨馨", date: "2025-06", type: "离团", story: false, note: "成员精简（BEJ48 十五期生）" },
+    { month: 7,  name: "程怡雯", date: "2025-07", type: "离团", story: false, note: "成员精简（CGT48 四期生）" },
+    { month: 7,  name: "李芊",   date: "2025-07", type: "离团", story: false, note: "成员精简（二十二期生）" },
+    { month: 7,  name: "王禹诺", date: "2025-07", type: "离团", story: false, note: "成员精简（二十二期生）" },
+    { month: 7,  name: "冯雪",   date: "2025-07", type: "离团", story: false, note: "成员精简（二十二期生）" },
+    { month: 8,  name: "王阙蝶舞", date: "2025-08", type: "离团", story: false, note: "成员精简（GNZ48 十七期生）" },
+    { month: 8,  name: "李嘉怡", date: "2025-08", type: "离团", story: false, note: "成员精简（二十二期生）" },
+    { month: 8,  name: "林柔廷", date: "2025-08", type: "离团", story: false, note: "成员精简（CKG48 九期生）" },
+    { month: 10, name: "许恩乔", date: "2025-10", type: "离团", story: false, note: "成员精简（CGT48 四期生）" },
+    { month: 10, name: "胡琪涵", date: "2025-10", type: "离团", story: false, note: "成员精简（CGT48 四期生）" },
+    { month: 10, name: "朱怡霖", date: "2025-10", type: "离团", story: false, note: "成员精简（CKG48 八期生）" },
+    { month: 11, name: "刘思田", date: "2025-11", type: "离团", story: false, note: "成员精简（CKG48 八期生）" },
+    { month: 11, name: "刘艾萌", date: "2025-11", type: "离团", story: false, note: "成员精简（CKG48 八期生）" },
+    { month: 11, name: "秦晓芸", date: "2025-11", type: "离团", story: false, note: "成员精简（CKG48 八期生）" },
+  ],
 
   /* ---------------- 2019 年史实节点（新线锚点） ---------------- */
   history2019: {
@@ -1951,6 +2124,22 @@ const DATA = {
         { rank: 3,  song: "双行道",       from: "", fixed: true, names: ["梁乔", "卢静", "杨若惜", "叶舒淇", "龙亦瑞", "王语晨", "林芝", "石竹君"] },
         { rank: 2,  song: "双人舞",       from: "", fixed: true, names: ["王奕", "周诗雨"] },
         { rank: 1,  song: "给未来的我们", from: "", fixed: true, names: ["胡晓慧", "刘姝贤"], tag: "年度金曲" },
+      ],
+    },
+    "2025": {   // 按用户口径挂载（2026-12-01 批次）：本年无荣耀队歌；
+                // 前三锁史实（《First Love(初恋)》为年度金曲）；4~10 名为人数口径
+                //（4~6/9 各 2 人、7/8/10 各 7 人），参演成员按人气生成（姓名待补充后可改 fixed 挂载）
+      list: [
+        { rank: 10, song: "星空下的约定",            from: "", gen: 7 },
+        { rank: 9,  song: "双人舞(pas de deux)",     from: "", gen: 2 },
+        { rank: 8,  song: "Moonlight",               from: "", gen: 7 },
+        { rank: 7,  song: "Bee With U",              from: "", gen: 7 },
+        { rank: 6,  song: "Circle",                  from: "", gen: 2 },
+        { rank: 5,  song: "升温",                     from: "", gen: 2 },
+        { rank: 4,  song: "Look Out(讯号)",          from: "", gen: 2 },
+        { rank: 3,  song: "月下舞者(dance on the moon)", from: "", fixed: true, names: ["刘力菲", "张琼予"] },
+        { rank: 2,  song: "Starlight (星光)",        from: "", fixed: true, names: ["杨冰怡", "段艺璇"] },
+        { rank: 1,  song: "First Love(初恋)",        from: "", fixed: true, names: ["朱怡欣", "柏欣妤"], tag: "年度金曲" },
       ],
     },
   },

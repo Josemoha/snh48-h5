@@ -248,7 +248,7 @@ STORY.scenes18 = {
 
 /* ---------- 总选连霸升堂事件（引擎结算后调用；top1 动态，升堂序次按殿堂在册人数动态） ---------- */
 STORY.hallAscend18 = st => [
-  { nar: true, t: "第五届总决选的彩带还飘在空中——连续两届第一的名字，第" + (["零","一","二","三","四","五","六"][Math.max(1, st.members.filter(m => m.hall).length)] || Math.max(1, st.members.filter(m => m.hall).length)) + "次被刻在了那面墙上。\n\n荣誉殿堂的升堂仪式在子夜举行。没有喧哗的媒体，只有员工、队友，和一座属于她的奖杯复制件。" },
+  { nar: true, t: "第五届总决选的彩带还飘在空中——连续两届第一的名字，被刻上了那面墙。\n\n荣誉殿堂的升堂仪式在子夜举行。没有喧哗的媒体，只有员工、队友，和一座属于她的奖杯复制件。" },
   { s: "叶盛", cls: "speaker-yesheng", t: "（念完授勋词，把殿堂徽标别在她胸前）连续两届总决选第一名——荣誉殿堂，迎你入堂。从今晚起，这个舞台记住了你的名字，不是一年，是永远。" },
   { s: "{name}", cls: "speaker-me", t: "「这条河会继续往前流。但殿堂会替所有人记得：有人曾在这里，连续两年，站在最高的地方。」" },
   { nar: true, t: "（★荣誉殿堂：连霸升堂完成。此后她不再参加总选举。）" },
@@ -439,7 +439,7 @@ STORY.monthly18 = {
             const hitTail = Game.violationDqHit(st, "熊素君");   // 违规事件·同队失格值连带
             const m = st.members.find(x => x.name === "熊素君" && (x.status === "active" || x.status === "branch"));
             if (m) {
-              if (m.status === "branch") { m.branchLabel = "预备生"; m.captain = false; m.vice = false; }
+              if (m.status === "branch") { m.branchLabel = "预备生"; m.captain = false; m.vice = false; m.branchPrepSince = { y: parseInt(st.era, 10), m: st.month }; }   // 【移入分团时长标记】一年内移入分团预备生不参选汇报公演（用户口径 2026-12-03）
               else { m.team = "PREP"; }
               m.promoBanUntil = st.era + "-12";   // 处罚类下放：当年内不得参与升格评定（汇报公演 promoBanActive 过滤；同组阁降格 isPrepDownThisYear 年度口径）
               m.note = (m.note ? m.note + "；" : "") + "2018-02 剧场冲突与直播诋毁粉丝：下放预备生、封禁直播、停薪 3 个月（" + st.era + " 年 " + st.month + "~" + (st.month + 2) + " 月）；当年内不得参与升格评定";
@@ -717,7 +717,7 @@ STORY.monthly18 = {
       id: "m5_18_ge_kick",
       title: "5月 · 总决选启动",
       pages: st => [
-        { s: "叶盛", cls: "speaker-yesheng", t: "七月底，「砥砺前行」第五届总决选——组阁之后的第一届总选。去年登顶的那位" + (st.history.ge2017Top1 ? "（" + st.history.ge2017Top1 + "）" : "") + "若能连霸，荣誉殿堂就将迎来它的第" + (["零","一","二","三","四","五","六"][st.members.filter(m => m.hall).length + 1] || (st.members.filter(m => m.hall).length + 1)) + "次升堂仪式。" },
+        { s: "叶盛", cls: "speaker-yesheng", t: "七月底，「砥砺前行」第五届总决选——组阁之后的第一届总选。去年登顶的那位" + (st.history.ge2017Top1 ? "（" + st.history.ge2017Top1 + "）" : "") + "若能连霸，荣誉殿堂就将迎来一场新的升堂仪式。" },
         { s: "王子杰", cls: "speaker-wangzj", t: "（短信）组阁后的第一次大考。让市场看看：重新排布过的星阵，比原来更亮。" },
       ],
     },
@@ -1227,3 +1227,13 @@ STORY.endings18 = {
     text: "连续的赤字击穿了董事会的底线。\n\n王子杰在紧急会议上行使大股东表决权：年度计划终止，组阁方案移交下任执行。王婧投了反对票——她的一票，没能改变结果。\n\n移交清单交完那天，新队伍的队长发来消息：「总监，明年的公演服，还按新队徽做吗？」\n\n你盯着那行字看了很久，回复了两个字：「做吧。」然后关掉了手机。\n\n这条河不会记得每一个摆渡人。但你记得，那面贴满红色箭头的墙，和它第一次站齐的样子。",
   },
 };
+
+
+/* ========================================================================
+   【2026-12-03 全检补接线】中秋事件（STORY.midAutumn，定义在 data_story.js，加载顺序在前）——
+   通用月度事件按线挂载：2016/2021 起逐年沿用，本线此前漏挂（静默失效口径）。
+   ======================================================================== */
+if (STORY.midAutumn) {
+  if (!STORY.monthly18[9]) STORY.monthly18[9] = [];
+  STORY.monthly18[9].unshift(STORY.midAutumn);
+}

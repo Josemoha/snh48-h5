@@ -56,7 +56,7 @@ const Game = {
       branch: { stage: 0, city: null, announce: false, announceMonth: 0 },   // 2016：分团筹备
       cgt: { stage: 0, open: false, openMonth: 0, closed: false, settled: 0, settleDone: false },  // 2026：CGT48 重建（或解散安置，见序章 cgtPath）
       elim: { executed: 0, defied: 0, transferred: 0, warned: false },       // 2026：末位淘汰（executed 执行 / defied 缓刑 / transferred 调往CGT）
-      rtCancelled: false,                                                    // 2026：营业不佳 → 金曲大赏取消
+      rtCancelled: false,                                                    // 2026：金曲大赏照办（评审机制撤除），无取消判定
       gePlan: 0, geStrategy: null, geDone: false, geResult: null,
       rtPlan: 0, rtDone: false, rtScore: 0,
       members: [],                   // 运行时成员卡（见 buildRoster）
@@ -68,7 +68,7 @@ const Game = {
 
     // 初始化成员卡（深拷贝 DATA / DATA2026，绑定羁绊 bond）
     this.buildRoster(st);
-    const baseBond = is26 ? 15 : 20;   // 2026 新总监初来乍到，羁绊更低
+    const baseBond = is26 ? 25 : 20;   // 2026（用户口径 2026-12-03：老员工视角）十年老员工升任总监，羁绊基础不低于 2016
     for (const id in st.members) st.members[id].bond = baseBond;
     this.initRelSystem(st);   // 【v0.13.0】成员关系 & 队伍磨合度初始化
 
@@ -765,6 +765,97 @@ const Game = {
       this.carryTo2023();
       return this.st;
     }
+    if (era === "2024") {
+      /* 快速通道 2024：伪造 2023 全年 → carryTo2024。
+         补选：继承 2023 组（geMode21——2023 综艺线/总选模式沿用；cgt23Plan——成都丝芭
+         两年期限 2023~2024 未完跨年续推，2024 为最后一年）；2024 年内关键决策
+         （总选改革三选一/董事会推荐/猎星少女点将）均为年内必拍板窗，无需补选。 */
+      this.fastState2016(playerName, choices);
+      this.carryTo2017();
+      this.fastSim2017(choices);
+      this.carryTo2018();
+      const stF = this.st;
+      const xk24 = choices.xiiKeep18 === "keep" ? "keep" : "dissolve";
+      stF.decisions.xiiKeep18 = xk24;
+      stF.flags.xiiKept18 = xk24 === "keep";
+      if (xk24 === "keep") stF.morale = this.clamp(stF.morale + 4, 0, 100);
+      else stF.money += 20;
+      stF.decisions.cgt23Plan = choices.cgt23Plan === "later" ? "later" : "now";
+      if (stF.decisions.cgt23Plan === "later") stF.flags.cgt23Deferred = true;
+      this.fastSim2018(choices);
+      this.carryTo2019();
+      this.fastSim2019(choices);
+      this.carryTo2020();
+      this.fastSim2020(choices);
+      this.carryTo2021();
+      this.fastSim2021(choices);
+      this.carryTo2022();
+      /* 【2024 fast】2022 年人员变动快进 + unit21 成团 + mv22Done + 第二季预填 +
+         S1 旅行结转补兑（同 era 2023 块口径，见上）。 */
+      this.fastSimJoinLeave(this.st, "2022");
+      this.st.month = 5;
+      this.formUnit21(this.st);
+      this.st.flags.mv22Done = true;
+      if (!this.st.decisions.gePairs22) {
+        const ranked22 = this.st.members.filter(m => m.status === "active" && !m.hall)
+          .sort((a, b) => (b.pop || 0) - (a.pop || 0));
+        const pairs22 = [];
+        for (let i = 0; i + 1 < ranked22.length; i += 2) pairs22.push([ranked22[i].name, ranked22[i + 1].name]);
+        this.st.decisions.gePairs22 = pairs22;
+        const champ22 = pairs22[0] || null;
+        this.st.decisions.ge2022Top1 = champ22 ? champ22.join(" & ") : null;
+        this.st.decisions.ge2022Top1All = champ22 ? [champ22[0], champ22[1]] : [];
+        this.st.decisions.bp22Travel22 = { members: champ22 ? [champ22[0], champ22[1]] : [], used: false };
+      }
+      if (this.st.decisions.bp21Travel21 && !this.st.decisions.bp21Travel21.used) {
+        this.st.decisions.bp21Travel21.used = true;
+        this.st.decisions.bp21Travel21.compensated = true;
+        this.st.money += 30;
+        this.st.heat = this.clamp(this.st.heat + 6, 0, 100);
+      }
+      this.carryTo2023();
+      /* 【2024 fast】2023 年人员变动快进（同源陷阱③：joining2023/leaving2023 在此落地，
+         否则 2024 线缺 2023 年度成员——BEJ/GNZ/CKG 分团新期生与本部十八、十九期生 PREP 卡）。 */
+      this.fastSimJoinLeave(this.st, "2023");
+      /* 【2024 fast·unit21 期满归队】2023-05 归队窗口随 2023 整年跳过 → 此处统一回收
+         （成员随 2024 名册在册，限定团线闭环）。 */
+      this.st.month = 12;
+      this.limitUnitReturnCheck(this.st);
+      /* 【2024 fast·virt23Done 落地】2023 主线①虚拟常态化三段按史实默认视为完成
+         （st.virt23 为 2023 线专属不携带，只登记旗标）——否则 fast 档 2024 settle
+         少虚拟常态化月收入（settle 读 flags.virt23Done），与 carryTo2024 口径一致。 */
+      this.st.flags.virt23Done = true;
+      /* 【2024 fast·2023 年度活动快进预填（同源陷阱③）】2023 GE/《最佳拍档》第三季未实跑 →
+         按人气预填 gePairs23（第四季组队「不重复第三季名单」基准）/ ge2023Top1(All)
+         （applyHallReign 连霸判定基准）/ bp23Travel23 双人旅行伏笔（2024-02 回收事件
+         m2_24_travel gate 所需）；classic=个人第一＋综艺组队两两配对、partner=组队总选。
+         另：bp22Travel22 在 fast 档跳过了 2023-02 回收事件 → 结转 used=true + 补兑
+         （资金+30 热度+6，同 m2_23_travel 回收口径——每季拍档奖励均回收）。 */
+      const ranked23 = this.st.members.filter(m => m.status === "active" && !m.hall)
+        .sort((a, b) => (b.pop || 0) - (a.pop || 0));
+      if (!this.st.decisions.gePairs23) {
+        const pairs23 = [];
+        for (let i = 0; i + 1 < ranked23.length; i += 2) pairs23.push([ranked23[i].name, ranked23[i + 1].name]);
+        this.st.decisions.gePairs23 = pairs23;
+        const champ23 = pairs23[0] || null;
+        if (this.st.decisions.geMode21 === "partner") {
+          this.st.decisions.ge2023Top1 = champ23 ? champ23.join(" & ") : null;
+          this.st.decisions.ge2023Top1All = champ23 ? [champ23[0], champ23[1]] : [];
+        } else {
+          this.st.decisions.ge2023Top1 = ranked23[0] ? ranked23[0].name : null;
+          this.st.decisions.ge2023Top1All = ranked23[0] ? [ranked23[0].name] : [];
+        }
+        this.st.decisions.bp23Travel23 = { members: champ23 ? [champ23[0], champ23[1]] : [], used: false };
+      }
+      if (this.st.decisions.bp22Travel22 && !this.st.decisions.bp22Travel22.used) {
+        this.st.decisions.bp22Travel22.used = true;
+        this.st.decisions.bp22Travel22.compensated = true;
+        this.st.money += 30;
+        this.st.heat = this.clamp(this.st.heat + 6, 0, 100);
+      }
+      this.carryTo2024();
+      return this.st;
+    }
     return this.newGame(playerName, null, era);
   },
 
@@ -922,8 +1013,20 @@ const Game = {
     const cgt = choices.cgtPath || "rebuild";
     d.cgtPath = cgt;
     st.cgt = cgt === "dissolve"
-      ? { stage: 0, open: false, openMonth: 0, closed: true, settled: 3, settleDone: true }
+      ? { stage: 0, open: false, openMonth: 0, closed: true, settled: 0, settleDone: false, absorbed: true }
       : { stage: 3, open: true, openMonth: 6, closed: false, settled: 0, settleDone: false };
+     /* 【撤编留旗口径（2026-12-01 批次）】主线四提拔模拟：人气降序——前 16 人留旗
+        （CGT48 预备生）、随后 8 人提拔为本部预备生、其余落位 IDFT（停薪）。 */
+     if (cgt === "dissolve") {
+       st.cgt.promoteDone = true; st.cgt.promoteBatches = 3; st.cgt.promoted = 8; st.cgt.idftFall = 0;
+       const cgtM = st.members.filter(m => m.status === "branch" && m.branchTeam === "CGT48")
+         .sort((a, b) => (b.pop || 0) - (a.pop || 0) || (a.name < b.name ? -1 : 1));
+       cgtM.forEach((m, idx) => {
+         if (idx < 16) { m.branchLabel = "预备生"; m.branchPrepSince = { y: parseInt(st.era, 10), m: st.month }; m.note = (m.note ? m.note + "；" : "") + "2026 CGT48 撤编留旗（最终 16 人·预备生）"; }   // 【移入分团时长标记】
+         else if (idx < 24) { m.status = "active"; m.team = "PREP"; m.branchTeam = null; m.branchLabel = null; m.note = (m.note ? m.note + "；" : "") + "2026 CGT48 撤编 · 提拔为本部预备生"; }
+         else { m.status = "idft"; m.team = "IDFT"; m.branchTeam = null; m.branchLabel = null; m.note = (m.note ? m.note + "；" : "") + "2026 CGT48 撤编 · 未提拔落位 IDFT（停薪至重新升格）"; }
+       });
+     }
     /* —— 决策补选②：理念阵营（camp26Final：tao/wang/balance）—— */
     const camp = choices.camp26Final || "balance";
     st.camp26 = camp === "tao" ? { tao: 5, wang: 2 } : camp === "wang" ? { tao: 2, wang: 5 } : { tao: 3, wang: 3 };
@@ -956,6 +1059,7 @@ const Game = {
     st.flags.bingyiHall = true;
     const by = st.members.find(x => x.name === "杨冰怡");
     if (by) { by.hall = true; by.hallIdol = true; by.team = "HALL"; by.note = "连续两届总决选第一名 · 升入荣誉殿堂"; }
+    st.rtDone = true; st.rtScore = null;   // 【2026 口径】金曲大赏照办（评审机制撤除——快速通道伪造年末同口径）
 
     st.money = 520; st.heat = 42; st.morale = 58; st.train = 38; st.burden = 55;
     st.month = 12;
@@ -1049,6 +1153,7 @@ const Game = {
         if (m.status !== "branch" || (m.branchTeam !== "SHY48" && m.branchTeam !== "CKG48")) continue;
         if (flagStayIds.has(m.id)) {
           m.branchLabel = "预备生";
+          m.branchPrepSince = { y: parseInt(st.era, 10), m: st.month };   // 【移入分团时长标记】一年内移入分团预备生不参选汇报公演（用户口径 2026-12-03）
           m.note = (m.note ? m.note + "；" : "") + "2019撤资 · 旗号留任（" + flag19 + "）";
           continue;
         }
@@ -1379,6 +1484,7 @@ const Game = {
       : era === "2022" ? (DATA.joining2022 || [])   // 【2022】史实入团表（fast 2023 入口跳过 2022 整年，人员变动在此同步——同源陷阱③）
       : era === "2023" ? (DATA.joining2023 || [])   // 【2023】史实入团表（按用户口径挂载；CGT48 一/二期生由年末 mountCgt23Join 收口）
       : era === "2024" ? (DATA.joining2024 || [])   // 【2024】史实入团表（按用户口径挂载；CGT48 二/三期生跳过——快 2024 通道未启用，收口归 mountCgt24Join）
+      : era === "2025" ? (DATA.joining2025 || [])   // 【2025】史实入团表（按用户口径挂载 89 人；CGT48 四/五期生跳过——快 2025 通道未启用，收口归 mountCgt25Join）
       : era === "2026" ? DATA2026.joining2026 : [];
     const leaveSrc = era === "2016" ? DATA.leaving2016
       : era === "2017" ? DATA.leaving2017
@@ -1402,7 +1508,7 @@ const Game = {
           : st.members.some(x => x.name === j.name)) continue;
         /* 【2023/2026】CGT48 新期生不在逐月循环落地（用户口径特殊处理）：成立后建卡/
            解散或未成转挂 GNZ48，循环结束后由 mountCgt23Join/mountCgt26Join 统一收口 */
-        if ((era === "2023" || era === "2024" || era === "2026") && j.branchTeam === "CGT48") continue;
+        if ((era === "2023" || era === "2024" || era === "2025" || era === "2026") && j.branchTeam === "CGT48") continue;
         /* 【影视部签约艺人（用户口径 2026-XX）】hall=true 条目：影视部建卡（同 monthStart ①口径）
            ——同源陷阱③同步：fast 通道跳过整年剧情，影视部增员在此落地 */
         if (j.hall) {
@@ -1670,7 +1776,8 @@ const Game = {
     const picked = (ids || []).map(id => st.members.find(m => m.id === id)).filter(Boolean)
       .filter(m => !excluded.has(m.name)).slice(0, 5);
     for (const m of picked) {
-      m.status = "branch"; m.team = "TEB48"; m.branchTeam = "TEB48"; m.branchLabel = "";
+      m.status = "branch"; m.team = "TEB48"; m.branchTeam = "TEB48";
+      m.branchLabel = "Team " + this.teb19AutoTeam(st);   // 【建制·用户口径】移籍即分队（人数均衡，Team T / Team BⅡ）
       m.captain = false; m.vice = false; delete m.sub;
       m.bond = this.clamp((m.bond || 0) - 6, 1, 100);
       m.pop = this.clamp((m.pop || 0) + 6, 1, 100);
@@ -1683,7 +1790,7 @@ const Game = {
     st.money += 60;
     st.heat = this.clamp(st.heat + 6, 0, 100);
     st.morale = this.clamp(st.morale + 3, 0, 100);
-    this.deployTeb19Roster(st);   // 开业即建卡：TEB48 首批正式成员 9 人 + 预备生 7 人
+    this.deployTeb19Roster(st);   // 开业即建卡：TEB48 首批正式成员 9 人（Team T 5 人 / Team BⅡ 4 人）+ 预备生 7 人
     this.addLog(st, st.month, "★主线①「筹建 TEB48」达成：台北星梦剧院开业首演落幕（派遣移籍 " + picked.length + " 人），此后每月为总账带来 25 万收入。", "main");
     this.save();
     return { text: "TEB48 四步全部落地：台北星梦剧院开业！（派遣移籍 " + picked.length + " 人）", tone: "main",
@@ -1691,24 +1798,25 @@ const Game = {
   },
 
   /* 【2019 主线①·追加】TEB48 首批成员建卡（开业即落地；史实 AKB48 Team TP 名单按需选录）：
-     正式成员 9 人 + 预备生 7 人。新建卡人气略高于本部今年招新预备生（招新 6~12）：
+     正式成员 9 人（建制分队：Team T 5 人 / Team BⅡ 4 人，用户口径 2026-XX；分队归属 Agent 拟定可调）
+     + 预备生 7 人。新建卡人气略高于本部今年招新预备生（招新 6~12）：
      预备生 10~15、正式 15~21；阿部玛利亚（AKB48 十期生兼任）为全队最高。 */
   deployTeb19Roster(st) {
     st = st || this.st;
     if (st.flags.teb19RosterDone) return;
     st.flags.teb19RosterDone = true;
     const FORMAL = [
-      { name: "阿部玛利亚", gen: "AKB48十期生", pop: 34, pwr: 15, note: "AKB48 十期生 · 兼任 TEB48 创始成员" },
-      { name: "刘晓晴" }, { name: "林于馨" }, { name: "蔡亚恩" }, { name: "张羽翎" },
-      { name: "林易沄", captain: true, note: "TEB48 总队长 · 创始成员" },
-      { name: "蔡伊柔" }, { name: "陈诗雅" }, { name: "柏灵" },
+      { name: "阿部玛利亚", gen: "AKB48十期生", pop: 34, pwr: 15, team: "T", note: "AKB48 十期生 · 兼任 TEB48 创始成员" },
+      { name: "林易沄", team: "T", captain: true, note: "TEB48 总队长 · 创始成员" },
+      { name: "刘晓晴", team: "T" }, { name: "林于馨", team: "T" }, { name: "蔡亚恩", team: "T" },
+      { name: "张羽翎", team: "BⅡ" }, { name: "蔡伊柔", team: "BⅡ" }, { name: "陈诗雅", team: "BⅡ" }, { name: "柏灵", team: "BⅡ" },
     ];
     const PREPS = ["林昀希", "胡詠晴", "杨家宜", "许淳媛", "张鈊乔", "吕昕恩", "刘曣甯"];
     for (const f of FORMAL) {
       if (st.members.some(x => x.name === f.name)) continue;
       st.members.push({
         id: "teb_" + f.name, name: f.name, team: "TEB48", gen: f.gen || "TEB48一期生",
-        pop: f.pop || this.rnd(15, 21), bond: 8, status: "branch", branchTeam: "TEB48", branchLabel: "正式成员",
+        pop: f.pop || this.rnd(15, 21), bond: 8, status: "branch", branchTeam: "TEB48", branchLabel: "Team " + f.team,
         pwr: f.pwr || this.rnd(8, 12), captain: !!f.captain,
         note: f.note || "TEB48 创始成员（史实 AKB48 Team TP 选录）",
         since: { y: +st.era, m: st.month },
@@ -1723,7 +1831,7 @@ const Game = {
         since: { y: +st.era, m: st.month },
       });
     }
-    this.addLog(st, st.month, "TEB48 首批成员入团：正式成员 9 人（阿部玛利亚兼任领衔 · 林易沄任总队长）+ 预备生 7 人。", "good");
+    this.addLog(st, st.month, "TEB48 首批成员入团：正式成员 9 人（Team T：阿部玛利亚〔兼任领衔〕/林易沄〔总队长〕/刘晓晴/林于馨/蔡亚恩；Team BⅡ：张羽翎/蔡伊柔/陈诗雅/柏灵）+ 预备生 7 人。", "good");
   },
 
   /* 【2019】马嘉伶移籍请求是否可用：尚未拍板，且她不在离团/暂休状态
@@ -1747,7 +1855,8 @@ const Game = {
     }
     const m = st.members.find(x => x.name === "马嘉伶");
     if (m) {
-      m.status = "branch"; m.team = "TEB48"; m.branchTeam = "TEB48"; m.branchLabel = "正式成员";
+      m.status = "branch"; m.team = "TEB48"; m.branchTeam = "TEB48";
+      m.branchLabel = "Team " + this.teb19AutoTeam(st);   // 【建制·用户口径】移籍即分队（人数均衡）
       m.captain = false; m.vice = false; delete m.sub;
       m.pop = this.clamp((m.pop || 0) + 6, 1, 100);
       m.bond = this.clamp((m.bond || 0) - 4, 1, 100);
@@ -1757,7 +1866,7 @@ const Game = {
     }
     st.members.push({
       id: "teb_马嘉伶", name: "马嘉伶", team: "TEB48", gen: "AKB48台湾选拔",
-      pop: 30, bond: 12, status: "branch", branchTeam: "TEB48", branchLabel: "正式成员",
+      pop: 30, bond: 12, status: "branch", branchTeam: "TEB48", branchLabel: "Team " + this.teb19AutoTeam(st),
       pwr: 14, note: "2019 移籍 TEB48 创始成员（台湾选拔出身）",
       since: { y: +st.era, m: st.month },
     });
@@ -1989,6 +2098,8 @@ const Game = {
           if (t === flag19) {
             /* 孟波保旗：旗号留任成员转为旗号预备生队伍（无剧场收入） */
             m.branchLabel = "预备生";
+            m.branchPrepSince = { y: parseInt(st.era, 10), m: st.month };   // 【移入分团时长标记】一年内移入分团预备生不参选汇报公演（用户口径 2026-12-03）
+          m.branchPrepSince = { y: parseInt(st.era, 10), m: st.month };   // 【移入分团时长标记】一年内移入分团预备生不参选汇报公演（用户口径 2026-12-03）
             m.note = (m.note ? m.note + "；" : "") + "2019撤资 · 旗号留任（" + t + "）";
             flagStay.push(m.name);
           }
@@ -3878,6 +3989,206 @@ const Game = {
     return st;
   },
 
+  /* ==================== carryTo2025（2025「启航」线交接） ====================
+     【成员卡实况继承】直接沿用 src.members（含 film 影视部/ HALL 殿堂、分团/暂休/离团、
+       pop/bond/pwr/note/promoBanUntil/skills/dq、ztc 总团长等全量带过）——不重建名册。
+     【主线/机制状态】2024 主线对象（board24/hx24/bp24/act24/aigc24/cgt23）不携带；
+       aigc24Done 旗标跨年（2024 白皮书 → 2025 平台更新叙事钩子）；
+       新主线状态 film25/pf25/hk25 本线初始化。
+     【flags 继承】Object.assign 全量带过；2024 年间一次性旗标进 delete 清单
+       （动清单前已 grep 读取点：b24Filled24／bp24ClassicDone／ge24ElimMode／ge24ZtcPending／
+       ge24Demoted／ge24MidRew／geLastTop16／yx24On/yx24Pending／yxr24Roster 均 2024 线专用；
+       aw9Shop21Done/mv22Done/virt23Done/cgt23Open/hx24Done 保留——2025 settle 月收入；
+       aigc24Done 保留——平台更新叙事钩子；geReform24 保留——24 年起总选新规则口径记录）；
+       ge20BranchTop1/ge20Idft（2024 年度拍板名单）与 ge20Branch1Done/ge20IdftDone 清位
+       （同 2022→2023/2023→2024 口径，2025 年度总选重新登记）；
+       decisions.bp24Travel24 跨年携带（2025-02 回收事件 m2_25_travel 所需）；
+       decisions.jzy24 跨年携带（bless 案《补充协议》签署窗口钩子——回收口径待用户补充，不擅自挂载）。 */
+  carryTo2025() {
+    const src = this.st;
+    const members = src.members;
+    const snapshot = members.map(m => ({
+      name: m.name, team: m.team, status: m.status, branchTeam: m.branchTeam || null,
+      pop: m.pop != null ? m.pop : null, bond: m.bond != null ? m.bond : null, hall: !!m.hall, film: !!m.film,
+    }));
+    const pwrBase = this.avgPwr(src);
+    const st = {
+      saveVersion: this.SAVE_VERSION,
+      playerName: src.playerName,
+      startStyle: src.startStyle,
+      era: "2025",
+      month: 1,
+      ap: 4,
+      money: src.money,
+      heat: src.heat,
+      morale: src.morale,
+      train: src.train,
+      burden: src.burden,
+      debt: 0,
+      members: members,
+      log: [],
+      flags: Object.assign({}, src.flags),
+      decisions: Object.assign({}, src.decisions),
+      branch: src.branch,
+      branch17: src.branch17,
+      orig: src.orig,
+      prep18: src.prep18,
+      show18: src.show18,
+      teb19: src.teb19,
+      teb20: src.teb20,
+      unit20: src.unit20 || { formed: false, members: [] },
+      unit21: src.unit21 || { formed: false, members: [] },
+      /* 2025 新主线状态 */
+      film25: { done: false },                  // 主线一：影视部成员安置
+      pf25: { stage: 0, done: false },          // 主线二：粉丝交互平台更新（三段）
+      hk25: { stage: 0, done: false },          // 主线三：香港总选与开分团考察（三段）
+      pwrBase: pwrBase,
+      bondBase: members.reduce((o, m) => { o[m.name] = m.bond || 0; return o; }, {}),
+      termLog: (src.termLog || []).slice(),
+      termArchive: Object.assign({}, src.termArchive, src.era ? { [src.era]: this.termArchiveYear(src) } : {}),
+      history: Object.assign({}, src.history, {
+        roster2024: snapshot,
+        money2024: src.money,
+        ge2024Top1: (src.decisions && src.decisions.ge2024Top1) || null,
+        ge2024Top1All: (src.decisions && src.decisions.ge2024Top1All) || null,
+      }),
+      gePlan: 0, geDone: false, geResult: null,
+      rtPlan: 0, rtDone: false, rtScore: 0,
+    };
+    st.flags.filmPaused25 = true;   // 口径记录：影视部停用（settle/film 特则按 era 2025 判定，此旗标供存档/展示）
+    /* 【2025 用户口径（2026-12-01 批次）】CGT48 自动开幕：即便两年期限（2023~2024）未完成，
+       2025 年自动建 CGT48——flags.cgt23Open 置 true（settle 月收入/CGT48 入册/分团参选
+       按开幕口径），cgt25AutoOpen 旗标作口径记录；未完成线的 GNZ48 委培卡由
+       promoteCgtTrainees25 移籍 CGT48（跨年时点即移籍，成员随 2025 名册在册）。 */
+    if (!st.flags.cgt23Open) {
+      st.flags.cgt23Open = true;
+      st.flags.cgt25AutoOpen = true;
+      this.promoteCgtTrainees25(st);
+      this.addLog(st, 1, "成都丝芭两年期限届满未完工——集团拍板：2025 年自动开幕，CGT48 建制照建；原委培成员全部移籍入册。", "main");
+    }
+    /* 2024 年间一次性旗标不带入 2025 判定流（保留在 decisions/history 中可回收） */
+    delete st.flags.b24Filled24;       // 2024 第四季名单收口
+    delete st.flags.bp24ClassicDone;   // 2024 第四季开榜
+    delete st.flags.ge24ElimMode;      // 2024 末位淘汰季度评审（elim 仅 2024 首年；2025 改革以移籍 IDFT·带新人豁免模式延续——用户口径）
+    delete st.flags.ge24ZtcPending;    // 2024 冠军去向待拍板（年内已拍板/失效）
+    delete st.flags.ge24Demoted;       // 2024 末位移籍名单（status=idft 随卡携带）
+    delete st.flags.ge24MidRew;        // 2024 49~66 位公布名单
+    delete st.flags.geLastTop16;       // 2024 去年TOP16巡演阵容（年度特则，不跨年）
+    delete st.flags.yx24On;            // 2024 游学计划（年度试点，不跨年）
+    delete st.flags.yx24Pending;
+    delete st.flags.layoff21Choice;
+    delete st.flags.layoff21Names;     // 2025 线沿用 layoff21 机制（leaving2025 成员精简条目，暂空表）跨年清位
+    delete st.flags.ge20BranchTop1;    // 2024 年度总选拍板名单清位（2025 年度重新登记）
+    delete st.flags.ge20Idft;
+    delete st.flags.ge20Branch1Done;
+    delete st.flags.ge20IdftDone;
+    this.st = st;
+    this.inheritRel(src, st);
+    this.addLog(st, 1, "2024 年交卷，2025「启航」开卷：陶总主持年度决策会议——影视部暂时停用、总选移师香港（海外计划起点）、粉丝平台更新提上日程。年初实力均值 " + pwrBase + "。", "main");
+    this.save();
+    return st;
+  },
+
+  /* ==================== carryTo2026（2025「启航」→ 2026「革新征程」交接） ====================
+     【两线打通（用户口径 2026-12-03 批次）】自 2025 线结算画面「进入下一年」进入：
+     · 继承 2025 年末全量状态——成员卡实况/flags/decisions/主线对象/数值（不重建名册，
+       「建卡不再执行」：2026 独立开局的 newGame 建卡与序章只在直接开局时走）；
+     · CGT48 按 2025 实况继承：2025 已自动开幕（flags.cgt23Open）→ cgt 主线对象直接置
+       开幕完成态（stage=4/open=true），decisions.cgtPath 预登记 "rebuild"（CGT48 已在建，
+       序章 pathChoice 不再走——后续 gate 均按重建完成口径）；
+     · 末位淘汰机制（elim）按 2026 新制初始化（m1_26 红头文件事件照常触发）；
+     · 序章（prologue26）由 UI 侧跳过（ui 结局按钮分支直接 renderGame）；
+     · 王子杰去世不再写在序章——统一由 2026·4月事件 m4_26_memorial 挂载（理念冲突抉择），
+       本函数无剧情文本依赖。 */
+  carryTo2026() {
+    const src = this.st;
+    const members = src.members;
+    /* ① 成员卡快照（2025 年末实况） */
+    const snapshot = members.map(m => ({
+      name: m.name, team: m.team, status: m.status, branchTeam: m.branchTeam || null,
+      pop: m.pop != null ? m.pop : null, bond: m.bond != null ? m.bond : null, hall: !!m.hall, film: !!m.film,
+    }));
+    /* ② 年初实力量表：期数基础 + 人气×0.3 封顶 45（同 carryTo2027 口径） */
+    const genBase = {
+      "一期生": 14, "二期生": 12, "三期生": 10, "四期生": 8, "五期生": 6, "六期生": 5,
+      "七期生": 4, "八期生": 3, "九期生": 3, "十期生": 3, "十一期生": 3, "十二期生": 2,
+      "十三期生": 2, "十四期生": 2, "十五期生": 2, "十六期生": 2, "十七期生": 1, "十八期生": 1,
+      "十九期生": 1, "二十一期生": 1, "二十二期生": 1, "二十三期生": 1, "二十四期生": 1,
+      "留学生": 12, "AKB48派遣": 10,
+      "SHY48一期": 4, "SHY48三期": 4, "BEJ48七期": 3, "CKG48一期": 3,
+      "CGT48移籍": 3, "CGT48移籍·升格": 3,
+    };
+    for (const m of members) {
+      if (m.pop == null) continue;
+      const g = m.gen || "";
+      const base = genBase[g] != null ? genBase[g]
+        : genBase[g.split(" ")[0]] != null ? genBase[g.split(" ")[0]] : 3;   // 「六期生 · 影视部」等复合 gen 取首段
+      m.pwr = this.clamp(Math.round(base + m.pop * 0.3), 5, 45);
+    }
+    const pwrBase = this.avgPwr(src);
+
+    const st = {
+      saveVersion: this.SAVE_VERSION,
+      playerName: src.playerName,
+      startStyle: src.startStyle,
+      era: "2026",
+      month: 1,
+      ap: 4,
+      money: src.money,
+      heat: src.heat,
+      morale: src.morale,
+      train: src.train,
+      burden: src.burden,
+      debt: 0,
+      /* 继承 2025 年末成员卡实况（含 branch/rest/left/idft/HALL/影视部状态与人气/羁绊/技能/失格值） */
+      members: members,
+      log: [],
+      flags: Object.assign({}, src.flags),
+      decisions: Object.assign({}, src.decisions),
+      /* 分团官宣状态跨年携带（resolveGE 开榜 st.branch.announce 依赖——2025 已官宣分团） */
+      branch: src.branch,
+      branch17: src.branch17,
+      prep18: src.prep18,   // 预备生汇报公演计数延续（prepStageShared 4/8/12 通用——2026 补接线后需要）
+      camp26: Object.assign({}, src.camp26 || { tao: 0, wang: 0 }),
+      /* 2026 主线对象：CGT48 按 2025 实况继承（2025 自动开幕 → 直接置开幕完成态） */
+      cgt: {
+        stage: 4, open: true,
+        openMonth: (src.cgt23 && src.cgt23.openMonth) || 6,
+        closed: false, settled: 0, settleDone: false,
+      },
+      /* 2026 新机制：末位淘汰（2026 新制初始化，m1_26 红头文件照常） */
+      elim: { executed: 0, defied: 0, transferred: 0, warned: false },
+      rtCancelled: false,
+      gePlan: 0, geStrategy: null, geDone: false, geResult: null,
+      rtPlan: 0, rtDone: false, rtScore: 0,
+      pwrBase: pwrBase,
+      bondBase: members.reduce((o, m) => { o[m.name] = m.bond || 0; return o; }, {}),
+      termLog: (src.termLog || []).slice(),
+      termArchive: Object.assign({}, src.termArchive, src.era ? { [src.era]: this.termArchiveYear(src) } : {}),
+      history: Object.assign({}, src.history, {
+        roster2025: snapshot,
+        money2025: src.money,
+        ge2025Top1: (src.decisions && src.decisions.ge2025Top1) || null,
+      }),
+    };
+    /* 序章 pathChoice 不再走（建卡不再执行）：CGT48 已在建——预登记重建完成口径 */
+    st.decisions.cgtPath = "rebuild";
+    /* 2025 年度机制/钩子旗标不带入 2026 判定流（收入类旗标照常携带——同源陷阱②口径：
+       动 delete 清单前已 grep 读取点：yx25 系列/sss25Meet 仅 2025 线读取） */
+    delete st.flags.monthStarted;
+    delete st.flags.freePromo;
+    delete st.flags.yx25On;
+    delete st.flags.yx25Pending;
+    delete st.flags.yx25Ended;
+    delete st.flags.sss25Meet;
+    delete st.flags.grad25Done;   // 安置一次性旗标（grad25 名单已安置完毕）
+    this.st = st;
+    this.inheritRel(src, st);   // 【v0.13.0】磨合度/成员关系跨年继承
+    this.addLog(st, 1, "2025 年的答卷交卷，2026「革新征程」开卷：成员卡已按年末实况登记（延续经营档），全团初始实力均值 " + pwrBase + "。", "main");
+    this.save();
+    return st;
+  },
+
   /* ==================== 2022 主线推进 ====================
      ① mv22 元宇宙（三段：概念立项30万→技术搭建40万→首场特别公演30万）
      ③ concert22 十周年演唱会（定档10月：立项→彩排30万→举办按名单结算）
@@ -4109,6 +4420,22 @@ const Game = {
     return n;
   },
 
+  /* 【2025 延续】CGT48 委培卡回收：2023/2024 未成立线年末转挂 GNZ48 的「CGT48委培」卡，
+     2025 自动开幕（carryTo2025 置 cgt23Open，用户口径）后移籍 CGT48（幂等：仅命中备注+分团归属）。 */
+  promoteCgtTrainees25(st) {
+    st = st || this.st;
+    if (!st || st.era !== "2025" || !st.flags.cgt23Open) return 0;
+    let n = 0;
+    for (const m of st.members) {
+      if (m.status === "branch" && m.branchTeam === "GNZ48" && (m.note || "").indexOf("CGT48委培") >= 0) {
+        m.branchTeam = "CGT48"; m.team = "CGT48";
+        m.note = (m.note ? m.note + "；" : "") + "2025 CGT48 自动开幕，委培移籍入册";
+        n++;
+      }
+    }
+    return n;
+  },
+
   /* 【2024 主线一】董事会组建：从 STORY.BOARD24_POOL 推荐 STORY.board24Seats(st) 人入董事会
      （名额〔2026-XX 用户口径〕：基础 1 人；兼任任意分团 +1；当年放弃日方的扶持、独立运营 +1；
      gate 不在席者〔如朱瑞龙未兼任 CGT48 总监〕不可荐）；每位董事带来固定加成
@@ -4137,9 +4464,12 @@ const Game = {
      成员与总监羁绊总和（bond）/ 成员 MC 值总和（skills.mc）。系数 Agent 拟定可调：
      得分 = 磨合度×2 + 人气总和×0.25 + 羁绊总和×0.25 + MC总和×0.2（四舍五入）。 */
   hx24TeamFactors(st, key) {
-    const roster = this.teamRoster(st, key);
-    if (st.chem[key] == null) { st.chem[key] = this.calcChem(st, key); st.chemStable[key] = st.chemStable[key] || 0; }
-    const chem = st.chem[key];
+    const roster = this.stageRoster(st, key);
+    /* 磨合度沿用队伍键（建制分团队按分团基准计，与 syncTeams 口径一致） */
+    const p = this.stageKeyBranch(key);
+    const chemKey = p ? p.branch : key;
+    if (st.chem[chemKey] == null) { st.chem[chemKey] = this.calcChem(st, chemKey); st.chemStable[chemKey] = st.chemStable[chemKey] || 0; }
+    const chem = st.chem[chemKey];
     const pop = roster.reduce((s, m) => s + (m.pop || 0), 0);
     const bond = roster.reduce((s, m) => s + (m.bond || 0), 0);
     const mc = roster.reduce((s, m) => s + ((m.skills && m.skills.mc) || 0), 0);
@@ -4147,11 +4477,11 @@ const Game = {
     return { chem, pop, bond, mc, score: Math.round(chem * W.chem + pop * W.pop + bond * W.bond + mc * W.mc) };
   },
 
-  /* 【2024 主线二·比拼候选】本部或分团的在册队伍均可选（stageTeams，不含预备生），
-     成员需大于 5 人。 */
+  /* 【2024 主线二·比拼候选】本部或分团的在册队伍均可选（stageTeams，不含预备生；
+     建制分团按队参选，用户口径 2026-XX），成员需大于 5 人。 */
   hx24EligibleTeams(st) {
     st = st || this.st;
-    return this.stageTeams(st).filter(t => this.teamRoster(st, t).length > 5);
+    return this.stageTeams(st).filter(t => this.stageRoster(st, t).length > 5);
   },
 
   /* 【2024 主线二·月度比拼（用户口径 2026-XX）】从拍板开始共 4 个月：每月选一支队伍
@@ -4171,14 +4501,14 @@ const Game = {
       return { text: team + " 不在可选范围（本部或分团在册队伍，且成员需大于 5 人）。", tone: "blocked" };
     const f = this.hx24TeamFactors(st, team);
     h.rounds.push({ month: st.month, team, score: f.score, chem: f.chem, pop: f.pop, bond: f.bond, mc: f.mc });
-    const line = "第 " + h.rounds.length + "/4 场比拼（" + st.month + "月）：" + team + " 出战——"
+    const line = "第 " + h.rounds.length + "/4 场比拼（" + st.month + "月）：" + this.stageTeamLabel(team) + " 出战——"
       + "磨合度 " + f.chem + " · 人气总和 " + f.pop + " · 羁绊总和 " + f.bond + " · MC总和 " + f.mc
       + " → 得分 " + f.score + "。";
-    let tail = "\n\n（累计战绩：" + h.rounds.map(r => r.month + "月 " + r.team + " " + r.score + " 分").join("；") + "）";
+    let tail = "\n\n（累计战绩：" + h.rounds.map(r => r.month + "月 " + this.stageTeamLabel(r.team) + " " + r.score + " 分").join("；") + "）";
     if (h.rounds.length >= 4) {
       const order = h.rounds.slice().sort((a, b) => b.score - a.score || b.chem - a.chem || b.pop - a.pop || b.mc - a.mc || b.bond - a.bond || a.month - b.month);
       h.winner = order[0].team;
-      tail = "\n\n★四场比拼收官，获胜队伍：「" + h.winner + "」（得分 " + order[0].score + "）。再次使用行动「猎星少女」，从获胜队伍点将五人作为首发成员。";
+      tail = "\n\n★四场比拼收官，获胜队伍：「" + this.stageTeamLabel(h.winner) + "」（得分 " + order[0].score + "）。再次使用行动「猎星少女」，从获胜队伍点将五人作为首发成员。";
       this.addLog(st, st.month, line + tail, "main");
     } else {
       this.addLog(st, st.month, line, "main");
@@ -4231,8 +4561,8 @@ const Game = {
     for (const m of ms) {
       if ((m.status !== "active" && m.status !== "branch") || m.hall)
         return { text: m.name + " 不在可点将范围（在册、非殿堂）。", tone: "blocked" };
-      if (this.teamKeyOf(m) !== h.winner)
-        return { text: m.name + " 不在获胜队伍（" + h.winner + "）名单中。", tone: "blocked" };
+      if (this.stageTeamOf(m) !== h.winner && this.teamKeyOf(m) !== h.winner)
+        return { text: m.name + " 不在获胜队伍（" + this.stageTeamLabel(h.winner) + "）名单中。", tone: "blocked" };
     }
     const names = [];
     for (const m of ms) {
@@ -4271,6 +4601,257 @@ const Game = {
     this.addLog(st, st.month, "★主线三「最佳拍档收官季」达成：第四季开榜＋收官特辑播出，综艺体面收官（冠名与版权收入 " + 40 + " 万）。", "main");
     this.save();
     return { text: "收官特辑播出：四季拍档的名字一起打上大屏——综艺有收官，搭档没有。\n\n（★主线三达成：资金-" + cost + " +40 热度+10 士气+2。flags.bp24Done。）", tone: "main", vn: STORY.scenes24.bp24Finale };
+  },
+
+  /* ==================== 2025 主线推进（「启航」） ==================== */
+
+  /* 【2025 主线二·粉丝交互平台更新「塞纳河48」（用户口径 2026-12-01 批次）】三阶段拍板结构：
+     阶段1 AIGC ai 分身上线（上线/暂不上线——偶像不在线时代替回答部分粉丝回答）；
+     阶段2 网络小总选（同意/拒绝——影响因素只含人气、MC；TOP16 总选加成；成绩在
+       总选前一月[7月]开榜；未走主线时总选前两月[6月]以月度事件 m6_25_net 弹出，
+       必须选择完才可过月；主线到段时略过——setPf25Net 同步推进 pf25.stage）；
+     阶段3 新平台加虚拟公演/直播 + 猎星少女扩容 + 买断十周年虚拟形象出演嘉宾
+       （CONCERT22 邀请过的离团嘉宾均可选，百分百同意，消耗资金 PF25_BUY/人，
+       回归在籍、不参加总选〔m.vf〕、备注虚拟形象回归）+ 钦定 5 人替补轮替。
+     三阶段必须同意至少一项才算主线完成（pf25Done=塞纳河48 上线，月收入 PF25_INCOME）。 */
+  pf25Pool(st) { return []; },   // 占位（阶段3 买断池见 pf25BuyPool）
+
+  /* 阶段3 买断池：十周年选择邀请过的虚拟形象出演嘉宾（concert22Final.invited）中
+     仍在离团状态者（percent百 百分百同意） */
+  pf25BuyPool(st) {
+    st = st || this.st;
+    const invited = (st.flags.concert22Final && st.flags.concert22Final.invited) || [];
+    return invited.map(nm => st.members.find(m => m.name === nm && m.status === "left")).filter(Boolean);
+  },
+
+  /* 三阶段是否全部拍板完成 + 同意计数 ≥1 → 主线完成（塞纳河48 上线） */
+  pf25CheckDone(st) {
+    st = st || this.st;
+    const c = st.pf25;
+    if (!(st.decisions.pf25Ai && st.decisions.pf25Net && st.decisions.pf25S3)) return;
+    const agree = [st.decisions.pf25Ai, st.decisions.pf25Net, st.decisions.pf25S3].filter(v => v === "go").length;
+    if (agree >= 1) {
+      c.done = true; st.flags.pf25Done = true;
+      this.addLog(st, st.month, "★主线二「粉丝交互平台更新」达成：塞纳河48 上线（同意 " + agree + "/3 项："
+        + [st.decisions.pf25Ai === "go" ? "ai分身" : null, st.decisions.pf25Net === "go" ? "网络小总选" : null, st.decisions.pf25S3 === "go" ? "虚拟公演/嘉宾买断" : null].filter(Boolean).join("、") + "；此后每月收入+" + (STORY.PF25_INCOME || 10) + " 万）。", "main");
+    } else {
+      this.addLog(st, st.month, "平台三阶段均已拍板，但未同意任何一项——塞纳河48 缓行（主线二未完成）。", "warn");
+    }
+  },
+
+  /* 阶段1：ai 分身上线拍板（go=上线 / no=暂不上线） */
+  applyPf25S1(choice) {
+    const st = this.st, c = st.pf25;
+    if (st.decisions.pf25Ai) return { text: "阶段1已拍板。", tone: "blocked" };
+    if (choice !== "go" && choice !== "no") return { text: "无效的阶段1拍板。", tone: "blocked" };
+    st.decisions.pf25Ai = choice;
+    c.stage = Math.max(c.stage, 1);
+    if (choice === "go") {
+      st.flags.pf25Ai = true;
+      st.heat = this.clamp(st.heat + 4, 0, 100);
+      this.addLog(st, st.month, "塞纳河48 阶段1：AIGC ai 分身上线（偶像不在线时代答粉丝）。", "good");
+    }
+    this.pf25CheckDone(st);
+    this.save();
+    return { text: choice === "go"
+      ? "ai 分身上线：偶像不在线的时段，ai 分身替她们守着评论区——回复口昁、语气都调过校。（热度+4；此后每月收入+" + (STORY.PF25_AI_INCOME || 2) + " 万。决策已登记：pf25Ai=go。）"
+      : "ai 分身暂不上线——粉丝要的是真人，这条底线先留着。（决策已登记：pf25Ai=no。）", tone: "main" };
+  },
+
+  /* 阶段2：网络小总选拍板（go/no）。月度事件 m6_25_net 与主线阶段2 共用本入口：
+     已拍板则主线到段时自动略过（stage 直接推进）。 */
+  setPf25Net(choice) {
+    const st = this.st, c = st.pf25;
+    if (st.decisions.pf25Net) return { text: "阶段2已拍板。", tone: "blocked" };
+    if (choice !== "go" && choice !== "no") return { text: "无效的阶段2拍板。", tone: "blocked" };
+    st.decisions.pf25Net = choice;
+    if (c.stage === 1) c.stage = 2;   // 主线到段时月度事件已拍板 → 略过
+    this.pf25CheckDone(st);
+    this.save();
+    return { text: choice === "go"
+      ? "网络小总选立入日程：总选前一月（7月）开榜，影响因素只含人气与 MC——TOP16 在正式总选获得加成。"
+      : "网络小总选不办了——总选的仪式感，还是留给星梦舞台。（决策已登记：pf25Net=no。）", tone: "main" };
+  },
+
+  /* 网络小总选开榜（总选前一月；拍板晚于 7 月则在 GE 结算前立即开榜）：
+     参选池同总选（排除殿堂/影视部/总团长/虚拟形象回归），影响因素只含人气、MC；
+     TOP16 成员总选加成（geBoost+PF25_NET_BOOST）；一次性收入 PF25_NET_INCOME。 */
+  pf25NetSettle(st) {
+    st = st || this.st;
+    st.flags.pf25NetDone = true;
+    const pool = st.members.filter(m => (m.status === "active" || m.status === "branch" || m.status === "idft")
+      && !m.hall && m.team !== "HALL" && !m.ztc && !m.vf);
+    const ranked = pool.map(m => ({ m: m, pop: m.pop || 0, mc: m.skills ? m.skills.mc : 0 }))
+      .sort((a, b) => b.pop - a.pop || b.mc - a.mc || (a.m.name < b.m.name ? -1 : 1));
+    const top16 = ranked.slice(0, 16);
+    for (const r of top16) r.m.geBoost = (r.m.geBoost || 0) + (STORY.PF25_NET_BOOST || 8);
+    st.flags.pf25Net16 = top16.map(r => r.m.name);
+    const income = STORY.PF25_NET_INCOME || 60;
+    st.money += income;
+    st.heat = this.clamp(st.heat + 4, 0, 100);
+    this.addLog(st, st.month, "网络小总选开榜：TOP16（" + st.flags.pf25Net16.slice(0, 5).join("、") + "等 16 人）总选加成+" + (STORY.PF25_NET_BOOST || 8) + "；小总选收入 +" + income + " 万。", "gold");
+    return { type: "vn", title: "7月 · 网络小总选 · 开榜", pages: [
+      { nar: true, t: "口袋48还没搬家，网络小总选先在新平台开了榜——只看人气和 MC，16 个名字挂上首页：\n\n" + st.flags.pf25Net16.map((n, i) => "第" + (i + 1) + "名 " + n).join("\n") + "\n\nTOP16 将在正式总选获得加成（+" + (STORY.PF25_NET_BOOST || 8) + "）；小总选收入 +" + income + " 万已入账。" },
+    ] };
+  },
+
+  /* 阶段3：虚拟公演/直播 + 猎星少女扩容 + 买断嘉宾 + 替补轮替拍板
+     payload = { choice: "go"|"no", buys: [姓名...], subs: [id×5] }。
+     go：买断嘉宾百分百同意、PF25_BUY/人（回归在籍、m.vf 不参选、备注虚拟形象回归）；
+     钦定 5 人替补轮替（decisions.pf25Sub5）；猎星少女扩容（hx24Done 时月收入+PF25_HX_UP）。
+     拒绝也计入三阶段拍板（是否完成由 pf25CheckDone 同意计数判定）。 */
+  applyPf25S3(payload) {
+    const st = this.st, c = st.pf25;
+    if (st.decisions.pf25S3) return { text: "阶段3已拍板。", tone: "blocked" };
+    payload = payload || {};
+    const choice = payload.choice;
+    if (choice !== "go" && choice !== "no") return { text: "无效的阶段3拍板。", tone: "blocked" };
+    st.decisions.pf25S3 = choice;
+    c.stage = 3;
+    let text = "";
+    if (choice === "go") {
+      st.flags.pf25Vf = true;
+      if (st.flags.hx24Done) st.flags.pf25HxUp = true;   // 猎星少女扩容（hx24 线存在时月收入+PF25_HX_UP）
+      const buys = Array.isArray(payload.buys) ? payload.buys.filter(Boolean) : [];
+      const poolNames = this.pf25BuyPool(st).map(m => m.name);
+      for (const nm of buys) if (poolNames.indexOf(nm) < 0) return { text: nm + " 不在可买断嘉宾名单（十周年邀请过的离团嘉宾）。", tone: "blocked" };
+      if (new Set(buys).size !== buys.length) return { text: "买断名单重复。", tone: "blocked" };
+      const cost = buys.length * (STORY.PF25_BUY || 30);
+      if (st.money < cost) return { text: "资金不足（买断 " + buys.length + " 人需 " + cost + " 万）。", tone: "blocked" };
+      st.money -= cost;
+      for (const nm of buys) {
+        const m = st.members.find(x => x.name === nm);
+        m.status = "active"; m.vf = true;   // 回归在籍；不参加总选（resolveGE vf 过滤）
+        m.note = (m.note ? m.note + "；" : "") + "2025 塞纳河48 · 虚拟形象回归（买断签约，在籍不参选）";
+      }
+      const subIds = Array.isArray(payload.subs) ? payload.subs : [];
+      const subs = subIds.map(id => st.members.find(x => x.id === id)).filter(Boolean);
+      if (subs.length !== 5 || new Set(subs.map(m => m.id)).size !== 5) return { text: "替补轮替需钦定 5 人。", tone: "blocked" };
+      if (subs.some(m => !((m.status === "active" || m.status === "branch") && !m.hall && !m.vf))) return { text: "替补需在册可轮替成员（非殿堂/虚拟形象回归）。", tone: "blocked" };
+      /* 【2026-12-03 修 BUG】浪彩少女 AW9 正式成员不能钦定为替补（已是正选阵容——
+         刘倩倩等混入替补名单导致轮替机制矛盾）。UI 点将池同步排除。 */
+      const aw9Formal = st.decisions.unitsAW9 || [];
+      const aw9Hit = subs.find(m => aw9Formal.indexOf(m.name) >= 0);
+      if (aw9Hit) return { text: aw9Hit.name + " 已是浪彩少女 AW9 正式成员，不能钦定为替补。", tone: "blocked" };
+      st.decisions.pf25Sub5 = subs.map(m => m.name);
+      text = "塞纳河48 上线：虚拟公演与直播双通道开技，猎星少女扩容完成；虚拟形象嘉宾买断签约（"
+        + (buys.length ? buys.join("、") : "本轮未买断") + "）；替补轮替五人组：" + st.decisions.pf25Sub5.join("、") + "。"
+        + (cost ? "\n\n（买断资金-" + cost + " 万。）" : "");
+    } else {
+      text = "虚拟公演、嘉宾买断、替补轮替——全部暂缓。塞纳河48 先按常规姿态上线。";
+    }
+    this.pf25CheckDone(st);
+    this.save();
+    return { text: text + "（决策已登记：pf25S3=" + choice + "。）", tone: "main", vn: st.flags.pf25Done ? STORY.scenes25.pfDone : null };
+  },
+
+  /* 【2025 主线一·影视部停用·成员安置（用户口径 2026-XX）】
+     安置池 = m.film 在册签约艺人（active/rest，含影视部建卡 hall/film 双标记与影视约续约成员）。
+     保留成功率（用户口径）：非偶像出身（影视部签约艺人建卡，gen 无「期生」）基础 50%、
+     参演过影视部投资项目的 75%；偶像出身（gen 含「期生」，女团出身）基础 75%、
+     参演过影视部投资项目的 100%。「参演过」= 历年 f.filmTaken* 女主/女二/女配名单（全量扫描）。
+     保留失败视为体面分手（同体面分开落地）。保留成功：留在影视部（合约继续履行）。
+     体面分手：协商解约离团（status left，非违纪不挂失格值）。 */
+  film25Pool(st) {
+    st = st || this.st;
+    return st.members.filter(m => m.film === true && (m.status === "active" || m.status === "rest"));
+  },
+
+  /* 历年影视投资项目参演名单全集（女主/女二/女配，含延后立项批次） */
+  filmActorsSet(st) {
+    st = st || this.st;
+    const names = {};
+    for (const k of Object.keys(st.flags || {})) {
+      if (k.indexOf("filmTaken") !== 0 || !Array.isArray(st.flags[k])) continue;
+      for (const p of st.flags[k]) {
+        if (p.lead) names[p.lead] = true;
+        if (p.second) names[p.second] = true;
+        (Array.isArray(p.seconds) ? p.seconds : []).forEach(v => { if (v) names[v] = true; });
+        (Array.isArray(p.supports) ? p.supports : []).forEach(v => { if (v) names[v] = true; });
+      }
+    }
+    return names;
+  },
+
+  applyFilm25(assign) {
+    const st = this.st;
+    const pool = this.film25Pool(st);
+    if (!pool.length) return { text: "影视部已无在册签约艺人。", tone: "blocked" };
+    assign = assign || {};
+    for (const m of pool) {
+      const t = assign[m.id];
+      if (t !== "keep" && t !== "part") return { text: "还有成员未拍板去留（保留合约 / 体面分开）。" };
+    }
+    const acted = this.filmActorsSet(st);
+    const by = { keep: [], part: [], fail: [] };
+    for (const m of pool) {
+      const t = assign[m.id];
+      const idol = (m.gen || "").indexOf("期生") >= 0;
+      const tagY = "2025 · 影视部停用安置";
+      m.captain = false; m.vice = false; delete m.sub;
+      if (t === "keep") {
+        const rate = idol ? (acted[m.name] ? 1 : 0.75) : (acted[m.name] ? 0.75 : 0.5);
+        if (Math.random() < rate) {
+          m.status = "active"; m.team = "HALL";
+          m.note = (m.note ? m.note + "；" : "") + tagY + "（合约保留，影视约继续履行）";
+          by.keep.push(m.name);
+        } else {
+          m.status = "left";
+          m.note = tagY + "：保留未谈拢，体面分手（协商解约离团）";
+          by.part.push(m.name); by.fail.push(m.name);
+        }
+      } else {
+        m.status = "left";
+        m.note = tagY + "（体面分手·协商解约离团）";
+        by.part.push(m.name);
+      }
+    }
+    st.flags.film25Done = true;
+    this.syncTeams(st);
+    const text = "影视部成员安置完成：保留合约 " + by.keep.length + " 人 · 体面分手 " + by.part.length
+      + " 人（其中保留未谈拢自动转体面分手 " + by.fail.length + " 人）。影视部的灯牌摘下来了——留下的换了工牌，走的带走了花束。";
+    this.addLog(st, st.month, text, "main");
+    this.save();
+    return { text: text, tone: "main", vn: STORY.scenes25.filmDone };
+  },
+
+  /* 【2025 主线三·香港总选与开分团考察（用户口径）】三段：与陶莺谈话（免费）→
+     赴港考察（HK25_COST）→ 考察报告拍板（recommend 推荐立项 / hold 暂缓储备——
+     decisions.hk25Report 海外线钩子标记，完成 flags.hk25Done）。
+     拍板时登记 flags.hk25ReportMonth——若为 recommend，次月由 endMonth 注入
+     TEB48 名称使用权商议（STORY.teb48Buy25，见 endMonth ⑤*；12 月兜底）。 */
+  advanceHk25() {
+    const st = this.st, c = st.hk25;
+    if (c.done) return { text: "香港考察报告已归档——海外计划的起点，走完了。", tone: "blocked" };
+    if (c.stage === 0) {
+      c.stage = 1;
+      return { text: "与陶莺谈定：今年总选移师香港（八月开榜）；赴港考察开分团可行性——场地、成本、旗号、招募，四笔账都要算。（免费）", tone: "main", vn: null };
+    }
+    if (c.stage === 1) {
+      const cost = STORY.HK25_COST || 30;
+      if (st.money < cost) return { text: "资金不足（赴港考察需 " + cost + " 万）。", tone: "blocked" };
+      st.money -= cost;
+      c.stage = 2;
+      st.heat = this.clamp(st.heat + 4, 0, 100);
+      return { text: "赴港考察一周归来：场地看过三处、成本算了两轮、招募渠道摸了一遍——报告可以落笔了。（资金-" + cost + " 万 热度+4）", tone: "main" };
+    }
+    return { text: "", tone: "hk25report" };   // 转交 UI 报告拍板窗（不耗 AP）
+  },
+
+  applyHk25Report(choice) {
+    const st = this.st, c = st.hk25;
+    if (c.done) return { text: "考察报告已归档。", tone: "blocked" };
+    if (choice !== "recommend" && choice !== "hold") return { text: "报告结论无效（推荐立项 / 暂缓储备）。", tone: "blocked" };
+    c.done = true; st.flags.hk25Done = true;
+    st.decisions.hk25Report = choice;
+    st.flags.hk25ReportMonth = st.month;   // 次月 TEB48 商议注入计时（recommend 专用，见 endMonth ⑤*）
+    st.morale = this.clamp(st.morale + 2, 0, 100);
+    st.heat = this.clamp(st.heat + 2, 0, 100);
+    this.addLog(st, st.month, "★主线三「香港总选与开分团考察」达成：考察报告归档（结论：" + (choice === "recommend" ? "推荐立项" : "暂缓储备") + "）。", "main");
+    this.save();
+    return { text: choice === "recommend"
+      ? "报告结论：条件基本具备，建议立项——报告已归档，海外计划的下一站写进了董事会的日程。（★主线三达成：士气+2 热度+2。决策已登记：hk25Report=recommend。）"
+      : "报告结论：方向可行，但成本与旗号仍需掂量——建议暂缓，留作远期储备。（★主线三达成：士气+2 热度+2。决策已登记：hk25Report=hold。）", tone: "main", vn: STORY.scenes25.hkDone };
   },
 
   /* 【2024 主线四】年度活动策划（三段）：与陶莺谈话（免费 VN）→ 方案定稿 → 感谢祭巡演落地。
@@ -4550,6 +5131,110 @@ const Game = {
     return { text: text, tone: "main" };
   },
 
+
+  /* 【2025·4月（用户口径 2026-12-03 批次）】毕业安置八人（同 grad24 三期生安置口径）：
+     段艺璇/曾艾佳/刘力菲/卢静/张笑盈/沈小爱 年满 30 岁合约到期；
+     唐莉佳 接近 30 岁、培养到位；张幼柠 培养到位。
+     拍板权限（同 grad24 用户口径）：仅「成员在本部」或「玩家兼任其所在分团」时可逐人拍板；
+     分团在籍且玩家未兼任该分团者，默认走荣誉毕业生（落地时自动处理，不进拍板窗）。
+     去向同四项（续约/影视约/毕业/转岗，概率口径同 applyGen1/applyGrad24）；
+     合同到期事项非违纪不挂失格值；分团卡随安置清 branchTeam/branchLabel。 */
+  GRAD25_EIGHT: ["段艺璇", "曾艾佳", "刘力菲", "卢静", "唐莉佳", "张笑盈", "沈小爱", "张幼柠"],
+  grad25PoolAll(st) {
+    st = st || this.st;
+    return st.members.filter(m => this.GRAD25_EIGHT.indexOf(m.name) >= 0
+      && (m.status === "active" || m.status === "rest" || m.status === "branch" || m.status === "idft")
+      && !m.hall);
+  },
+  /* 可拍板：本部在籍（active/rest/idft）或分团在籍且玩家兼任其所在分团（同 grad24Decidable） */
+  grad25Decidable(st, m) {
+    st = st || this.st;
+    return m.status !== "branch" || !!(st.flags.concur17 && st.flags.concur17[m.branchTeam]);
+  },
+  grad25Pool(st) {
+    st = st || this.st;
+    return this.grad25PoolAll(st).filter(m => this.grad25Decidable(st, m));
+  },
+  /* 不可拍板者（分团在籍且未兼任该分团）：默认荣誉毕业生 */
+  grad25AutoList(st) {
+    st = st || this.st;
+    return this.grad25PoolAll(st).filter(m => !this.grad25Decidable(st, m));
+  },
+  applyGrad25(assign) {
+    const st = this.st;
+    const pool = this.grad25Pool(st);
+    const auto = this.grad25AutoList(st);
+    if (!pool.length && !auto.length) return { text: "当前没有待安置的成员。", tone: "blocked" };
+    assign = assign || {};
+    for (const m of pool) {
+      const t = assign[m.id];
+      if (t !== "renew" && t !== "grad" && t !== "staff" && t !== "film") return { text: "还有成员未拍板去留（续约 / 影视约 / 毕业 / 工作人员）。" };
+      if (t === "film" && !(m.skills && m.skills.ac >= this.ACT_FILM_MIN))
+        return { text: m.name + " 演技未达标（需演技≥" + this.ACT_FILM_MIN + "），不能签影视约。", tone: "blocked" };
+    }
+    const inUnit = m => !!this.memberSubUnit(st, m.name) || (m.note || "").indexOf("7SENSES") >= 0;
+    const top3Ever = m => (st.flags.geTop3All || []).indexOf(m.name) >= 0;
+    const by = { renew: [], grad: [], staff: [], fail: [], film: [], auto: [] };
+    for (const m of pool) {
+      const t = assign[m.id];
+      const tagY = "2025 · 毕业安置（合约到期）";
+      m.captain = false; m.vice = false; delete m.sub;
+      m.branchTeam = null; m.branchLabel = null;   // 分团在籍卡随安置清分团挂载
+      if (t === "renew") {
+        const rate = inUnit(m) ? 0.85 : top3Ever(m) ? 0.65 : 0.5;
+        if (Math.random() < rate) {
+          m.status = "left"; m.siba = true;
+          m.note = tagY + "（丝芭传媒签约艺人，剧场在籍名册除名）";
+          by.renew.push(m.name);
+        } else {
+          m.status = "left"; m.honorGrad = true;
+          m.note = tagY + "：续约未谈拢，合约期满毕业（荣誉毕业生）";
+          by.grad.push(m.name); by.fail.push(m.name);
+        }
+      } else if (t === "film") {
+        const rate = Math.min(0.95, (inUnit(m) ? 0.85 : top3Ever(m) ? 0.65 : 0.5) + 0.05);
+        if (Math.random() < rate) {
+          m.status = "active"; m.team = "HALL"; m.film = true;
+          m.note = tagY + "（影视约续约，转入影视部，属性页影视部分类可见）";
+          by.film.push(m.name); by.renew.push(m.name);
+        } else {
+          m.status = "left"; m.honorGrad = true;
+          m.note = tagY + "：影视约未谈拢，合约期满毕业（荣誉毕业生）";
+          by.grad.push(m.name); by.fail.push(m.name);
+        }
+      } else if (t === "grad") {
+        m.status = "left"; m.honorGrad = true;
+        m.note = tagY + "（荣誉毕业生）";
+        by.grad.push(m.name);
+      } else {
+        const rate = (m.bond || 0) >= 70 ? 0.75 : 0.5;
+        if (Math.random() < rate) {
+          m.status = "staff"; m.siba = true;
+          m.note = tagY + "（转任工作人员·丝芭传媒）";
+          by.staff.push(m.name);
+        } else {
+          m.status = "left"; m.honorGrad = true;
+          m.note = tagY + "：转岗未谈拢，合约期满毕业（荣誉毕业生）";
+          by.grad.push(m.name); by.fail.push(m.name);
+        }
+      }
+    }
+    /* 【用户口径】分团在籍且未兼任该分团者：默认走荣誉毕业生（不进拍板窗） */
+    for (const m of auto) {
+      m.captain = false; m.vice = false; delete m.sub;
+      m.status = "left"; m.honorGrad = true;
+      m.note = "2025 · 毕业安置（分团在籍·未兼任，按公司章程默认荣誉毕业生）";
+      by.grad.push(m.name); by.auto.push(m.name);
+    }
+    st.flags.grad25Done = true;
+    this.syncTeams(st);
+    const text = "毕业安置完成：续约成功 " + by.renew.length + " 人（含影视约 " + by.film.length + " 人）· 转任工作人员成功 " + by.staff.length
+      + " 人 · 毕业 " + by.grad.length + " 人（其中续约/转岗未谈拢自动转毕业 " + by.fail.length + " 人"
+      + (by.auto.length ? "；未兼任分团默认毕业 " + by.auto.join("、") : "") + "）。又一批人的合同，到站了。";
+    this.addLog(st, st.month, text, "main");
+    this.save();
+    return { text: text, tone: "main" };
+  },
 
   /* 【2024·9月（用户口径 2026-XX）】三人合约安置（与三期生安置同月，同口径）：
      口径：刘姝贤 年满 30 岁合约到期；姜杉 接近 30 岁、合约即将到期，培养到位；
@@ -4984,7 +5669,10 @@ const Game = {
       if (TEAMS.indexOf(t2) >= 0) { cnt[t2]++; if (cnt[t2] > 20) return { text: "Team " + t2 + " 编制 " + cnt[t2] + " 人越界——本部每队上限 20 人。" }; }
       else if (t2 !== "japan") return { text: "编制表无效（含未知去向）。" };
     }
-    for (const t2 of TEAMS) if (cnt[t2] < 13) return { text: "Team " + t2 + " 编制仅 " + cnt[t2] + " 人——本部每队下限 13 人，请补足。" };
+    /* 【2026-12-03 修 BUG】不再执行本部 13 人下限校验：TEB48 解散安置是收尾流程，
+       一期生安置全员毕业等情形下本部人数可能低于下限（Team SII 仅余 4 人+回迁仍不足），
+       下限拦截会让安置窗永远无法确认（成员卡变动不触发、主线卡死）。
+       本部人数不足交由战略重组/后续组阁机制处理；上限 20 校验保留。 */
     const upped = [], home = [];
     for (const m of pool) {
       const t2 = assign[m.id];
@@ -5308,6 +5996,16 @@ const Game = {
      双口径识别：新档读 prepDown 年份 tag（applyReorg18/19 落笔时写入）；
      旧档无 tag，用成员卡 note 前缀年份 + 降格/发配关键词兑底。
      注：分团成员转预备生属于上调红利通道，不视为降格、不受此限。 */
+  /* 【移入分团时长（用户口径 2026-12-03）】转入分团预备生的时间标记（branchPrepSince，
+     全部转入写点统一登记——派遣/移籍/下放/撤编留旗/引援/归队等）：
+     不满 12 个月者不参与预备生汇报公演升格（高人气老成员移入分团即被公演选中不合理）；
+     标记缺失视为不豁免（新入团期生走 since 天然低权重，口径不变）。 */
+  branchPrepFresh(m, st) {
+    st = st || this.st;
+    if (!m || !m.branchPrepSince) return false;
+    return this.monthsSince(st, { since: m.branchPrepSince }) < 12;
+  },
+
   isPrepDownThisYear(m, st) {
     st = st || this.st;
     if (!m) return false;
@@ -5347,6 +6045,7 @@ const Game = {
     if (!m) return { text: "未找到该成员。", tone: "blocked" };
     if (this.isPrepDownThisYear(m, st)) return { text: m.name + " 本年度刚经组阁降入预备生/分团，暂不参与汇报公演升格。", tone: "blocked" };
     if (this.promoBanActive(m, st)) return { text: m.name + " 正处升格禁令期（至 " + m.promoBanUntil + "），暂不参与汇报公演升格。", tone: "blocked" };   // 升格禁令兑底（候选池另有过滤）
+    if (this.branchPrepFresh(m, st)) return { text: m.name + " 移入分团未满一年，暂不参与汇报公演升格。", tone: "blocked" };   // 移入分团时长豁免兑底（候选池另有过滤，用户口径 2026-12-03）
     /* 【2020+ 复用兼容】prep18 主线状态仅 2018/2019 初始化——后续年份复用汇报公演时补建计数器 */
     if (!st.prep18) st.prep18 = { sys: true, promoted: 0 };
     const fromBranch = m.status === "branch";
@@ -5394,7 +6093,8 @@ const Game = {
      必须指向同一位成员，故不用随机。 */
   prepStageCandidates(st) {
     const pool = st.members.filter(m => (m.team === "PREP" || (m.status === "branch" && (m.branchLabel === "预备生" || m.branchLabel === "" || m.branchLabel === m.branchTeam)))
-      && m.status !== "left" && m.name && !this.isPrepDownThisYear(m, st) && !this.promoBanActive(m, st));
+      && m.status !== "left" && m.name && !this.isPrepDownThisYear(m, st) && !this.promoBanActive(m, st)
+      && !this.branchPrepFresh(m, st));
     return pool.slice().sort((a, b) =>
       ((b.pwr || 0) * 2 + (b.pop || 0) + (b.bond || 0) * 0.5) - ((a.pwr || 0) * 2 + (a.pop || 0) + (a.bond || 0) * 0.5)
       || (a.name < b.name ? -1 : 1)).slice(0, 3);
@@ -5444,9 +6144,10 @@ const Game = {
   },
 
   /* 【2027 主线一】WHN48（武汉）首演亮灯建卡（engine 在月末开业判定处调用）：
-     ① 同人虚构一期生 16 人建卡（Team W / Team H，见 data_members_2026.js whFoundingRoster）；
+     ① 同人虚构一期生 16 人建卡（Team 4 / Team 8，见 data_members_2026.js whFoundingRoster；
+       【用户口径 2026-XX】建制队名 Team 4 / Team 8——原拟 Team W/H 更名）；
      ② 2026 线末位淘汰「调往 CGT48 委培」时约定移籍的成员（whAgreed26 标记）
-        随成立正式移籍入队——按 Team W/H 现有人数均衡编队。 */
+        随成立正式移籍入队——按 Team 4/8 现有人数均衡编队。 */
   deployWH(st) {
     if (st.flags["founded_WHN48"]) return;
     st.flags["founded_WHN48"] = true;
@@ -5461,15 +6162,15 @@ const Game = {
       });
       n++;
     }
-    if (n) this.addLog(st, st.month, "WHN48 招募一期生 " + n + " 人建卡入册（Team W / Team H）。", "main");
+    if (n) this.addLog(st, st.month, "WHN48 招募一期生 " + n + " 人建卡入册（Team 4 / Team 8）。", "main");
     /* ② 约定移籍兑现：CGT48 委培 → WHN48（2026 末位淘汰评审埋下的约定） */
     let t = 0;
     for (const m of st.members) {
       if (!m.whAgreed26 || m.status === "left") continue;
       if (m.status === "branch" && m.branchTeam === "WHN48") continue;
-      const w = st.members.filter(x => x.branchTeam === "WHN48" && x.branchLabel === "Team W").length;
-      const h = st.members.filter(x => x.branchTeam === "WHN48" && x.branchLabel === "Team H").length;
-      const lab = w <= h ? "Team W" : "Team H";
+      const w = st.members.filter(x => x.branchTeam === "WHN48" && x.branchLabel === "Team 4").length;
+      const h = st.members.filter(x => x.branchTeam === "WHN48" && x.branchLabel === "Team 8").length;
+      const lab = w <= h ? "Team 4" : "Team 8";
       m.status = "branch"; m.team = "WHN48"; m.branchTeam = "WHN48"; m.branchLabel = lab;
       m.note = "末位淘汰评审·调往CGT48委培——WHN48 成立，移籍入队（" + lab + "）";
       delete m.whAgreed26;
@@ -5596,11 +6297,195 @@ const Game = {
     return st.members.filter(m => this.teamKeyOf(m) === key);
   },
 
+  /* 【分团队伍建制·用户口径 2026-XX】全线分团按队建制（branchLabel = "Team X"）：
+     BEJ48 B/E/J、GNZ48 G/NIII/Z、CKG48 K/C、SHY48 SIII/HIII、CGT48 CⅡ/GⅡ、
+     TEB48 T/BⅡ（2019 筹建开业即分队）、WHN48 4/8（2027 首演亮灯即分队）。
+     公演站位对建制分团按队拍板（复合键 "分团-队"，如 "TEB48-T"）；
+     未分队成员（分团预备生/旧档未分队）仍以分团整体为站位单位。 */
+  BRANCH_STAGE_TEAMS: {
+    BEJ48: ["B", "E", "J"],
+    GNZ48: ["G", "NIII", "Z"],
+    CKG48: ["K", "C"],
+    SHY48: ["SIII", "HIII"],
+    CGT48: ["CⅡ", "GⅡ"],
+    TEB48: ["T", "BⅡ"],
+    WHN48: ["4", "8"],
+  },
+
+  /* 成员的分团建制队名（branchLabel = "Team X" 且 X 在建制表内 → X；预备生/旧档无分队 → null） */
+  branchStageSubOf(m) {
+    if (!m || m.status !== "branch" || !m.branchTeam) return null;
+    const cfg = this.BRANCH_STAGE_TEAMS[m.branchTeam];
+    if (!cfg) return null;
+    const lb = m.branchLabel || "";
+    if (lb.indexOf("Team ") !== 0) return null;
+    const sub = lb.slice(5);
+    return cfg.indexOf(sub) >= 0 ? sub : null;
+  },
+
+  /* 站位队伍键：本部 = 队名；建制分团成员 = "分团-队" 复合键；其余同 teamKeyOf */
+  stageTeamOf(m) {
+    const k = this.teamKeyOf(m);
+    if (!k) return null;
+    const sub = this.branchStageSubOf(m);
+    return sub ? k + "-" + sub : k;
+  },
+
+  /* 复合站位键解析："BEJ48-B" → { branch, sub }；非复合键 → null */
+  stageKeyBranch(key) {
+    const i = (key || "").indexOf("-");
+    if (i <= 0) return null;
+    const br = key.slice(0, i);
+    if (!this.BRANCH_STAGE_TEAMS[br]) return null;
+    return { branch: br, sub: key.slice(i + 1) };
+  },
+
+  /* 站位队伍显示名（ui 共用）：复合键 → "TEB48 Team T"；本部短键 → "Team SII" */
+  stageTeamLabel(key) {
+    const p = this.stageKeyBranch(key);
+    if (p) return p.branch + " Team " + p.sub;
+    return (key || "").length <= 3 ? "Team " + key : key;
+  },
+
+  /* 站位兼任判定（含分团兼任展开）：成员兼任目标是该站位键本身，或建制分团的分团键（
+     兼任分团 → 该分团任一建制队均可选落席） */
+  isStageConcur(st, m, key) {
+    const ct = this.memberConcurTeam(st, m);
+    if (!ct) return false;
+    if (ct === key) return true;
+    const p = this.stageKeyBranch(key);
+    return !!(p && ct === p.branch);
+  },
+
+  /* 【TEB48 分队·用户口径 2026-XX】移籍/新建卡自动分队：按现有人数均衡（少者优先，
+     同数归 T）；startLabel 允许排除（如排除预备生层） */
+  teb19AutoTeam(st) {
+    st = st || this.st;
+    const cnt = sub => st.members.filter(m => m.status === "branch" && m.branchTeam === "TEB48"
+      && this.branchStageSubOf(m) === sub).length;
+    return cnt("T") <= cnt("BⅡ") ? "T" : "BⅡ";
+  },
+
+  /* 【分团队伍建制·旧档兑底】monthStart 调用（幂等）：
+     ① WHN48 旧标签改名（Team W→Team 4 / Team H→Team 8，用户口径）；
+     ② TEB48 旧标签改名（Team TⅡ→Team T，用户口径 2026-XX 批次）；
+     ③ TEB48 旧档未分队卡（branchLabel 为空/正式成员/预备生以外）按均衡分队补挂；
+     ④ 其他建制分团不动（分队/组阁由对应事件承载）。 */
+  normalizeBranchTeams(st) {
+    st = st || this.st;
+    let chg = 0;
+    for (const m of st.members) {
+      if (m.status !== "branch" || m.branchTeam !== "WHN48") continue;
+      if (m.branchLabel === "Team W") { m.branchLabel = "Team 4"; chg++; }
+      else if (m.branchLabel === "Team H") { m.branchLabel = "Team 8"; chg++; }
+    }
+    for (const m of st.members) {
+      if (m.status !== "branch" || m.branchTeam !== "TEB48") continue;
+      if (m.branchLabel === "Team TⅡ") { m.branchLabel = "Team T"; chg++; }   // 旧标签改名（②）
+    }
+    for (const m of st.members) {
+      if (m.status !== "branch" || m.branchTeam !== "TEB48" || this.branchStageSubOf(m)) continue;
+      if (m.branchLabel === "预备生") continue;   // 预备生层不分队
+      const sub = this.teb19AutoTeam(st);
+      m.branchLabel = "Team " + sub;
+      chg++;
+    }
+    return chg;
+  },
+
+  /* 【全线通用·分团预备生升格（用户口径 2026-XX 批次）】
+     加入满 6 个月、非升格禁令期、仍为分团预备生的成员（期间被总部预备生公演升格者
+     已不在预备生层，自然不计入）→ 由玩家逐一安排进当前分团的建制队伍：
+     · 不能上调本部、不能跨分团（只能在当前分团已建制的队伍中选取）；
+     · 可不升格继续留任预备生（窗内默认留任，确认不需点选）；
+     · 目标队加入后不得超过 20 人（不计兼任成员；超限默认留任预备生）。
+     数值口径（Agent 拟定可调）：升格者人气+2 羁绊+1；当年有升格 → 全团士气+1。 */
+  BRPREP_MIN_MONTHS: 6,
+  BRPREP_CAP: 20,
+
+  /* 升格池：分团预备生层（branchLabel=预备生）+ 所在分团有建制表 + 非禁令 + 满 6 个月
+     （since 缺失的旧档老卡按 Infinity 计＝视为满期） */
+  brprepUpPool(st) {
+    st = st || this.st;
+    return st.members.filter(m => m.status === "branch" && m.branchTeam
+      && m.branchLabel === "预备生"
+      && this.BRANCH_STAGE_TEAMS[m.branchTeam]
+      && !this.promoBanActive(m, st)
+      && this.monthsSince(st, { since: m.branchPrepSince || m.since }) >= this.BRPREP_MIN_MONTHS)   // 入分团时长：移入标记优先（老成员移籍/派遣按入分团计，用户口径 2026-12-03）
+      .sort((a, b) => (a.branchTeam < b.branchTeam ? -1 : a.branchTeam > b.branchTeam ? 1 : a.name < b.name ? -1 : 1));
+  },
+
+  /* 所在分团的建制队（建制表全队，空队亦可加入——如 2025 CGT48 自动开幕全员预备生，
+     首人可入队成建制；n=现有人数不计兼任） */
+  brprepUpTargets(st, branch) {
+    st = st || this.st;
+    return (this.BRANCH_STAGE_TEAMS[branch] || [])
+      .map(sub => ({ sub, n: st.members.filter(m => m.status === "branch" && m.branchTeam === branch
+        && this.branchStageSubOf(m) === sub).length }));
+  },
+
+  /* 可安排池：升格池全量（所在分团有建制表即可安排，空队亦可作为去向） */
+  brprepUpActionable(st) {
+    return this.brprepUpPool(st);
+  },
+
+  /* 落地：assign = { 成员id → "分团-队" 复合键 | "prep"（留任） }。
+     无效去向（上调/跨分团/非在册队）兑底留任；超限（现有人数+新增>20，不计兼任）
+     默认留任；无升格时不耗行动点。 */
+  applyBranchPrepUp(assign) {
+    const st = this.st;
+    const pool = this.brprepUpActionable(st);
+    if (!pool.length) return { text: "当前没有满足条件的分团预备生（入分团满 " + this.BRPREP_MIN_MONTHS + " 个月、非升格禁令期且仍为预备生）。", tone: "blocked" };
+    const want = {};   // id → 队名 sub | null（留任）
+    for (const m of pool) {
+      const t = assign && assign[m.id];
+      if (!t || t === "prep") { want[m.id] = null; continue; }
+      const p = this.stageKeyBranch(t);
+      const valid = p && p.branch === m.branchTeam
+        && this.brprepUpTargets(st, m.branchTeam).some(x => x.sub === p.sub);
+      want[m.id] = valid ? p.sub : null;   // 无效去向（上调/跨分团/非在册队）兑底留任
+    }
+    /* 编制上限（不计兼任成员）：先到先得，超限默认留任 */
+    const added = {};
+    const skipped = [];
+    for (const m of pool) {
+      const sub = want[m.id];
+      if (!sub) continue;
+      const cur = st.members.filter(x => x.status === "branch" && x.branchTeam === m.branchTeam
+        && this.branchStageSubOf(x) === sub).length;
+      const key = m.branchTeam + "-" + sub;
+      added[key] = (added[key] || 0) + 1;
+      if (cur + added[key] > this.BRPREP_CAP) { want[m.id] = null; added[key]--; skipped.push(m.name); }
+    }
+    const up = [];
+    for (const m of pool) {
+      const sub = want[m.id];
+      if (!sub) continue;
+      m.branchLabel = "Team " + sub;
+      m.note = (m.note ? m.note + ";" : "") + st.era + "-" + st.month + " 分团预备生升格入队（Team " + sub + "）";
+      m.pop = this.clamp((m.pop || 0) + 2, 1, 100);
+      m.bond = this.clamp((m.bond || 0) + 1, 1, 100);
+      up.push(m.name + " → " + m.branchTeam + " Team " + sub);
+    }
+    if (!up.length) {
+      this.addLog(st, st.month, "分团预备生升格安排：全员留任预备生（" + (skipped.length ? "超限默认留任：" + skipped.join("、") : "未安排升格") + "）。", "normal");
+      this.save();
+      return { text: "全部留任预备生——本次未安排升格（不消耗行动点）。" + (skipped.length ? "\n超限默认留任：" + skipped.join("、") + "。" : ""), tone: "normal", noAP: true };
+    }
+    /* 行动点由 doAction 尾部统一扣减（此处不扣）；无实际升格时由 doAction 提前返回豁免 */
+    st.morale = this.clamp(st.morale + 1, 0, 100);
+    this.addLog(st, st.month, "分团预备生升格：" + up.join("、") + "。" + (skipped.length ? "（超限默认留任：" + skipped.join("、") + "）" : ""), "good");
+    this.save();
+    return { text: "★分团预备生升格落地：\n" + up.join("\n")
+      + (skipped.length ? "\n超限默认留任：" + skipped.join("、") + "。" : "")
+      + "\n\n（升格者人气+2 羁绊+1；全团士气+1。耗 1 行动点。）", tone: "main" };
+  },
+
   /* 【战略重组·用户口径】候选目标队：有在册成员、非预备生/非殿堂、人数<10 的队伍
-     （含分团队伍）。 */
+     （含分团队伍及建制分团的队）。 */
   strategicReorgTargets(st) {
     st = st || this.st;
-    return this.stageTeams(st).filter(t => this.teamRoster(st, t).length < 10);
+    return this.stageTeams(st).filter(t => this.stageRoster(st, t).length < 10);
   },
 
   /* 【战略重组·落地】team：目标队 key；ids：拟调入成员 id 列表（其他队伍/预备生/分团均可）。
@@ -5608,13 +6493,14 @@ const Game = {
      预备生定队），备注登记；磨合度由 syncTeams 按队伍指纹自动重算。 */
   applyStrategicReorg(team, ids) {
     const st = this.st;
-    const cur = this.teamRoster(st, team);
+    const p = this.stageKeyBranch(team);   // 建制分团队（复合键）→ 调入即下放入队
+    const cur = this.stageRoster(st, team);
     const donors = [];
     const seen = {};
     for (const id of (ids || [])) {
       const m = st.members.find(x => x.id === id);
       if (!m || m.hall || seen[m.id]) continue;
-      if (this.teamKeyOf(m) === team) continue;   // 已在该队
+      if (this.stageTeamOf(m) === team || this.teamKeyOf(m) === team) continue;   // 已在该队
       seen[m.id] = true;
       donors.push(m);
     }
@@ -5622,14 +6508,19 @@ const Game = {
     if (total < 13) return { text: "补员不足：重组后需至少 13 人（当前 " + cur.length + " 人 + 拟加入 " + donors.length + " 人）。", tone: "blocked" };
     if (total > 20) return { text: "超编：重组后至多 20 人（当前 " + cur.length + " 人 + 拟加入 " + donors.length + " 人）。", tone: "blocked" };
     for (const m of donors) {
-      if (m.status === "branch") { m.status = "active"; m.branchTeam = null; }   // 分团上调入编
-      m.team = team;
-      m.note = (m.note ? m.note + "；" : "") + st.era + "-" + st.month + " 战略重组调入 Team " + team;
+      if (p) {
+        m.status = "branch"; m.team = p.branch; m.branchTeam = p.branch; m.branchLabel = "Team " + p.sub;
+        m.captain = false; m.vice = false; delete m.sub;
+      } else {
+        if (m.status === "branch") { m.status = "active"; m.branchTeam = null; }   // 分团上调入编
+        m.team = team;
+      }
+      m.note = (m.note ? m.note + ";" : "") + st.era + "-" + st.month + " 战略重组调入 " + this.stageTeamLabel(team);
     }
     this.syncTeams(st);
-    this.addLog(st, st.month, "★战略重组：Team " + team + " 重组完成（" + cur.length + "→" + total + " 人），调入 " + donors.map(m => m.name).join("、") + "。", "main");
+    this.addLog(st, st.month, "★战略重组：" + this.stageTeamLabel(team) + " 重组完成（" + cur.length + "→" + total + " 人），调入 " + donors.map(m => m.name).join("、") + "。", "main");
     this.save();
-    return { text: "★战略重组落地：Team " + team + "（" + cur.length + "→" + total + " 人）\n调入：" + donors.map(m => m.name).join("、") + "\n\n（队伍磨合度重新起算；每名调入成员已备注登记。耗 1 行动点。）", tone: "main" };
+    return { text: "★战略重组落地：" + this.stageTeamLabel(team) + "（" + cur.length + "→" + total + " 人）\n调入：" + donors.map(m => m.name).join("、") + "\n\n（队伍磨合度重新起算；每名调入成员已备注登记。耗 1 行动点。）", tone: "main" };
   },
 
   /* 【公演站位·用户口径 2026-10-24】成员兼任队伍（站位通用）：
@@ -5643,6 +6534,13 @@ const Game = {
     if (!home) return null;
     const d = st.decisions || {};
     if (m.name === "冯薪朵" && d.fengXinDuo19 === "bej" && home !== "BEJ48") return "BEJ48";
+    /* 【2025·游学计划扩展（用户口径 2026-XX 批次）】本部预备生兼任分团（d.yx25Roster，
+       同意扩展后生效——2024 BEJ48 试点名单随同意转入；兼任不调动、保留本部在籍，
+       可入兼任分团公演站位名单；升格渠道见 yx25UpPool/applyYx25Up） */
+    if (Array.isArray(d.yx25Roster)) {
+      const e25 = d.yx25Roster.find(x => x && x.name === m.name);
+      if (e25 && e25.target && home !== e25.target) return e25.target;
+    }
     /* 【2024·游学计划（用户口径 2026-XX）】本部预备生兼任 BEJ48（d.yx24Roster 名单，
        兼任不调动、保留本部在籍）——可入 BEJ48 公演站位名单（历练平台）。 */
     if (Array.isArray(d.yx24Roster) && d.yx24Roster.some(e => e && e.name === m.name) && home !== "BEJ48") return "BEJ48";
@@ -5654,12 +6552,22 @@ const Game = {
   },
 
   /* 站位花名册：本队在册 + 兼任成员（兼任成员同时出现在主队与兼任队伍两份名单中，
-     主队必须落席，兼任队伍可选落席）。仅公演站位链路使用，不影响团建/关系等 roster 消费。 */
+     主队必须落席，兼任队伍可选落席）。仅公演站位链路使用，不影响团建/关系等 roster 消费。
+     【用户口径 2026-XX】建制分团复合键 → 该队成员；分团整体键 → 建制分团只列未分队层
+     （预备生等），未建制分团照旧全团；兼任成员可入兼任分团的任一建制队。 */
   stageRoster(st, team) {
-    const roster = this.teamRoster(st, team).slice();
+    const p = this.stageKeyBranch(team);
+    let roster;
+    if (p) {
+      roster = st.members.filter(m => this.teamKeyOf(m) === p.branch && this.branchStageSubOf(m) === p.sub);
+    } else {
+      roster = this.teamRoster(st, team);
+      if (this.BRANCH_STAGE_TEAMS[team]) roster = roster.filter(m => !this.branchStageSubOf(m));   // 建制分团的预备生/未分队层
+    }
+    roster = roster.slice();
     for (const m of st.members) {
       if (roster.indexOf(m) >= 0) continue;
-      if (this.memberConcurTeam(st, m) === team) roster.push(m);
+      if (this.isStageConcur(st, m, team)) roster.push(m);
     }
     return roster;
   },
@@ -6589,6 +7497,160 @@ const Game = {
     return { text: "游学名单敲定：" + (results.join("、") || "名单上的成员均已不在册。") + "\n\n兼任不调动——她们还是本部在籍的预备生，只是多了一个北京的舞台：BEJ48 的公演站位名单从今往后向她们开放，跟着正式公演历练。\n\n（decisions.yx24Roster 已登记；本年度后续本部预备生入册后仍需拍板兼任去向。）", tone: "main" };
   },
 
+  /* 【2025·游学计划扩展（用户口径 2026-XX 批次；需 2024 d.yx24=now，4月事件拍板 f.yx25On）】
+     预备生兼任分团落地（调用方：4月事件选将窗 m4_25_yx_pick pickMode yx25pick 与行动区
+     「游学计划·兼任拍板」yx25 → UI yx25pick）：dst = { 成员id: "分团|Team X" | "分团|预备生"
+     | "none"（不兼任，默认） }——**选择具体去向**（同 2024 逐队口径扩至全团）。
+     兼任不调动（保留本部在籍），decisions.yx25Roster 登记 [{name, target: 分团, team, since:{y,m}}]；
+     建制队现编 + 本批累计 ≤20，超限兑底兼任该分团预备生；清 flags.yx25Pending；兼任成员
+     经 memberConcurTeam 可入兼任分团公演站位名单（历练平台）。升格渠道见 yx25UpPool /
+     applyYx25Up（升格分案不变）。 */
+  applyYx25(dst) {
+    const st = this.st;
+    const pend = st.flags.yx25Pending || [];
+    const rec = st.decisions.yx25Roster = (st.decisions.yx25Roster || []);
+    const addCnt = {};
+    const results = [];
+    for (const nm of pend) {
+      const m = st.members.find(x => x.name === nm && x.status === "active" && x.team === "PREP");
+      if (!m) continue;   // 已离册/暂休者跳过（不登记）
+      const t = (dst && dst[m.id]) || "none";
+      const i = t.indexOf("|");
+      const br = i > 0 ? t.slice(0, i) : "", sub = i > 0 ? t.slice(i + 1) : "";
+      if (t === "none" || i <= 0 || !this.BRANCH_STAGE_TEAMS[br]
+        || (sub !== "预备生" && this.BRANCH_STAGE_TEAMS[br].indexOf(sub) < 0)) { results.push(nm + "→留本部"); continue; }
+      /* 建制队现编 + 本批累计 ≤20（超限兑底兼任该分团预备生） */
+      const cur = st.members.filter(x => x.status === "branch" && x.branchTeam === br
+        && this.branchStageSubOf(x) === sub).length;
+      const key = br + "|" + sub;
+      addCnt[key] = (addCnt[key] || 0) + 1;
+      const team = (sub !== "预备生" && cur + addCnt[key] > 20) ? "预备生" : (sub === "预备生" ? "预备生" : "Team " + sub);
+      rec.push({ name: nm, target: br, team: team, since: { y: parseInt(st.era, 10), m: st.month } });
+      m.note = (m.note ? m.note + ";" : "") + st.era + "-" + st.month + " 游学计划兼任" + br + "（" + team + "）";
+      results.push(nm + "→兼任" + br + (team === "预备生" ? "预备生" : " " + team));
+    }
+    st.flags.yx25Pending = [];
+    this.addLog(st, st.month, "游学计划兼任拍板落地：" + (results.join("、") || "无在册待拍板成员") + "。", "main");
+    this.save();
+    return { text: "游学名单敲定：" + (results.join("、") || "名单上的成员均已留本部。") + "\n\n兼任不调动——她们还是本部在籍的预备生，只是多了一个分团的舞台：兼任分团的公演站位名单向她们开放，跟着正式公演历练。\n\n（decisions.yx25Roster 已登记；游学满 6 个月后可走行动「游学计划·升格安排」。）", tone: "main" };
+  },
+
+  /* 【2025·游学升格渠道（用户口径 2026-XX 批次）】游学满 6 个月（YX25_UP_MONTHS）的本部
+     预备生（兼任不调动仍在籍）可升格：本部升格（升入本部各队）或升格至兼任分团的建制队。
+     池过滤升格禁令（promoBanActive——AGENTS 升格禁令接线清单渠道之一）；留任默认。 */
+  YX25_UP_MONTHS: 6,
+  yx25UpPool(st) {
+    st = st || this.st;
+    const rec = st.decisions.yx25Roster || [];
+    return rec.map(e => {
+      const m = st.members.find(x => x.name === e.name);
+      return m && m.status === "active" && m.team === "PREP" && !m.branchTeam ? { m, e } : null;
+    }).filter(x => x && !this.promoBanActive(x.m, st)
+      && this.monthsSince(st, { since: x.e.since }) >= this.YX25_UP_MONTHS)
+      .map(x => x.m).sort((a, b) => a.name < b.name ? -1 : 1);
+  },
+
+  /* 游学升格落地：assign = { 成员id: "hq"（本部升格） | "br"（分团升格） | "prep"（留任，默认） }。
+     落队解析（用户口径 2026-XX 批次）：
+     · 分团升格：兼任队伍未超限（现编 <20）→ 落兼任队伍；超限 → 编入其兼任分团人数最少
+       的建制队（现编+本批累计 ≤20）；无可落的兼任队伍（兼任预备生/分团无可纳队）→ 转本部升格；
+     · 本部升格：编入本部人数最少、未满 20 的队伍（headTeams〔+FT〕）；
+     · 全团无可接纳队伍 → 本部不升格兑底（留任预备生）；无实际升格不耗行动点
+       （doAction 尾部统一扣点的豁免口径）；升格者移出 yx25Roster（兼任结束）。 */
+  applyYx25Up(assign) {
+    const st = this.st;
+    const pool = this.yx25UpPool(st);
+    if (!pool.length) return { text: "当前没有游学满 " + this.YX25_UP_MONTHS + " 个月的兼任预备生（或正处升格禁令期）。", tone: "blocked" };
+    const rec = st.decisions.yx25Roster;
+    const HQ = this.headTeams(st).concat(st.flags.ftFormed ? ["FT"] : []);   // FT 仅成立后可入（未成立不入候选）
+    const hqCnt = t => st.members.filter(x => x.status === "active" && x.team === t && !x.hall).length;
+    const brCnt = (br, sub) => st.members.filter(x => x.status === "branch" && x.branchTeam === br
+      && this.branchStageSubOf(x) === sub).length;
+    /* 落队解析（本批累计计数：多人同队叠加） */
+    const addHQ = {}, addBR = {};
+    const skipped = [];
+    const want = {};   // id → { kind, team/branch, sub } | null（留任）
+    for (const m of pool) {
+      const t = assign && assign[m.id];
+      if (!t || t === "prep") { want[m.id] = null; continue; }
+      const e = rec.find(x => x.name === m.name);
+      let toHQ = false;   // 分团升格无可落队伍 → 转本部升格（③）
+      if (t === "br" && e && (this.BRANCH_STAGE_TEAMS[e.target] || []).length) {
+        const cfg = this.BRANCH_STAGE_TEAMS[e.target];
+        let land = null;
+        /* ① 兼任队伍未超限 → 落兼任队伍 */
+        if (e.team && e.team !== "预备生") {
+          const sub = e.team.replace(/^Team /, "");
+          if (cfg.indexOf(sub) >= 0 && brCnt(e.target, sub) < 20) land = sub;
+        }
+        /* ② 超限/无兼任队伍 → 编入兼任分团人数最少、可接纳（本批累计后 <20）的建制队 */
+        if (!land) {
+          let best = null, bestN = Infinity;
+          for (const sub of cfg) {
+            const n = brCnt(e.target, sub) + (addBR[e.target + "|" + sub] || 0);
+            if (n < 20 && n < bestN) { bestN = n; best = sub; }
+          }
+          land = best;
+        }
+        if (land) {
+          const k = e.target + "|" + land;
+          addBR[k] = (addBR[k] || 0) + 1;
+          want[m.id] = { kind: "br", branch: e.target, sub: land };
+          continue;
+        }
+        toHQ = true;   /* ③ 无可落的兼任队伍 → 转本部升格 */
+      }
+      if (t === "hq" || toHQ) {
+        /* 本部升格：编入人数最少、未满 20 的本部队（headTeams〔+FT〕） */
+        let best = null, bestN = Infinity;
+        for (const team of HQ) {
+          const n = hqCnt(team) + (addHQ[team] || 0);
+          if (n < 20 && n < bestN) { bestN = n; best = team; }
+        }
+        if (best) {
+          addHQ[best] = (addHQ[best] || 0) + 1;
+          want[m.id] = { kind: "hq", team: best };
+          continue;
+        }
+      }
+      want[m.id] = null;   // 全团无可接纳队伍/无效去向 → 留任（本部不升格兑底）
+      if (t === "hq" || t === "br" || toHQ) skipped.push(m.name);   // 明确拍板升格但无可落队伍
+    }
+    const up = [];
+    for (const m of pool) {
+      const w = want[m.id];
+      if (!w) continue;
+      const e = rec.find(x => x.name === m.name);
+      const mm = this.monthsSince(st, { since: e.since });
+      if (w.kind === "hq") {
+        m.team = w.team;
+        m.note = (m.note ? m.note + ";" : "") + st.era + "-" + st.month + " 游学升格·上调本部 Team " + w.team + "（游学 " + mm + " 个月）";
+        m.pop = this.clamp((m.pop || 0) + 4, 1, 100);
+        m.bond = this.clamp((m.bond || 0) + 4, 1, 100);
+        up.push(m.name + " → 本部 Team " + w.team);
+      } else {
+        m.status = "branch"; m.team = w.branch; m.branchTeam = w.branch; m.branchLabel = "Team " + w.sub;
+        m.captain = false; m.vice = false; delete m.sub;
+        m.note = (m.note ? m.note + ";" : "") + st.era + "-" + st.month + " 游学升格·入" + w.branch + " Team " + w.sub + "（游学 " + mm + " 个月）";
+        m.pop = this.clamp((m.pop || 0) + 4, 1, 100);
+        m.bond = this.clamp((m.bond || 0) + 2, 1, 100);
+        up.push(m.name + " → " + w.branch + " Team " + w.sub);
+      }
+      rec.splice(rec.indexOf(e), 1);   // 升格即移出兼任名册（兼任结束）
+    }
+    if (!up.length) {
+      this.addLog(st, st.month, "游学升格安排：全员留任预备生" + (skipped.length ? "（全团无可接纳队伍默认留任：" + skipped.join("、") + "）" : "") + "。", "normal");
+      this.save();
+      return { text: "全部留任——本次未安排升格（不消耗行动点）。" + (skipped.length ? "\n全团无可接纳队伍，默认留任：" + skipped.join("、") + "。" : ""), tone: "normal", noAP: true };
+    }
+    st.morale = this.clamp(st.morale + 1, 0, 100);
+    this.addLog(st, st.month, "游学升格落地：" + up.join("、") + "。" + (skipped.length ? "（全团无可接纳队伍默认留任：" + skipped.join("、") + "）" : ""), "good");
+    this.save();
+    return { text: "★游学升格落地：\n" + up.join("\n")
+      + (skipped.length ? "\n全团无可接纳队伍，默认留任：" + skipped.join("、") + "。" : "")
+      + "\n\n（本部升格人气+4 羁绊+4；分团升格人气+4 羁绊+2；全团士气+1。耗 1 行动点。）", tone: "main" };
+  },
+
   /* ========================================================================
      【全线通用·新系统】公演站位调整（用户口径 2026-10-26）
      --------------------------------------------------------------------------
@@ -6605,13 +7667,16 @@ const Game = {
      ======================================================================== */
   stageGain(pos) { return pos <= 3 ? [6, 5, 4][pos - 1] : pos <= 5 ? 3 : pos <= 8 ? 2 : pos <= 12 ? 1 : 0; },
 
-  /* 参与公演站位的队伍（含分团；预备生/殿堂不列） */
+  /* 参与公演站位的队伍（含分团；预备生/殿堂不列）。
+     【用户口径 2026-XX】建制分团按队拆分（复合键 "分团-队"，如 BEJ48-B/TEB48-T）；
+     分团预备生/未分队层仍以分团整体为站位单位（同名键保留）。 */
   stageTeams(st) {
     st = st || this.st;
-    const keys = [...new Set(st.members.map(m => this.teamKeyOf(m)).filter(k => k && k !== "PREP" && k !== "HALL"))];
-    const order = ["SII", "NII", "HII", "X", "XII", "FT", "BEJ48", "GNZ48", "SHY48", "CKG48", "TEB48"];
+    const keys = [...new Set(st.members.map(m => this.stageTeamOf(m)).filter(k => k && k !== "PREP" && k !== "HALL"))];
+    const order = ["SII", "NII", "HII", "X", "XII", "FT", "BEJ48", "GNZ48", "SHY48", "CKG48", "TEB48", "CGT48", "WHN48"];
+    const baseKey = k => { const p = this.stageKeyBranch(k); return p ? p.branch : k; };
     keys.sort((a, b) => {
-      const ia = order.indexOf(a), ib = order.indexOf(b);
+      const ia = order.indexOf(baseKey(a)), ib = order.indexOf(baseKey(b));
       return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || (a < b ? -1 : 1);
     });
     return keys;
@@ -6622,13 +7687,15 @@ const Game = {
     return st.stage;
   },
 
-  /* 队内总选基准序：top48 中该队成员按名次在前；未入名单者视为同级，按人气降序续后 */
+  /* 队内总选基准序：top48 中该队成员按名次在前；未入名单者视为同级，按人气降序续后
+     （分团复合键：top48 的 team 记分团名，按分团基准匹配） */
   stageBaseline(st, team) {
     const roster = this.stageRoster(st, team);
     const top = (st.geResult && Array.isArray(st.geResult.top48)) ? st.geResult.top48 : [];
+    const p = this.stageKeyBranch(team);
     const inGE = [];
     for (const r of top) {
-      const m = roster.find(x => x.name === r.name && (r.team === team));
+      const m = roster.find(x => x.name === r.name && (r.team === team || (p && r.team === p.branch)));
       if (m && inGE.indexOf(m.id) < 0) inGE.push(m.id);
     }
     const rest = roster.filter(m => inGE.indexOf(m.id) < 0)
@@ -6664,7 +7731,7 @@ const Game = {
   /* 拍板校验：返回错误文案或 null */
   validateStage(st, team, assign) {
     const roster = this.stageRoster(st, team);
-    const must = roster.filter(m => this.memberConcurTeam(st, m) !== team);   // 主队成员（兼任队伍中的兼任成员可缺席）
+    const must = roster.filter(m => !this.isStageConcur(st, m, team));   // 主队成员（兼任成员可缺席）
     const ids = roster.map(m => m.id);
     const pos = (assign && assign.pos) || {};
     const ranks = [];
@@ -6731,7 +7798,7 @@ const Game = {
       if (assign.pos[base[i]] != null) continue;
       const m = st.members.find(x => x.id === base[i]);
       if (!m) continue;
-      if (this.memberConcurTeam(st, m) === team) continue;   /* 兼任成员在兼任队伍未落席不判不满（用户口径 2026-10-24） */
+      if (this.isStageConcur(st, m, team)) continue;   /* 兼任成员在兼任队伍未落席不判不满（用户口径 2026-10-24） */
       m.bond = Math.max(0, (m.bond || 0) - 6);
       msgs.push(nameOf(base[i]) + " 未能站上公演站位（基准第" + (i + 1) + "）羁绊-6");
     }
@@ -6835,6 +7902,7 @@ const Game = {
       const t = assign[m.id];
       if (t === "prep") {
         m.branchLabel = "预备生"; m.captain = false; m.vice = false;
+        m.branchPrepSince = { y: parseInt(st.era, 10), m: st.month };   // 【移入分团时长标记】一年内移入分团预备生不参选汇报公演（用户口径 2026-12-03）
         m.note = (m.note ? m.note + "；" : "") + "2020-10 GNZ48分团内大重组 · 转入预备生";
         roster.prep.push(m.name);
       } else {
@@ -6910,6 +7978,7 @@ const Game = {
       const t = assign[m.id];
       if (t === "prep") {
         m.branchLabel = "预备生"; m.captain = false; m.vice = false;
+        m.branchPrepSince = { y: parseInt(st.era, 10), m: st.month };   // 【移入分团时长标记】一年内移入分团预备生不参选汇报公演（用户口径 2026-12-03）
         m.note = (m.note ? m.note + "；" : "") + st.era + " GNZ48组阁 · 转入预备生";
         roster.prep.push(m.name);
       } else {
@@ -7002,6 +8071,7 @@ const Game = {
       if (cfg.branch) {
         if (t === cfg.prepKey) {
           m.branchLabel = "预备生";
+          m.branchPrepSince = { y: parseInt(st.era, 10), m: st.month };   // 【移入分团时长标记】一年内移入分团预备生不参选汇报公演（用户口径 2026-12-03）
           m.note = (m.note ? m.note + "；" : "") + st.era + " " + group + "组阁 · 转入预备生";
         } else {
           m.branchLabel = cfg.labels[t];
@@ -7076,6 +8146,7 @@ const Game = {
       m.captain = false; m.vice = false;
       if (t === "prep") {
         m.branchLabel = "预备生";
+        m.branchPrepSince = { y: parseInt(st.era, 10), m: st.month };   // 【移入分团时长标记】一年内移入分团预备生不参选汇报公演（用户口径 2026-12-03）
         m.note = (m.note ? m.note + "；" : "") + st.era + " CGT48分队 · 转入预备生";
       } else {
         m.branchLabel = t === "CⅡ" ? "Team CⅡ" : "Team GⅡ";
@@ -7116,6 +8187,7 @@ const Game = {
     for (const g of groups) {
       const m = g.pool.find(x => x.name === assign[g.key]);
       m.status = "branch"; m.branchTeam = "CGT48"; m.team = "CGT48"; m.branchLabel = "预备生";
+      m.branchPrepSince = { y: parseInt(st.era, 10), m: st.month };   // 【移入分团时长标记】一年内移入分团预备生不参选汇报公演（用户口径 2026-12-03）
       m.captain = false; m.vice = false; delete m.sub;
       m.note = (m.note ? m.note + "；" : "") + st.era + " 调入 CGT48（总监引援·羁绊不减）";   // 引援口径：羁绊不动（不降不减）
       lines.push(g.label + "：" + m.name);
@@ -7514,6 +8586,33 @@ const Game = {
      return n;
    },
 
+  /* 【2025·CGT48 四/五期生入团批次落地（用户口径 2026-12-01 对话批次，同 mountCgt24Join 口径；
+     2025 自动开幕——carryTo2025 已置 cgt23Open，故恒走 CGT48 入册分支；未成立分支仅作兑底保留）】
+     CGT48 四期生（5月 9 人）/五期生（10月 9 人）不在 monthStart ① 常规落地，统一由本函数收口：
+     flags.cgt23Open（自动开幕）→ 按批次月序追补建 CGT48 分团预备生简卡（批次月未到不提前入册）。 */
+  mountCgt25Join(st, atMonth) {
+     if (!st || st.era !== "2025") return 0;
+     const cur = atMonth || st.month;
+     const open = !!st.flags.cgt23Open;
+     const tgt = open ? "CGT48" : "GNZ48";
+     let n = 0;
+     for (const j of (DATA.joining2025 || [])) {
+       if (!j.branchTeam || j.branchTeam !== "CGT48") continue;
+       if (open && j.month > cur) continue;             // 成立前批次月未到，不提前入册
+       if (!open && cur !== 12) continue;               // 未成立批次年末（12月）统一转 GNZ48 委培
+       if (st.members.some(x => x.name === j.name && x.branchTeam === tgt)) continue;   // 幂等去重
+       st.members.push({
+         id: "j" + j.name, name: j.name, team: tgt, gen: j.gen,
+         pop: this.branchJoinPop(st, tgt), bond: 0, status: "branch", branchTeam: tgt, branchLabel: "预备生",
+         note: open ? j.note : "CGT48委培（CGT48成立后移籍入册）",
+         since: { y: parseInt(st.era, 10), m: cur },
+       });
+       this.addLog(st, cur, tgt + " 新成员入团：" + j.name + "（" + j.gen + " · 预备生" + (open ? "" : " · CGT48委培") + "）", "good");
+       n++;
+     }
+     return n;
+   },
+
   /* 【2026·CGT48 六/七期生入团批次落地（用户口径 2026-XX 对话批次）】
      CGT48 六期生（5月 4 人）/七期生（9月 12 人）不在 monthStart ① 常规落地，统一由本函数
      在 monthStart ① 末（建卡后、离团表处理前）/fastSimJoinLeave（年末）收口：
@@ -7525,12 +8624,71 @@ const Game = {
        全部转 GNZ48 委培（note「CGT48委培（CGT48成立后移籍）」，同 2023 年口径，
        2027 线按 note 识别——此兑底口径待用户复核）；
      幂等：同名+同分团归属去重，重复收口/重入不重建卡。 */
-   mountCgt26Join(st, atMonth) {
+   /* 【2026 主线四·提拔CGT48有用之人（用户口径 2026-12-01 批次）】撤编留旗路线的分批提拔：
+     每批点将提拔成员，去向 = 本部预备生（team PREP）/ 各分团预备生（GNZ48/BEJ48/CKG48，
+     可移动到分团或本部）；CGT48 最终只能留至多 16 人（留旗预备生）；未提拔又不在
+     最终 16 人中的 → 落位 IDFT（停薪至重新升格，重新升格通道=总选入榜 ge20Idft 拍板）。
+     留任 = 本批未点将成员（留在 CGT48 旗下）；CGT48 在册 ≤16 时主线四自动达成。
+     applyCgtPromote26(assign) 由 UI showCgtPromote26Picker 确认回调（同源陷阱①：
+     assign 即落地，无 decisions 卫兵冲突）。 */
+  cgt48Remain(st) {
+    st = st || this.st;
+    return st.members.filter(m => m.status === "branch" && m.branchTeam === "CGT48");
+  },
+
+  applyCgtPromote26(assign) {
+    const st = this.st;
+    const cgtM = this.cgt48Remain(st);
+    assign = assign || {};
+    const by = { prep: [], gnz: [], bej: [], ckg: [], idft: [] };
+    const GEAMS = { gnz: "GNZ48", bej: "BEJ48", ckg: "CKG48" };
+    for (const m of cgtM) {
+      const t = assign[m.id];
+      if (!t) continue;                          // 未点将 = 留任 CGT48（最终 16 人候选）
+      if (["prep", "gnz", "bej", "ckg", "idft"].indexOf(t) < 0) return { text: "无效的去向（本部预备生 / 分团预备生 / 落位 IDFT）。", tone: "blocked" };
+      m.captain = false; m.vice = false; delete m.sub;
+      const tagY = "2026 CGT48 撤编 · 提拔";
+      if (t === "prep") {
+        m.status = "active"; m.team = "PREP"; m.branchTeam = null; m.branchLabel = null;
+        m.note = (m.note ? m.note + "；" : "") + tagY + "（提拔为本部预备生）";
+        by.prep.push(m.name);
+      } else if (t === "idft") {
+        m.status = "idft"; m.team = "IDFT"; m.branchTeam = null; m.branchLabel = null;
+        m.note = (m.note ? m.note + "；" : "") + "2026 CGT48 撤编 · 未提拔落位 IDFT（停薪至重新升格）";
+        by.idft.push(m.name);
+      } else {
+        const bt = GEAMS[t];
+        m.status = "branch"; m.team = bt; m.branchTeam = bt; m.branchLabel = "预备生";
+        m.branchPrepSince = { y: parseInt(st.era, 10), m: st.month };   // 【移入分团时长标记】一年内移入分团预备生不参选汇报公演（用户口径 2026-12-03）
+        m.note = (m.note ? m.note + "；" : "") + tagY + "（提拔为" + bt + " 预备生）";
+        by[t].push(m.name);
+      }
+    }
+    const remain = this.cgt48Remain(st).length;
+    if (remain > 16) return { text: "CGT48 最终只能留至多 16 人——本批处理后仍留 " + remain + " 人，请继续提拔或落位。", tone: "blocked" };
+    st.cgt.promoteBatches = (st.cgt.promoteBatches || 0) + 1;
+    st.cgt.promoted = (st.cgt.promoted || 0) + by.prep.length + by.gnz.length + by.bej.length + by.ckg.length;
+    st.cgt.idftFall = (st.cgt.idftFall || 0) + by.idft.length;
+    this.syncTeams(st);
+    const done = remain <= 16;
+    if (done && !st.cgt.promoteDone) {
+      st.cgt.promoteDone = true;
+      this.addLog(st, st.month, "★主线四「提拔CGT48有用之人」达成：分 " + st.cgt.promoteBatches + " 批提拔 " + st.cgt.promoted + " 人（本部预备生 " + by.prep.length + "／分团预备生 " + (by.gnz.length + by.bej.length + by.ckg.length) + "）；落位 IDFT " + st.cgt.idftFall + " 人；CGT48 留旗预备生 " + remain + " 人。", "main");
+    }
+    this.save();
+    return { text: (done ? "★主线四「提拔CGT48有用之人」达成：" : "第 " + st.cgt.promoteBatches + " 批提拔完成：")
+      + "本部预备生 " + by.prep.length + "／GNZ48 " + by.gnz.length + "／BEJ48 " + by.bej.length + "／CKG48 " + by.ckg.length
+      + "／落位 IDFT " + by.idft.length + "；CGT48 留旗 " + remain + "/16。"
+      + (done ? "\n\n（★主线四达成——撤编留旗收官，没有一个人被放弃。）" : "\n\n（CGT48 在册仍超 16 人——继续「提拔CGT48有用之人」。）"), tone: "main" };
+  },
+
+  mountCgt26Join(st, atMonth) {
      if (!st || st.era !== "2026") return 0;
      const cur = atMonth || st.month;
      const open = !!(st.cgt && st.cgt.open);
-     const closed = !!(st.cgt && st.cgt.closed);
-     const tgt = open ? "CGT48" : "GNZ48";
+     const absorbed = !!(st.cgt && st.cgt.absorbed);
+     const closed = !!(st.cgt && st.cgt.closed) && !absorbed;   // absorbed=撤编留旗：新期生仍归 CGT48 旗下
+     const tgt = (open || absorbed) ? "CGT48" : "GNZ48";
      let n = 0;
      for (const j of (DATA2026.joining2026 || [])) {
        if (!j.branchTeam || j.branchTeam !== "CGT48") continue;
@@ -7540,7 +8698,7 @@ const Game = {
        st.members.push({
          id: "j" + j.name, name: j.name, team: tgt, gen: j.gen,
          pop: this.branchJoinPop(st, tgt), bond: 0, status: "branch", branchTeam: tgt, branchLabel: "预备生",
-         note: open ? j.note : closed ? "CGT48解散转挂（2026 年度新归 GNZ48）" : "CGT48委培（CGT48成立后移籍）",
+         note: open ? j.note : absorbed ? "CGT48 停用留旗（预备生）" : closed ? "CGT48解散转挂（2026 年度新归 GNZ48）" : "CGT48委培（CGT48成立后移籍）",
          since: { y: 2026, m: cur },
        });
        this.addLog(st, cur, tgt + " 新成员入团：" + j.name + "（" + j.gen + " · 预备生" + (open ? "" : closed ? " · CGT48解散转挂" : " · CGT48委培") + "）", "good");
@@ -7556,6 +8714,7 @@ const Game = {
     const m = st.members.find(x => x.name === "熊素君" && x.status === "left");
     if (!m) return null;
     m.status = "branch"; m.team = "CKG48"; m.branchTeam = "CKG48"; m.branchLabel = "预备生";
+    m.branchPrepSince = { y: parseInt(st.era, 10), m: st.month };   // 【移入分团时长标记】一年内移入分团预备生不参选汇报公演（用户口径 2026-12-03）
     m.captain = false; m.vice = false;
     m.note = (m.note ? m.note + "；" : "") + "2021-10 CKG48 公开招募归队（预备生·继承离团前数值）";
     this.addLog(st, st.month, "熊素君 CKG48 公开招募归队（预备生，继承离团前数值）。", "main");
@@ -7584,6 +8743,10 @@ const Game = {
       if (st.branch17.shyOpen) this.catchupBranchJoins(st, "2017", "SHY48");
       if (st.branch17.ckgOpen) this.catchupBranchJoins(st, "2017", "CKG48");
     }
+
+    // ⓪''' 分团队伍建制兑底（用户口径 2026-XX）：旧档 WHN48 Team W/H 改名 Team 4/8、
+    //    TEB48 旧档未分队卡按人数均衡补分队（幂等，见 normalizeBranchTeams）。
+    this.normalizeBranchTeams(st);
 
     // ⓪ 旧存档追补：错过月度事件装载的唐安琪（v0.9.1 前建的档已过 3 月时不会再触发）
     //    · 2016 线 4 月起仍在籍 → 补为暂休（3月末意外烧伤）；
@@ -7674,6 +8837,7 @@ const Game = {
       : st.era === "2023" ? (DATA.joining2023 || [])   // 【2023】史实入团表（按用户口径挂载：BEJ/GNZ/CKG 分团新期生建简卡
                                                        // + 本部十八、十九期生 PREP 卡；CGT48 一/二期生由 mountCgt23Join 收口）
       : st.era === "2024" ? (DATA.joining2024 || [])   // 【2024】史实入团表（待用户口径挂载，空表占位——同源陷阱③：漏接则误落 joining2026）
+      : st.era === "2025" ? (DATA.joining2025 || [])   // 【2025】史实入团表（空表占位，待用户口径——漏接则误落 joining2026）
       : st.era === "2027" ? (DATA2026.joining2027 || [])
       : DATA2026.joining2026;
     for (const j of joinSrc) {
@@ -7717,7 +8881,7 @@ const Game = {
           this.addLog(st, st.month, j.branchTeam + " 新成员入团：" + j.name + "（" + j.gen + " · " + (j.branchLabel || "预备生") + "）", "good");
           continue;
         }
-        if ((st.era === "2017" || st.era === "2018" || st.era === "2020" || st.era === "2021" || st.era === "2022" || st.era === "2023" || st.era === "2024" || st.era === "2026" || st.era === "2027") && j.branchTeam) {
+        if ((st.era === "2017" || st.era === "2018" || st.era === "2020" || st.era === "2021" || st.era === "2022" || st.era === "2023" || st.era === "2024" || st.era === "2025" || st.era === "2026" || st.era === "2027") && j.branchTeam) {
           /* 【2023】CGT48 一/二期生不在 monthStart 常规落地（用户口径特殊处理）：CGT48 成立后
              入册/未成立年末转 GNZ48 委培，统一由①末的 mountCgt23Join 收口 */
           if (st.era === "2023" && j.branchTeam === "CGT48") continue;
@@ -7727,6 +8891,9 @@ const Game = {
           /* 【2024】CGT48 二/三期生不在 monthStart 常规落地（用户口径特殊处理，同 2023 口径）：
              CGT48 已开幕按批次月入册 / 未成立 12 月转 GNZ48 委培，统一由①末 mountCgt24Join 收口 */
           if (st.era === "2024" && j.branchTeam === "CGT48") continue;
+          /* 【2025】CGT48 四/五期生不在 monthStart 常规落地（用户口径特殊处理，同 2023/2024 口径）：
+             CGT48 已开幕按批次月入册 / 未成立 12 月转 GNZ48 委培，统一由①末 mountCgt25Join 收口 */
+          if (st.era === "2025" && j.branchTeam === "CGT48") continue;
           /* 【2017】分团未开业则不入册（如玩家未点亮沈阳剧场，SHY48二期生张羽涵不入册） */
           if (st.era === "2017" && st.branch17) {
             const bOpen = j.branchTeam === "SHY48" ? st.branch17.shyOpen : j.branchTeam === "CKG48" ? st.branch17.ckgOpen : true;
@@ -7771,6 +8938,8 @@ const Game = {
     if (st.era === "2026") this.mountCgt26Join(st);
     /* 【2024】CGT48 二/三期生入团批次收口（同 2023 口径，见 mountCgt24Join） */
     if (st.era === "2024") this.mountCgt24Join(st);
+    /* 【2025】CGT48 四/五期生入团批次收口（同 2023/2024 口径，见 mountCgt25Join） */
+    if (st.era === "2025") this.mountCgt25Join(st);
     /* 【2024·游学计划（用户口径 2026-XX）】生效年（f.yx24On）每次本部预备生入册后需选择
        兼任 BEJ48 的队伍：本月新入册本部 PREP 卡（非 CGT48 双路径卡）登记 yx24Pending
        （已登记兼任者不重复），行动区「游学计划·兼任拍板」（yx24）→ UI yx24pick →
@@ -7782,6 +8951,16 @@ const Game = {
         && !done.some(a => a.name === m.name)).map(m => m.name);
       if (news.length) st.flags.yx24Pending = (st.flags.yx24Pending || []).concat(news);
     }
+    /* 【2025·游学计划扩展（用户口径 2026-XX 批次）】存续年（f.yx25On）每月新入册本部
+       PREP 卡登记 yx25Pending（已登记兼任者不重复）→ 行动「游学计划·兼任拍板」（yx25）
+       → UI yx25pick → applyYx25；4月事件拍板的首批走 m4_25_yx_pick 选将窗，同一落地函数。 */
+    if (st.era === "2025" && st.flags.yx25On) {
+      const done25 = st.decisions.yx25Roster || [];
+      const news25 = st.members.filter(m => m.team === "PREP" && m.status === "active" && !m.branchTeam
+        && m.since && m.since.y === parseInt(st.era, 10) && m.since.m === st.month
+        && !done25.some(a => a.name === m.name)).map(m => m.name);
+      if (news25.length) st.flags.yx25Pending = (st.flags.yx25Pending || []).concat(news25);
+    }
 
     // ② 离团/移籍生效（2016/2017/2018/2019/2020/2021/2022/2023/2027 线；2026 线的人员退出走末位淘汰事件）
     //    移籍分团（type 以「移籍」开头）→ status='branch'；兼任（type 以「兼任」开头）→ 保留在籍仅备注
@@ -7791,6 +8970,7 @@ const Game = {
                                                        // 名单精简同 2021/2022 线 layoff21 机制（动态分配+拍板），通用离团直接落地
                                                        // （修复：原链漏接 2023，静默穿透到 leaving2016——同源陷阱⑤离团版）
       : st.era === "2024" ? (DATA.leaving2024 || [])   // 【2024】史实离团表挂载（上半年批按用户口径，月份精度）：
+      : st.era === "2025" ? (DATA.leaving2025 || [])   // 【2025】史实离团表挂载（空表占位，待用户口径——漏接则误落 leaving2016）
                                                        // 名册精简同 2021/2022/2023 线 layoff21 机制（动态分配+拍板），通用离团直接落地
       : st.era === "2020" ? (DATA.leaving2020 || [])   // 【2020】史实离团表挂载（v0.13.9）：
                                                        // 分团解散安置/TEB48/一期生合约仍由主线①④⑤承载，本表只负责散点离团
@@ -8100,21 +9280,20 @@ const Game = {
   listActionsCore() {
     const st = this.st;
 
-    /* ============ 2026 线：行动①为「推进CGT48重建」或「安置CGT48前成员」（解散路线） ============ */
+    /* ============ 2026 线：行动①为「推进CGT48重建」（重建路线）／撤编留旗路线无 CGT 行动（成员不放弃，无安置） ============ */
     if (st.era === "2026") {
-      if (st.cgt.closed) {
+      if (st.cgt.closed && !st.cgt.absorbed) {
         return [
           { id: "settle", main: true, name: "安置CGT48前成员", desc: (st.cgt.settled >= 3 ? "安置工作已全部完成，前成员们有了新的去处" : "第" + (st.cgt.settled + 1) + "批点将：名额 上海3 · 广州2 · 重庆2，其余协商离团 · 安置进度 " + st.cgt.settled + "/3"),
             disabled: st.cgt.settleDone },
           { id: "ge", main: true, name: "筹备总选举", desc: "打投组织、物料与拉票（7月总选前，筹备度+18）",
             disabled: st.month < 2 || st.month > 6 || st.geDone },
-          { id: "rt", main: true, name: "筹备金曲大赏", desc: st.rtCancelled ? "金曲大赏已被取消" : "舞台编排与新歌打磨（12月大赏前，筹备度+20）",
-            disabled: st.rtCancelled || st.month < 10 || st.month > 12 || st.rtDone },
+          { id: "rt", main: true, name: "筹备金曲大赏", desc: "舞台编排与新歌打磨（12月大赏前，筹备度+20）", disabled: st.month < 10 || st.month > 12 || st.rtDone },
           { id: "visit", main: true, name: "走访成员", desc: "与一名成员谈心：羁绊↑ 士气↑ 叶盛负担↓" },
           { id: "duty", name: "替叶盛值班", desc: "接手一轮成员事务：叶盛负担-15" },
           { id: "show", name: "剧场公演", desc: "稳定票仓：资金↑ 热度↑ 士气↓" },
           { id: "business", name: "商务合作", desc: "接代言与商演：资金↑↑ 热度↓ 叶盛负担↑" },
-          { id: "train", name: "全团特训", desc: "提升训练度（影响公演收入与大赏评分）：花费15万" },
+          { id: "train", name: "全团特训", desc: "提升训练度（影响公演收入）：花费15万" },
           { id: "promo", name: "宣传造势", desc: "投放物料与线下活动：热度+10（花费20万）" },
         ];
       }
@@ -8131,21 +9310,44 @@ const Game = {
         if (st.cgt.stage === 3) return st.train >= 50;
         return true;
       };
+      /* 【2026 用户口径】撤编留旗路线（cgtPath=dissolve 新语义）：主线四「提拔CGT48有用之人」
+         分批提拔（本部/分团预备生），CGT48 最终留至多 16 人，其余落位 IDFT。 */
+      if (st.cgt.absorbed) {
+        const cgtRemain = this.cgt48Remain(st).length;
+        const acts26head = [];
+        if (!st.cgt.promoteDone) {
+          acts26head.push({ id: "promote", main: true, name: "提拔CGT48有用之人", desc: cgtRemain > 16
+            ? "第 " + ((st.cgt.promoteBatches || 0) + 1) + " 批点将提拔（去向：本部预备生/各分团预备生；未提拔又不在最终 16 人中的落位 IDFT）——CGT48 留旗 " + cgtRemain + "/16"
+            : "最终 16 人确认：未提拔者落位 IDFT——确认后撤编留旗收官（CGT48 留旗 " + cgtRemain + "/16）" });
+        }
+        return acts26head.concat([
+          { id: "ge", main: true, name: "筹备总选举", desc: "打投组织、物料与拉票（7月总选前，筹备度+18）",
+            disabled: st.month < 2 || st.month > 6 || st.geDone },
+          { id: "rt", main: true, name: "筹备金曲大赏", desc: "舞台编排与新歌打磨（12月大赏前，筹备度+20）", disabled: st.month < 10 || st.month > 12 || st.rtDone },
+          { id: "visit", main: true, name: "走访成员", desc: "与一名成员谈心：羁绊↑ 士气↑ 叶盛负担↓" },
+          { id: "duty", name: "替叶盛值班", desc: "接手一轮成员事务：叶盛负担-15" },
+          { id: "show", name: "剧场公演", desc: "稳定票仓：资金↑ 热度↑ 士气↓" },
+          { id: "business", name: "商务合作", desc: "接代言与商演：资金↑↑ 热度↓ 叶盛负担↑" },
+          { id: "train", name: "全团特训", desc: "提升训练度（影响公演收入）：花费15万" },
+          { id: "promo", name: "宣传造势", desc: "投放物料与线下活动：热度+10（花费20万）" },
+        ]);
+      }
       return [
-        { id: "cgt", main: true, name: "推进CGT48重建", desc: cgtDesc[st.cgt.stage],
+        { id: "cgt", main: true, name: "推进CGT48重建", desc: st.cgt.open
+          ? "✔ CGT48 运营中（首演已于 " + st.cgt.openMonth + " 月亮灯" + (st.era === "2026" && st.decisions.cgtPath === "rebuild" && st.cgt.stage >= 4 ? "·继承开幕" : "") + "）"
+          : cgtDesc[st.cgt.stage],
           disabled: st.cgt.stage >= 4 || !canCgtStage(),
           disabledTip: st.cgt.stage === 1 ? "士气不足（需≥55），先安抚人心" :
                        st.cgt.stage === 2 ? "资金不足（需≥220万）" :
                        st.cgt.stage === 3 ? "训练度不足（需≥50），先全团特训" : "" },
         { id: "ge", main: true, name: "筹备总选举", desc: "打投组织、物料与拉票（7月总选前，筹备度+18）",
           disabled: st.month < 2 || st.month > 6 || st.geDone },
-        { id: "rt", main: true, name: "筹备金曲大赏", desc: st.rtCancelled ? "金曲大赏已被取消" : "舞台编排与新歌打磨（12月大赏前，筹备度+20）",
-          disabled: st.rtCancelled || st.month < 10 || st.month > 12 || st.rtDone },
+        { id: "rt", main: true, name: "筹备金曲大赏", desc: "舞台编排与新歌打磨（12月大赏前，筹备度+20）", disabled: st.month < 10 || st.month > 12 || st.rtDone },
         { id: "visit", main: true, name: "走访成员", desc: "与一名成员谈心：羁绊↑ 士气↑ 叶盛负担↓" },
         { id: "duty", name: "替叶盛值班", desc: "接手一轮成员事务：叶盛负担-15" },
         { id: "show", name: "剧场公演", desc: "稳定票仓：资金↑ 热度↑ 士气↓" },
         { id: "business", name: "商务合作", desc: "接代言与商演：资金↑↑ 热度↓ 叶盛负担↑" },
-        { id: "train", name: "全团特训", desc: "提升训练度（影响公演收入与大赏评分）：花费15万" },
+        { id: "train", name: "全团特训", desc: "提升训练度（影响公演收入）：花费15万" },
         { id: "promo", name: "宣传造势", desc: "投放物料与线下活动：热度+10（花费20万）" },
       ];
     }
@@ -8395,7 +9597,54 @@ const Game = {
       if (st.geDone && (st.flags.ge20Idft || []).length && !st.flags.ge20IdftDone) {
         acts24.push({ id: "ge20idft", main: true, name: "IDFT升格拍板", desc: "本年入榜 IDFT：" + st.flags.ge20Idft.join("、") + "（升格本部/移籍分团/留任）" });
       }
+      /* 【2024 影视投资（用户口径 2026-12-03）】回款由 2025·8月 filmEvent 兑现〔停用年 ×0.8〕；
+         行动由 listActions 包装层统一追加（2016~2024 门控），此处不重复 push。 */
       return acts24;
+    }
+
+    /* ============ 2025 线（启航）：主线①②③ + 年度活动（总选香港） ============ */
+    if (st.era === "2025") {
+      const acts25 = [
+        { id: "film25", main: true, name: "影视部成员安置", desc: st.flags.film25Done
+          ? "✔ 安置名册归档（影视部停用落地）"
+          : "影视部在册签约艺人逐人拍板：保留合约 / 体面分手（" + this.film25Pool(st).map(m => m.name).join("、") + "）——保留成功率：偶像出身 75%、参演过项目 100%；非偶像 50%、参演过项目 75%；谈不拢按体面分手办",
+          disabled: st.flags.film25Done || !this.film25Pool(st).length },
+        { id: "pf25", main: true, name: "粉丝平台更新（塞纳河48）", desc: st.pf25.done
+          ? "✔ 塞纳河48 已上线（同意 " + [st.decisions.pf25Ai === "go" ? "ai分身" : null, st.decisions.pf25Net === "go" ? "网络小总选" : null, st.decisions.pf25S3 === "go" ? "虚拟公演/嘉宾买断" : null].filter(Boolean).join("、") + "；每月+" + (STORY.PF25_INCOME || 10) + "万）"
+          : !st.decisions.pf25Ai ? "阶段1：AIGC ai 分身上线拍板（偶像不在线时代答粉丝）"
+          : !st.decisions.pf25Net ? "阶段2：网络小总选拍板（影响因素只含人气、MC；TOP16 总选加成；总选前一月开榜）"
+          : "阶段3：虚拟公演/直播＋猎星少女扩容＋买断虚拟形象嘉宾＋钦定 5 人替补轮替", },
+        { id: "hk25", main: true, name: "香港总选与开分团考察", desc: st.hk25.done
+          ? "✔ 考察报告归档（结论：" + (st.decisions.hk25Report === "recommend" ? "推荐立项" : "暂缓储备") + "；总选移师香港）"
+          : ["与陶莺谈话（免费）：香港总选定档 + 考察任务", "赴港考察（需资金≥" + STORY.HK25_COST + "万）", "考察报告拍板（免费）"][st.hk25.stage],
+          disabled: st.hk25.done || (st.hk25.stage === 1 && st.money < STORY.HK25_COST),
+          disabledTip: st.hk25.stage === 1 && st.money < STORY.HK25_COST ? "资金不足（需≥" + STORY.HK25_COST + "万）" : "" },
+        { id: "ge", main: true, name: "筹备青春盛典（香港）", desc: "总选移师香港——海外计划的起点（4~7月筹备，8月开榜）", disabled: st.month < 4 || st.month > 7 || st.geDone },
+        { id: "rt", main: true, name: "筹备金曲大赏", desc: "舞台编排与新歌打磨（12月大赏前，筹备度+20）", disabled: st.month < 10 || st.month > 12 || st.rtDone },
+        { id: "visit", main: true, name: "走访成员", desc: "与一名成员谈心：羁绊〉 士气〉 叶盛负担〉" },
+        { id: "duty", name: "替叶盛值班", desc: "接手一轮成员事务：叶盛负担-15" },
+        { id: "show", name: "剧场公演", desc: "稳定票仓：资金〉 热度〉 士气〉" },
+        { id: "business", name: "商务合作", desc: "接代言与商演：资金〉〉 热度〉 叶盛负担〉" },
+        { id: "train", name: "全团特训", desc: "提升训练度：花费15万，全员弱项技能+1（唱功/舞蹈/MC）" },
+        { id: "promo", name: "宣传造势", desc: "投放物料与线下活动：热度+10（花费20万）" },
+      ];
+      /* 【延续·用户口径】2024 年度总选两项奖励机制（8月开榜后开放安排）：
+         分团 TOP1 兼任本部 / 入榜 IDFT 升格移籍——落地沿用 Game.applyGe20Branch1 / applyGe20Idft */
+      if (st.geDone && (st.flags.ge20BranchTop1 || []).length && !st.flags.ge20Branch1Done) {
+        acts25.push({ id: "ge20branch1", main: true, name: "分团TOP1兼任本部", desc: "本年开榜各分团 TOP1：" + st.flags.ge20BranchTop1.join("、") + "（兼任不调动，人气+4 羁绊+4）" });
+      }
+      if (st.geDone && (st.flags.ge20Idft || []).length && !st.flags.ge20IdftDone) {
+        acts25.push({ id: "ge20idft", main: true, name: "IDFT升格拍板", desc: "本年入榜 IDFT：" + st.flags.ge20Idft.join("、") + "（升格本部/移籍分团/留任）" });
+      }
+      /* 【2025·4月起】毕业安置八人（同 grad24 口径；用户口径 2026-12-03 批次）：
+         六人年满 30 合约到期，唐莉佳/张幼柠 培养到位——仅本部或兼任其所在分团可拍板 */
+      if (st.month >= 4 && !st.flags.grad25Done && this.grad25PoolAll(st).length) {
+        acts25.push({ id: "grad25", main: true, name: "毕业安置",
+          desc: st.flags.grad25Done ? "✔ 毕业安置归档"
+            : "段艺璇、曾艾佳、刘力菲、卢静、张笑盈、沈小爱年满三十合约到期，唐莉佳、张幼柠培养到位——逐人拍板去向（" + this.grad25PoolAll(st).map(m => m.name).join("、") + "）",
+          disabled: st.flags.grad25Done });
+      }
+      return acts25;
     }
 
     /* ============ 2023 线（交棒）：主线①②③⑤ + 年度活动（模式自动追随去年） ============ */
@@ -8755,6 +10004,32 @@ const Game = {
         desc: "逐队拍板大歌 16 人站位与五个 unit（每队 1 行动点）：已拍板 " + doneN + "/" + stageTeamsAvail.length + " 队",
       });
     }
+    /* 【全线通用·分团预备生升格（用户口径 2026-XX 批次）】入分团满 6 个月、非升格禁令、
+       仍为分团预备生且所在分团有在册建制队 → 行动开窗（不耗 AP），逐人定队
+       （默认留任，只需点击需升格的成员；不能上调，目标队不超 20 人不计兼任）。 */
+    {
+      const brPool = this.brprepUpActionable(st);
+      if (brPool.length) {
+        const brNames = [...new Set(brPool.map(m => m.branchTeam))];
+        acts.push({
+          id: "brprepUp", name: "分团预备生升格安排",
+          desc: "入分团满 " + this.BRPREP_MIN_MONTHS + " 个月且仍为预备生的成员，逐人安排进所在分团建制队（不能上调，可不升格留任；目标队不超 20 人不计兼任）：待安排 " + brPool.length + " 人（" + brNames.join("、") + "）",
+        });
+      }
+    }
+    /* 【2025·游学计划扩展（用户口径 2026-XX 批次）】兼任拍板（yx25Pending 非空）与
+       游学升格（满 6 月池非空；promoBan 过滤）两行动。 */
+    if (st.era === "2025" && st.flags.yx25On) {
+      if ((st.flags.yx25Pending || []).length) {
+        acts.push({ id: "yx25", main: true, name: "游学计划·兼任拍板",
+          desc: "待拍板：" + st.flags.yx25Pending.join("、") + "（选择具体去向：各分团建制队/分团预备生逐项可选；默认不兼任；建制队超限兑底兼任该分团预备生）" });
+      }
+      const yxUp = this.yx25UpPool(st);
+      if (yxUp.length) {
+        acts.push({ id: "yx25up", main: true, name: "游学计划·升格安排",
+          desc: "游学满 " + this.YX25_UP_MONTHS + " 个月：" + yxUp.map(m => m.name).join("、") + "（可选本部升格或升格至兼任分团建制队；留任默认，逐人拍板）" });
+      }
+    }
     /* 【通用·总选主持人（用户口径 2026-XX）】总决选筹备最后一次进度前可点将主持人（仅一人、
        可不选）：续约毕业/转岗工作人员/荣誉殿堂/影视部签约艺人必到，荣誉毕业生五成把握
        （失败视为未设主持人）。主持人人气略微提升总选收益（geHostBonus）。
@@ -8766,9 +10041,11 @@ const Game = {
       acts.push({ id: "gehost", main: true, name: "总选主持人",
         desc: "点将今年总决选主持人（仅一人，可不选）：续约毕业/转岗工作人员/荣誉殿堂/影视部签约艺人必到，荣誉毕业生五成把握——主持人人气略微提升总选收益" });
     }
-    /* 【2016~2022 通用·影视投资（用户口径 2026-XX）】8月解锁、保留至年末，
-       每投资一部消耗 1 行动点；项目书剩余可投项目才显示。 */
-    if (st.era >= "2016" && st.era <= "2022" && st.month >= 8 && st.month <= 12) {
+    /* 【2016~2024 通用·影视投资（用户口径 2026-XX；2026-12-03 全检口径：2023/2024 补入——
+       影视部 2016~2024 正常运转〔2024 用虚构项目书，真实剧目待挂〕，2025 停用年不投但
+       8月 filmEvent 兑现上年回款 ×0.8）】8月解锁、保留至年末，每投资一部耗 1 行动点；
+       项目书剩余可投项目才显示。 */
+    if (st.era >= "2016" && st.era <= "2024" && st.month >= 8 && st.month <= 12) {
       const filmRem = this.filmRemaining(st);
       if (filmRem.length) {
         const cheapest = Math.min.apply(null, filmRem.map(p => p.cost));
@@ -8856,7 +10133,7 @@ const Game = {
       case "settle": {
         /* 解散路线：分批安置 CGT48 前成员（三批，每批名额 上海3/广州2/重庆2）。
            首批先播放「联络各总监」剧情，随后由 UI 弹出分批点将窗；实际落地在 settleBatch() */
-        if (!st.cgt.closed) return { text: "CGT48 未解散，无需安置。", tone: "blocked" };
+         if (!st.cgt.closed || st.cgt.absorbed) return { text: st.cgt.absorbed ? "CGT48 已撤编留旗——成员不放弃，无需安置。" : "CGT48 未解散，无需安置。", tone: "blocked" };
         if (st.cgt.settleDone) return { text: "安置工作已全部完成。", tone: "blocked" };
         const batch = this.settleBatchList();
         if (!batch.length) { st.cgt.settleDone = true; return { text: "安置工作已全部完成。", tone: "blocked" }; }
@@ -8921,6 +10198,21 @@ const Game = {
         if (!(st.flags.yx24Pending || []).length) return { text: "当前没有待拍板的游学计划成员。", tone: "blocked" };
         return { text: "", tone: "yx24pick", names: st.flags.yx24Pending.slice() };
       }
+      case "yx25": {
+        /* 【2025·游学计划扩展（用户口径 2026-XX 批次）】预备生兼任分团拍板：不耗行动点，
+           转交 UI 选将窗（去向：所有分团，落地 applyYx25） */
+        if (!(st.flags.yx25Pending || []).length) return { text: "当前没有待拍板的游学计划成员。", tone: "blocked" };
+        return { text: "", tone: "yx25pick", names: st.flags.yx25Pending.slice() };
+      }
+      case "yx25up": {
+        /* 【2025·游学升格渠道（用户口径 2026-XX 批次）】开窗（不耗 AP）→ applyYx25Up 落地
+           （doAction 尾部统一耗 1 AP；无实际升格提前返回豁免）。 */
+        if (!this.yx25UpPool(st).length) return { text: "当前没有游学满 " + this.YX25_UP_MONTHS + " 个月的兼任预备生。", tone: "blocked" };
+        if (!payload || Object.keys(payload).length === 0) return { text: "", tone: "yx25upPick" };
+        res = this.applyYx25Up(payload);
+        if (res && res.noAP) return res;   // 全留任/超限全留任/无效去向 → 不耗行动点
+        break;
+      }
       case "stageSet": {
         /* 【全线通用】公演站位调整（用户口径 2026-10-26）：
            无 payload → 队伍选择窗（不耗 AP）；{team} → 编辑窗（不耗 AP）；
@@ -8929,14 +10221,14 @@ const Game = {
         /* 【2021·用户口径】本年度先官宣原创公演，再安排站位 */
         if (st.era === "2021" && !st.flags.orig21Done) return { text: "先官宣本年度原创公演，再安排站位（先有台，再排人）。", tone: "blocked" };
         if (!payload || !payload.team) return { text: "", tone: "stageTeamPick" };
-        if (!this.teamRoster(st, payload.team).length) return { text: "该队伍当前没有在册成员。", tone: "blocked" };
+        if (!this.stageRoster(st, payload.team).length) return { text: "该队伍当前没有在册成员。", tone: "blocked" };
         if (!payload.assign) return { text: "", tone: "stageEdit", team: payload.team };
         const stgRes = this.applyStage(st, payload.team, payload.assign, {});
         if (stgRes.err) return { text: stgRes.err, tone: "blocked" };
         const stg = this.stageInit(st);
         const teamsAll = this.stageTeams(st);
         const doneN = teamsAll.filter(t => stg.done[t]).length;
-        res = { text: payload.team + " 公演站位已拍板（" + doneN + "/" + teamsAll.length + " 队完成）。" +
+        res = { text: this.stageTeamLabel(payload.team) + " 公演站位已拍板（" + doneN + "/" + teamsAll.length + " 队完成）。" +
           (stgRes.msgs.length ? "\n" + stgRes.msgs.join("；") + "。" : " 队内无人对站位有异议。"), tone: "good" };
         break;
       }
@@ -9021,11 +10313,11 @@ const Game = {
         break;
       }
       case "ge": {
-        const geWin = st.era === "2020" ? [2, 7] : st.era === "2021" || st.era === "2022" ? [4, 7] : [2, 6];
+        const geWin = st.era === "2020" ? [2, 7] : st.era === "2021" || st.era === "2022" || st.era === "2023" || st.era === "2024" || st.era === "2025" ? [4, 7] : [2, 6];
         if (st.month < geWin[0] || st.month > geWin[1] || st.geDone)
           return { text: st.era === "2020" ? "当前不在总选举筹备期（2-7月，8月线上开榜）。"
             : st.era === "2021" ? "当前不在总选举筹备期（4-7月，8月开榜）。"
-            : st.era === "2022" || st.era === "2023" || st.era === "2024" ? "当前不在" + (st.era === "2024" ? "青春盛典" : st.decisions.geMode21 === "partner" ? "年度最佳拍档" : "青春盛典") + "筹备期（4-7月，8月开榜）。"
+            : st.era === "2022" || st.era === "2023" || st.era === "2024" || st.era === "2025" ? "当前不在" + (st.era === "2025" ? "青春盛典（香港）" : st.era === "2024" ? "青春盛典" : st.decisions.geMode21 === "partner" ? "年度最佳拍档" : "青春盛典") + "筹备期（4-7月，8月开榜）。"
             : "当前不在总选举筹备期（2-6月）。", tone: "blocked" };
         /* 【2021】组队改由独立行动「bp21」承载（两线通用，4月钦点/5月起补配）；
            首次筹备不再强制组队。 */
@@ -9170,6 +10462,15 @@ const Game = {
         res = this.applyGen324(payload);
         break;
       }
+      case "brprepUp": {
+        /* 【全线通用·分团预备生升格（用户口径 2026-XX 批次）】开窗（不耗 AP）→
+           applyBranchPrepUp 落地（doAction 尾部统一耗 1 AP；无实际升格时提前返回豁免扣点）。 */
+        if (!this.brprepUpActionable(st).length) return { text: "当前没有满足条件的分团预备生。", tone: "blocked" };
+        if (!payload || Object.keys(payload).length === 0) return { text: "", tone: "brprepPick" };
+        res = this.applyBranchPrepUp(payload);
+        if (res && res.noAP) return res;   // 全留任/超限全留任/无效去向 → 不耗行动点
+        break;
+      }
       case "grad24": {
         /* 【2024】毕业安置四人（同三期生安置口径；分团在籍未兼任者默认荣誉毕业生）：
            可拍板池非空 → 开拍板窗（不耗 AP）；仅剩默认档 → 直接落地 */
@@ -9177,11 +10478,54 @@ const Game = {
         res = this.applyGrad24(payload);
         break;
       }
+      case "grad25": {
+        /* 【2025·4月起】毕业安置八人（同 grad24 口径；分团在籍未兼任者默认荣誉毕业生）：
+           可拍板池非空 → 开拍板窗（不耗 AP）；仅剩默认档 → 直接落地 */
+        if (this.grad25Pool(st).length && (!payload || Object.keys(payload).length === 0)) return { text: "", tone: "pickGrad25" };
+        res = this.applyGrad25(payload);
+        break;
+      }
       case "trio24": {
         /* 【2024】三人合约安置（姜杉/刘姝贤/袁一琦，同三期生安置同月同口径，
            在籍含分团在籍全部可拍板）：逐人拍板窗 */
         if (!payload || Object.keys(payload).length === 0) return { text: "", tone: "pickTrio24" };
         res = this.applyTrio24(payload);
+        break;
+      }
+      case "promote": {
+        /* 【2026 主线四】提拔CGT48有用之人（撤编留旗路线）：开窗（不耗 AP）→ applyCgtPromote26 落地 */
+        if (st.era !== "2026") return { text: "提拔CGT48有用之人为 2026 线主线。", tone: "blocked" };
+        if (st.cgt.promoteDone) return { text: "★主线四「提拔CGT48有用之人」已达成。", tone: "blocked" };
+        if (!this.cgt48Remain(st).length) return { text: "CGT48 已无在册成员。", tone: "blocked" };
+        if (!payload || Object.keys(payload).length === 0) return { text: "", tone: "cgtPromote26" };
+        res = this.applyCgtPromote26(payload);
+        break;
+      }
+      case "film25": {
+        /* 【2025 主线一】影视部停用·成员安置：开窗（不耗 AP）→ applyFilm25 落地 */
+        if (st.era !== "2025") return { text: "影视部成员安置为 2025 线主线。", tone: "blocked" };
+        if (!payload || Object.keys(payload).length === 0) {
+          if (!this.film25Pool(st).length) return { text: "影视部已无在册签约艺人。", tone: "blocked" };
+          return { text: "", tone: "film25pick" };
+        }
+        res = this.applyFilm25(payload);
+        break;
+      }
+      case "pf25": {
+        /* 【2025 主线二】塞纳河48 三阶段拍板：阶段1 ai分身 → 阶段2 网络小总选 →
+           阶段3 虚拟公演/嘉宾买断/替补轮替；同意≥1 项才算主线完成 */
+        if (st.era !== "2025") return { text: "粉丝平台更新为 2025 线主线。", tone: "blocked" };
+        if (st.pf25.done) return { text: "塞纳河48 已上线，运营常态化中。", tone: "blocked" };
+        if (!st.decisions.pf25Ai) return { text: "", tone: "pf25s1" };
+        if (!st.decisions.pf25Net) return { text: "", tone: "pf25s2" };
+        if (!st.decisions.pf25S3) return { text: "", tone: "pf25s3" };
+        return { text: "三阶段均已拍板——未同意任何一项，塞纳河48 缓行（主线二未完成）。", tone: "blocked" };
+      }
+      case "hk25": {
+        /* 【2025 主线三】香港总选与开分团考察（三段；末段转 UI 报告拍板窗） */
+        if (st.era !== "2025") return { text: "香港考察为 2025 线主线。", tone: "blocked" };
+        if (payload && payload.report) { res = this.applyHk25Report(payload.report); break; }
+        res = this.advanceHk25();
         break;
       }
       case "bp23": {
@@ -9401,8 +10745,8 @@ const Game = {
       m.gen = "CGT48移籍"; if (!m.pop || m.pop < 10) m.pop = 10; if (!m.bond) m.bond = 12;
     }
     /* 广州 / 重庆：转入分团预备生（简卡；team 同步改为分团，避免下批名单重复捞回） */
-    for (const m of gz) { m.team = "GNZ48"; m.branchTeam = "GNZ48"; m.branchLabel = "预备生"; }
-    for (const m of cq) { m.team = "CKG48"; m.branchTeam = "CKG48"; m.branchLabel = "预备生"; }
+    for (const m of gz) { m.team = "GNZ48"; m.branchTeam = "GNZ48"; m.branchLabel = "预备生"; m.branchPrepSince = { y: parseInt(st.era, 10), m: st.month }; }   // 【移入分团时长标记】
+    for (const m of cq) { m.team = "CKG48"; m.branchTeam = "CKG48"; m.branchLabel = "预备生"; m.branchPrepSince = { y: parseInt(st.era, 10), m: st.month }; }   // 【移入分团时长标记】
     /* 其余：解约离团 */
     const placedIds = new Set(all.map(m => m.id));
     const leftNames = batch.filter(m => !placedIds.has(m.id)).map(m => { m.status = "left"; m.note = "解散安置"; return m.name; });
@@ -9600,7 +10944,7 @@ const Game = {
      热度/训练度低迷、人浮于事的月份，是真会亏的。 */
   SALARY_UNIT: 0.5,            // 本部成员月薪（万）
   BRANCH_UPKEEP_UNIT: 0.35,    // 分团成员月薪估算（万）
-  FIXED_EXPENSE: { "2016": 25, "2017": 30, "2018": 32, "2019": 34, "2020": 34, "2022": 36, "2023": 36, "2024": 36, "2026": 26, "2027": 28 },
+  FIXED_EXPENSE: { "2016": 25, "2017": 30, "2018": 32, "2019": 34, "2020": 34, "2021": 36, "2022": 36, "2023": 36, "2024": 36, "2025": 36, "2026": 26, "2027": 28 },
 
   /* 在册本部成员数（暂休 rest 不计工资） */
   hqPayrollCount(st) {
@@ -9687,6 +11031,21 @@ const Game = {
         + (st.flags.virt23Done ? (STORY.VIRT23_INCOME || 8) : 0)
         + (st.flags.cgt23Open ? (STORY.CGT23_INCOME || 15) : 0)
         + (st.flags.hx24Done ? (STORY.HX24_INCOME || 6) : 0);
+    } else if (st.era === "2025") {
+      /* 2025「启航」：影视部停用之年（基数 88，Agent 拟定可调）。分团/TEB 开业收入延续；
+         AW9 电商常态化、元宇宙体系、虚拟常态化、成都丝芭、猎星少女延续；
+         本年主线二粉丝平台更新上线后贡献月收入（PF25_INCOME，可调）。 */
+      income = 88 + st.heat * 0.5 + st.train * 0.25
+        + (st.branch17 && st.branch17.shyOpen ? 20 : 0) + (st.branch17 && st.branch17.ckgOpen ? 25 : 0)
+        + (st.teb19 && st.teb19.open ? 25 : 0)
+        + (st.flags.aw9Shop21Done ? 15 : 0)
+        + (st.flags.mv22Done ? (STORY.MV22_INCOME || 10) : 0)
+        + (st.flags.virt23Done ? (STORY.VIRT23_INCOME || 8) : 0)
+        + (st.flags.cgt23Open ? (STORY.CGT23_INCOME || 15) : 0)
+        + (st.flags.hx24Done ? (STORY.HX24_INCOME || 6) : 0)
+        + (st.flags.pf25Done ? (STORY.PF25_INCOME || 10) : 0)
+        + (st.flags.pf25Ai ? (STORY.PF25_AI_INCOME || 2) : 0)
+        + (st.flags.hx24Done && st.flags.pf25HxUp ? (STORY.PF25_HX_UP || 2) : 0);
     } else if (st.era === "2026") {
       /* 2026：危局之年（人头成本重校后基数 95）；CGT48 重建成功后贡献月收入 */
       income = 95 + st.heat * 0.5 + st.train * 0.25 + (st.cgt.open ? 25 : 0);
@@ -9953,8 +11312,9 @@ const Game = {
       steps.push({ type: "vn", title: "CGT48 重启首演", pages: STORY.scenesCgt.debut(st).map(p => ({ ...p, t: this.fmt(p.t) })) });
     }
 
-    /* ④·六 金曲大赏取消判定（2026/2027 线：9月末盘点，营业不佳则陶莺取消大赏） */
-    if ((st.era === "2026" || st.era === "2027") && st.month === 9 && !st.rtCancelled && (st.money < 80 || st.heat < 30)) {
+    /* ④·六 金曲大赏取消判定（【2027 线专用】9月末盘点，营业不佳则陶莺取消大赏；
+       2026 线金曲评审已撤除（用户口径 2026-12-03：大赏自 2026 停办），无取消判定） */
+    if (st.era === "2027" && st.month === 9 && !st.rtCancelled && (st.money < 80 || st.heat < 30)) {
       st.rtCancelled = true;
       st.rtDone = true;   // 主线①的大赏部分按已了结处理（以取消收场）
       this.addLog(st, st.month, "陶莺宣布：因营业状况不佳，本年度金曲大赏取消。", "bad");
@@ -9990,6 +11350,7 @@ const Game = {
        （如 5月：下一站选 SHY48/CKG48 → 解锁开拓者点将）。 */
     const monthlySrc = st.era === "2027" ? STORY.monthly27
       : st.era === "2026" ? STORY.monthly26
+      : st.era === "2025" ? STORY.monthly25   /* 2025「启航」：新线月度表（空缺月走随机池占位，randomPool25） */
       : st.era === "2024" ? STORY.monthly24   /* 2024「焕新」：新线月度表（空缺月走随机池占位，randomPool24） */
       : st.era === "2023" ? STORY.monthly23   /* 2023「交棒」：新线月度表（空缺月走随机池占位，randomPool23） */
       : st.era === "2022" ? STORY.monthly22   /* 【修复】2022 线月度表此前漏接，穿透 fallback 到 2016 STORY.monthly（月度事件误落盘） */
@@ -10003,6 +11364,7 @@ const Game = {
     else if (st.era === "2026") randomSrc = STORY.randomPool26;
     else if (st.era === "2023") randomSrc = STORY.randomPool23 || [];   // 2023：随机池占位（同 2021/2022 口径，月度表覆盖为主）
     else if (st.era === "2024") randomSrc = STORY.randomPool24 || [];   // 2024：随机池占位（同 2023 口径，待口径补充）
+    else if (st.era === "2025") randomSrc = STORY.randomPool25 || [];   // 2025：随机池占位（同 2023/2024 口径，月度表覆盖为主）
     else if (st.era === "2021") randomSrc = STORY.randomPool21 || [];   // 2021：随机池占位（月度表覆盖为主）
     else if (st.era === "2022") randomSrc = STORY.randomPool22 || [];   // 2022：随机池占位（同 2021 口径，月度表覆盖为主；【修复】此前误落 2016 随机池）
     else if (st.era === "2020") randomSrc = [];   // 疫情年：月度表覆盖全年，不挂 2016 随机池
@@ -10033,6 +11395,19 @@ const Game = {
         steps.push({ type: "chain", events: [STORY.gnzReorg23Call, STORY.gnzReorg23Pick] });
       }
     }
+    /* ⑤* 【2025·TEB48 名称使用权（用户口径 2026-XX 批次）】主线三完成且拍板
+       「推荐立项」（decisions.hk25Report=recommend，完成时登记 flags.hk25ReportMonth）
+       → 次月注入 TEB48 名称使用权商议剧情（办公室谈判，非通话，不占月度表）。
+       未完成主线三、或拍板「暂缓储备」→ 永不注入。兜底：12 月才完成（次月不存在）
+       → 12 月月末开窗（同 gnzReorg23 兕底口径）。拍板 decisions.teb48Buy25 后
+       不再注入；事件按 st.flags.teb19Open 分支（成立过 TEB48 → 曾有合作/老朋友价，
+       未成立过 → 合作破裂过/市场价）。 */
+    if (st.era === "2025" && st.flags.hk25Done && st.decisions.hk25Report === "recommend"
+      && !st.decisions.teb48Buy25 && STORY.teb48Buy25) {
+      const tebDue = st.month === 12
+        || (st.flags.hk25ReportMonth != null && st.month > st.flags.hk25ReportMonth);
+      if (tebDue) steps.push({ type: "chain", events: [STORY.teb48Buy25] });
+    }
     /* ⑤'' 【2023·10月赵佳蕊挽留线（用户口径 2026-XX 批次）】choice stay 承诺重新分配
        队伍（flags.zjr23ReorgGroup）后，组阁窗未完成（同月未播完/中退等）→ 10~12 月
        月末注入拍板窗（同 gnzReorg23 兜底口径，必须完成；无建制团体由事件
@@ -10062,15 +11437,20 @@ const Game = {
       if (cgtEvs.length) steps.push({ type: "chain", events: cgtEvs });
     }
 
-    /* ⑥ 七月：总选举结算（2020 疫情年、2021「春潮」年与 2022「元宇宙」年、2023「交棒」、2024「焕新」延迟至 8 月开榜，见下） */
-    if (st.month === 7 && !st.geDone && st.era !== "2020" && st.era !== "2021" && st.era !== "2022" && st.era !== "2023" && st.era !== "2024") {
+    /* 【2025·网络小总选开榜（用户口径）】pf25Net=go：总选前一月（7月）开榜；拍板晚于
+       7 月（主线阶段2 迟到）则在 GE 结算前立即开榜（TOP16 总选加成仍生效）。 */
+    if (st.era === "2025" && st.decisions.pf25Net === "go" && !st.flags.pf25NetDone && !st.geDone && st.month >= 7) {
+      steps.push(this.pf25NetSettle(st));
+    }
+    /* ⑥ 七月：总选举结算（2020 疫情年、2021「春潮」年与 2022「元宇宙」年、2023「交棒」、2024「焕新」、2025「启航」延迟至 8 月开榜，见下） */
+    if (st.month === 7 && !st.geDone && st.era !== "2020" && st.era !== "2021" && st.era !== "2022" && st.era !== "2023" && st.era !== "2024" && st.era !== "2025") {
       steps.push(this.resolveGE(st));
       this.applyHallReign(st, steps);   // 【荣誉殿堂】连霸升堂统一判定（各年代线通用规则）
     }
     /* 【2020/2021/2022】8 月开榜：2020 疫情年线上直播收费、不卖票（活动收益减半）；
        2021 总选 4~7 月筹备、8 月开榜（用户口径；「春潮」年线上线下双轨常规口径）；
        2022 同窗口——组合模式开「年度最佳拍档」，传统模式开「青春盛典」（不再称总选）。 */
-    if (st.month === 8 && !st.geDone && (st.era === "2020" || st.era === "2021" || st.era === "2022" || st.era === "2023" || st.era === "2024")) {
+    if (st.month === 8 && !st.geDone && (st.era === "2020" || st.era === "2021" || st.era === "2022" || st.era === "2023" || st.era === "2024" || st.era === "2025")) {
       if (st.era === "2020") st.flags.geOnline20 = true;
       steps.push(this.resolveGE(st));
       this.applyHallReign(st, steps);
@@ -10085,8 +11465,10 @@ const Game = {
       /* 【全线通用】公演站位·年末结算（用户口径 2026-10-26）：未拍板队伍默认一键安排，
          按年末站位结算人气加成——先于年度评分与跨年继承，数值计入下一年。 */
       this.settleStage(st);
-      if ((st.era === "2026" || st.era === "2027") && st.rtCancelled) {
-        const closeNar = st.era === "2027" ? STORY.rtCancelledClose27(st) : STORY.rtCancelledClose(st);
+      /* 【2026 线（用户口径 2026-12-03）】大赏照办、评审撤除——照常走 resolveRT（无评分分支）；
+         2027 线取消→年末总结会页，否则 resolveRT（评审口径）。 */
+      if (st.era === "2027" && st.rtCancelled) {
+        const closeNar = STORY.rtCancelledClose27(st);
         steps.push({ type: "vn", title: "年末总结会", pages: closeNar.map(p => ({ ...p, t: this.fmt(p.t) })) });
       } else {
         steps.push(this.resolveRT(st));
@@ -10160,11 +11542,11 @@ const Game = {
     const prevAll = st.history && st.history["ge" + (parseInt(st.era, 10) - 1) + "Top1All"];
     const prevList = (Array.isArray(prevAll) && prevAll.length) ? prevAll : (prevTop1 ? [prevTop1] : []);
     const champHit = prevList.find(p => champNames.indexOf(p) >= 0);
-    /* 【2024 总选改革·冠军去向拍板（用户口径 2026-XX）】连霸或累计两届第一（非连霸）
-       的冠军可选择不升堂转任总团长——注入 chain 事件 STORY.ge24HallPick 拍板
-       （落地 Game.applyGe24Hall；同源陷阱①：tag ge24HallPick 由选项登记，
-       卫兵 flags.ge24ZtcPending）。 */
-    if (st.era === "2024" && st.flags.geReform24 && st.geResult && st.geResult.top1) {
+    /* 【2024/2025 总选改革·冠军去向拍板（用户口径 2026-XX，flags.geReform24 由 5 月陶莺谈话拍板登记；
+       2025 延续：总团长制度沿用）】连霸或累计两届第一（非连霸）的冠军可选择不升堂转任
+       总团长——注入 chain 事件 STORY.ge24HallPick 拍板（落地 Game.applyGe24Hall；
+       同源陷阱①：tag ge24HallPick 由选项登记，卫兵 flags.ge24ZtcPending）。 */
+    if ((st.era === "2024" || st.era === "2025") && st.flags.geReform24 && st.geResult && st.geResult.top1) {
       const champName = st.geResult.top1;
       const c0 = st.members.find(m => m.name === champName);
       let qualifies = !!champHit;
@@ -10213,24 +11595,27 @@ const Game = {
      登记，此处不复用同一 decisions key）。 */
   applyGe24Hall(choice) {
     const st = this.st;
+    const era25 = st.era === "2025";
+    const tier = era25 ? "第十二届青春盛典（香港）" : "第十一届青春盛典";
+    const reformTag = (era25 ? "2025" : "2024") + " 总选改革";
     if (!st.flags.ge24ZtcPending) return { text: "本年冠军没有可选的去向拍板。", tone: "blocked" };
     const champ = st.members.find(m => m.name === st.geResult.top1);
     st.flags.ge24ZtcPending = false;
     if (!champ || champ.status === "left" || champ.hall)
       return { text: "冠军成员状态异常，去向拍板作废。", tone: "blocked" };
     if (choice === "hall") {
-      st.flags.reignHall24 = true;
+      st.flags[era25 ? "reignHall25" : "reignHall24"] = true;
       champ.hall = true; champ.hallIdol = true; champ.team = "HALL"; champ.branchTeam = null; champ.status = "active";
-      champ.note = (champ.note ? champ.note + "；" : "") + "第十一届青春盛典第一名 · 升入荣誉殿堂（2024 新规可选升堂）";
+      champ.note = (champ.note ? champ.note + "；" : "") + tier + "第一名 · 升入荣誉殿堂（总选改革可选升堂）";
       st.morale = this.clamp(st.morale + 3, 0, 100);
       st.heat = this.clamp(st.heat + 3, 0, 100);
-      this.addLog(st, st.month, "总选冠军 " + champ.name + " 升入荣誉殿堂（2024 新规：升堂/总团长二选一，总监拍板：升堂）。", "gold");
+      this.addLog(st, st.month, "总选冠军 " + champ.name + " 升入荣誉殿堂（总选改革：升堂/总团长二选一，总监拍板：升堂）。", "gold");
       return { text: "「按章程，连霸者升堂。」\n\n" + champ.name + " 的成员卡换上了金边——荣誉殿堂，脱离队伍编制，往影视与个人方向发展。殿堂成员，不再参加总选举。\n\n（" + champ.name + " 升入荣誉殿堂：士气+3 热度+3。决策已登记：ge24HallPick=hall。）", tone: "main" };
     }
     champ.ztc = true;
-    champ.note = (champ.note ? champ.note + "；" : "") + "2024 总选改革 · 转任总团长（在籍不参选，工资照计）";
+    champ.note = (champ.note ? champ.note + "；" : "") + reformTag + " · 转任总团长（在籍不参选，工资照计）";
     st.morale = this.clamp(st.morale + 2, 0, 100);
-    this.addLog(st, st.month, "总选冠军 " + champ.name + " 转任总团长（2024 新规：不升堂，在籍不参选，工资照计）。", "gold");
+    this.addLog(st, st.month, "总选冠军 " + champ.name + " 转任总团长（总选改革：不升堂，在籍不参选，工资照计）。", "gold");
     return { text: "「今年，先不升堂。」\n\n你把那份殿堂仪式的流程表压回了文件夹底下：" + champ.name + " 转任总团长——仍是队伍里的人，工资照发、公演照上，只是从此不再出现在总选名单里。章程上原本没有这一条，从今年起有了。\n\n（" + champ.name + " 转任总团长：视为在籍，保留队伍与工资，不参加总选；士气+2。决策已登记：ge24HallPick=ztc。）", tone: "main" };
   },
 
@@ -10884,6 +12269,7 @@ const Game = {
        年末清算（filmReqCheck）不受影响——空置女主/女二会导致对应排名未达标。
      · 硬性要求年末清算（filmReqCheck，12月月末先于年度评分）：总选第一须在至少
        一部已投项目中担任「女主角」，总选第二、三名须各有至少一部「女二号」剧目
+       （出演女主角同样视为兑现——给女主不再视为未完成，用户口径 2026-XX 修正）
        ——未达成者羁绊 -12（大幅下降）；一部都不投视为全部未达成；前三不在籍豁免
        （2021 最佳拍档制：第一名队伍任一成员/二三名组合任一成员达标即视为达成）。
      · 【延后立项规则（用户口径 2026-XX）】当年项目未立项（未投资）的可延续到下一年立项：
@@ -10972,6 +12358,9 @@ const Game = {
      2017 线：专属固定项目书 6 部（filmTemplates2017，用户口径 2026-XX，含女配槽/女主限殿堂口径）；
      其余年份：虚构模板随机抽 5 部（保证 ≥2 部设女二号槽位）。 */
   filmSlate(st) {
+    /* 【2025 用户口径】影视部停用：今年没有影视部投资项目（项目书为空、filmInvest 不可用；
+       8 月 filmEvent 仅结算去年回款×80%）。 */
+    if (st.era === "2025") return [];
     if (st.flags.filmSlate && st.flags.filmSlate.era === st.era) return st.flags.filmSlate.projects;
     /* 【延后立项规则（用户口径 2026-XX）】跨年时把上年项目书归档进 flags.filmSlateHist
        （era → 项目数组）：未立项（未投资）项目按延后窗口延续到之后年份可投（见
@@ -11097,8 +12486,9 @@ const Game = {
         const cast = [p.lead].concat(secNames).concat(supNames).filter(Boolean)
           .map(n => st.members.find(m => m.name === n && m.status !== "left")).filter(Boolean);
         const avgPop = cast.length ? cast.reduce((s, m) => s + m.pop, 0) / cast.length : 55;
-        /* 【延后立项规则】延后立项的项目回款缩水（yieldF：1年 0.85 / 2年 0.70，当年立项为 1） */
-        const ret = Math.round(p.cost * (1 + 0.10 + avgPop * 0.0012) * (p.yieldF || 1));
+        /* 【延后立项规则】延后立项的项目回款缩水（yieldF：1年 0.85 / 2年 0.70，当年立项为 1）
+           【2025 用户口径】影视部停用特则：投资收益兑换削减至 80%（STORY.FILM25_YIELD） */
+        const ret = Math.round(p.cost * (1 + 0.10 + avgPop * 0.0012) * (p.yieldF || 1) * (st.era === "2025" ? (STORY.FILM25_YIELD || 0.8) : 1));
         total += ret;
         lines.push("《" + p.title + "》投资 " + p.cost + " 万" + (p.delay ? "（" + p.srcEra + " 年度项目·延后 " + p.delay + " 年立项，回款缩水）" : "") + " → 回款 " + ret + " 万（女主" + (p.leadRole ? "·" + p.leadRole : "") + "：" + (p.lead || "外聘") + (secNames.length ? "／女二：" + secShow : "") + (supNames.length ? "／女配：" + supNames.join("、") : "") + "）");
       }
@@ -11108,6 +12498,11 @@ const Game = {
       pages.push({ nar: true, t: "影视部把去年的账本和今年的项目书一起送了进来。\n\n" + lines.join("\n") + "\n\n去年投资合计回款 " + total + " 万，已入账；热度+" + (2 * prev.length) + "。" });
     }
     const avail = this.filmAvailable(st);
+    /* 【2025 用户口径】影视部停用：无项目书——仅结算去年回款后即收束（停用公告）。 */
+    if (st.era === "2025") {
+      pages.push({ nar: true, t: "项目书没有随账本一起送进来——影视部的灯，今年不亮了。\n\n（影视部停用特则：今年没有影视部投资项目，投资收益兑换按 80% 结算；影视部成员的去留安置见主线一「影视部成员安置」。）" });
+      return pages;
+    }
     /* 本年刚过延后窗口、从项目书撤下的项目（交代去向：不再能投资） */
     const expired = [];
     const hist = st.flags.filmSlateHist || {};
@@ -11130,7 +12525,7 @@ const Game = {
     pages.push({ nar: true, t: "每年八月，影视部都会把今年度的项目全部摆上桌：\n\n" + avail.map(filmDesc).join("；\n") + "\n\n项目书合计 " + avail.reduce((s, p) => s + p.cost, 0) + " 万——账上的钱，得算清楚了再签字。"
       + (avail.some(p => p.delay > 0) ? "\n\n（延后立项条款：往年未立项的项目可延续到今年拍板——延后年份越多，投资额越低、回款越薄；且非公布当年立项视为延迟立项，舆论质疑、热度与士气下降。当年立项的项目不受影响。）" : "")
       + (expired.length ? "\n\n（已过延后期、从项目书撤下：" + expired.join("、") + "——不再能投资。）" : "") });
-    pages.push({ s: "王婧", cls: "speaker-wangjing", t: "（把项目书放在你手边）投资拍板在行动板上——「影视投资」，这个月解锁，一直留到年末。每签一部，占你一个行动点。角色名单可以留空——戏照样开机，只是空着的角色没人领片酬。往年没立项的项目也还在桌上——延后再签，价钱好商量，可那算延迟立项，热度和士气都要吃舆论的亏；当年签的项目没这说法，影视部拉外部投资如期开机；过了窗口，项目就撤了。丑话说在前面：总选第一得有一部当女主角的戏，第二、第三名也得各有一部女二号——年底要是交不出来，孩子们心里会有数的。" });
+    pages.push({ s: "王婧", cls: "speaker-wangjing", t: "（把项目书放在你手边）投资拍板在行动板上——「影视投资」，这个月解锁，一直留到年末。每签一部，占你一个行动点。角色名单可以留空——戏照样开机，只是空着的角色没人领片酬。往年没立项的项目也还在桌上——延后再签，价钱好商量，可那算延迟立项，热度和士气都要吃舆论的亏；当年签的项目没这说法，影视部拉外部投资如期开机；过了窗口，项目就撤了。丑话说在前面：总选第一得有一部当女主角的戏，第二、第三名也得各有一部女二号——出演到女主角当然更算数——年底要是交不出来，孩子们心里会有数的。" });
     return pages;
   },
 
@@ -11273,9 +12668,11 @@ const Game = {
       { rank: 2, slot: "second", label: "总选第二", role: "女二号" },
       { rank: 3, slot: "second", label: "总选第三", role: "女二号" },
     ];
-    /* 女二槽匹配（多女二口径）：seconds 全量名单优先，旧档回落 second 单值 */
+    /* 女二槽匹配（多女二口径）：seconds 全量名单优先，旧档回落 second 单值；
+       【bug 修复·用户口径 2026-XX】总选二/三名的「女二号剧目」要求，出演女主角（更高规格）
+       同样兑现——给女主不再视为未完成承诺。 */
     const hitSlot = (p, slot, nm) => slot === "second"
-      ? (Array.isArray(p.seconds) ? p.seconds : [p.second]).indexOf(nm) >= 0
+      ? ((Array.isArray(p.seconds) ? p.seconds : [p.second]).indexOf(nm) >= 0 || p.lead === nm)
       : p[slot] === nm;
     const miss = [];
     for (const q of reqs) {
@@ -11398,7 +12795,8 @@ const Game = {
     if (parseInt(st.era, 10) >= 2020) extraPool.push(...st.members.filter(m => m.status === "idft"));
     const pool = this.activeMembers(st).concat(extraPool)
       .filter(m => !(st.era === "2016" && m.name === "赵嘉敏") && m.team !== "HALL"   // 荣誉殿堂/影视部成员不参选
-        && !(st.era === "2024" && m.ztc))   // 【2024 总选改革】总团长视为在籍但不参选（用户口径）
+        && !(parseInt(st.era, 10) >= 2024 && m.ztc)   // 【2024 总选改革】总团长视为在籍但不参选（2024 起持续生效）
+        && !m.vf)   // 【2025】虚拟形象回归（塞纳河48 买断签约）在籍不参选
       .filter(m => st.era !== "2020" || m.gen !== "一期生" || m.name === "赵嘉敏");   // 2020：除赵嘉敏外一期生不参选
     /* 【成员属性系统 v2】最近一届总选排名（lastRank，供失格值自然增长判定）：
        参选池成员先清空（未入榜=未参选=null），top48 出榜后回填名次 */
@@ -11431,11 +12829,28 @@ const Game = {
         m.bestRank = m.bestRank == null ? t.rank : Math.min(m.bestRank, t.rank);
       }
     }
+    /* 【分团 TOP7（用户口径 2026-12-03：按实际分团建立情况动态显示）】按开榜时在册
+       分团成员的 branchTeam 动态收集（BEJ48/GNZ48/CKG48/SHY48/TEB48/CGT48/WHN48…），
+       各取分团内前 7 名；bejTop7/gnzTop7 保留为兼容字段（旧存档/UI 旧键）。 */
+    const branchTop7 = st.era !== "2027" && st.branch && st.branch.announce
+      ? (() => {
+          const seen = [], order = [];
+          for (const r of ranked) {
+            if (r.m.status !== "branch" || !r.m.branchTeam) continue;
+            if (seen.indexOf(r.m.branchTeam) < 0) { seen.push(r.m.branchTeam); order.push(r.m.branchTeam); }
+          }
+          return order.map(bt => ({
+            team: bt,
+            names: ranked.filter(r => r.m.status === "branch" && r.m.branchTeam === bt).slice(0, 7).map(r => r.m.name),
+          }));
+        })()
+      : [];
     st.geResult = {
       top1: top48[0].name,
       top48,
       strategy: st.geStrategy,
-      // 分团内部 TOP7（未官宣则无分团参选）
+      branchTop7,
+      // 分团内部 TOP7（兼容字段：BEJ48/GNZ48；未官宣则无分团参选）
       bejTop7: st.era !== "2027" && st.branch.announce ? ranked.filter(r => r.m.status === "branch" && r.m.branchTeam === "BEJ48").slice(0, 7).map(r => r.m.name) : null,
       gnzTop7: st.era !== "2027" && st.branch.announce ? ranked.filter(r => r.m.status === "branch" && r.m.branchTeam === "GNZ48").slice(0, 7).map(r => r.m.name) : null,
     };
@@ -11463,37 +12878,52 @@ const Game = {
        ③ 第 49~66 位公布名字（不公布票数），公布即兑现人气奖励（STORY.GE24_MID_POP）。
           名单登记 flags.ge24MidRew。改革第一年叙事页 geReformPage 拼入 pagesAfter。 */
     let geReformPage = null;
-    if (st.era === "2024" && st.flags.geReform24) {
+    /* 【2025 延续（用户口径 2026-XX）】24 年总选改革以「移籍 IDFT（带新人豁免）」模式延续：
+       2025 开榜末位处置固定 idftSpare 口径（elim/idftAll 仅 2024 首年生效）；49~66 位
+       公布名单+人气奖励同步延续；名单登记 flags.ge25Demoted/ge25MidRew（era 分键）。
+       【2026 延续（用户口径 2026-12-03：总选改革继承下来）】改革已成既定制度——2026 开榜
+       无需 geReform24 前置：49~66 位只念名字+人气奖励照常（flags.ge26MidRew）；
+       末位处置不进开榜（走季度评审——2026 末位淘汰主线，不改没了）。 */
+    const era26 = st.era === "2026";
+    if (era26 || ((st.era === "2024" || st.era === "2025") && st.flags.geReform24)) {
+      const era25 = st.era === "2025";
       /* ② 末位处置（按 5 月谈话拍板选项分流，decisions.geReform24）：
          idftAll  — 总选末位 10 位移籍 IDFT（不豁免新人）；
          idftSpare— 总选末位 10 位非新人移籍 IDFT（新人豁免）；
          elim     — 《末位淘汰机制》季度评审口径（2026 同构、无移籍选项）：规则②不进开榜，
-                    走 monthly24 6/9/12 月评审事件（flags.ge24ElimMode）。 */
-      const elimMode = st.decisions.geReform24 === "elim";
+                    走 monthly24 6/9/12 月评审事件（flags.ge24ElimMode，仅 2024 首年）；
+                    2026 固定走本口径（季度评审即当年主线，开榜不处置）。 */
+      const elimMode = era26 ? true : (!era25 && st.decisions.geReform24 === "elim");
       const demotedNames = [];
       if (!elimMode) {
-        const spareNewcomer = st.decisions.geReform24 !== "idftAll";
+        const spareNewcomer = era25 ? true : st.decisions.geReform24 !== "idftAll";   // 2025 延续：带新人豁免（用户口径）
         const demotePool = ranked.filter(r => (spareNewcomer ? !(r.m.since && this.monthsSince(st, r.m) < 12) : true) && r.m.status !== "idft");
         for (const r of demotePool.slice(-10)) {
           const m = r.m;
           m.status = "idft"; m.team = "IDFT"; m.branchTeam = null; m.branchLabel = null;
           m.captain = false; m.vice = false; delete m.sub;
-          m.note = (m.note ? m.note + "；" : "") + "2024 总选改革 · 末位淘汰移籍IDFT（停薪至重新升格）";
+          m.note = (m.note ? m.note + "；" : "") + (era25 ? "2025" : "2024") + " 总选改革 · 末位淘汰移籍IDFT（停薪至重新升格）";
           demotedNames.push(m.name);
         }
-        st.flags.ge24Demoted = demotedNames;
+        st.flags[era25 ? "ge25Demoted" : "ge24Demoted"] = demotedNames;
         this.syncTeams(st);
       }
       /* ③ 第 49~66 位公布名字（不公布票数），公布即兑现人气奖励（三选项通用）。 */
       const mid = ranked.slice(48, 66).map(r => r.m);   // 第 49~66 位
       const midNames = mid.map(m => m.name);
       for (const m of mid) m.pop = this.clamp((m.pop || 0) + (STORY.GE24_MID_POP || 2), 0, 100);
-      st.flags.ge24MidRew = midNames;
-      this.addLog(st, st.month, elimMode
+      st.flags[era26 ? "ge26MidRew" : era25 ? "ge25MidRew" : "ge24MidRew"] = midNames;
+      this.addLog(st, st.month, era26
+        ? "总选改革延续（第三年）：第49~66位公布名字（不公布票数）：" + midNames.join("、") + "（人人气+" + (STORY.GE24_MID_POP || 2) + "）；末位处置不进开榜——照《末位淘汰机制》走季度评审。"
+        : elimMode
         ? "总选改革第一年（末位淘汰机制）：第49~66位公布名字（不公布票数）：" + midNames.join("、") + "（人人气+" + (STORY.GE24_MID_POP || 2) + "）；末位处置走季度评审（非开榜）。"
-        : "总选改革第一年：末位淘汰 10 人移籍IDFT（" + demotedNames.join("、") + "）；第49~66位公布名字（不公布票数）：" + midNames.join("、") + "（人人气+" + (STORY.GE24_MID_POP || 2) + "）。", "main");
-      geReformPage = elimMode
+        : "总选改革" + (era25 ? "第二年（移籍IDFT·带新人豁免模式延续）：末位淘汰 10 人移籍IDFT（" + demotedNames.join("、") + "）" : "第一年：末位淘汰 10 人移籍IDFT（" + demotedNames.join("、") + "）") + "；第49~66位公布名字（不公布票数）：" + midNames.join("、") + "（人人气+" + (STORY.GE24_MID_POP || 2) + "）。", "main");
+      geReformPage = era26
+        ? { nar: true, t: "开榜之后的另一份名单，比奖杯更沉。\n\n改革第三年了——规矩已经长进章程里：第49到第66位，只念名字、不念票数——" + midNames.join("、") + "。名单公布即兑现人气奖励（人人气+" + (STORY.GE24_MID_POP || 2) + "）。\n\n开榜夜没有末位处置——那把刀照旧收在每季度的评审室里：训练出勤、公演完成度、粉丝增长，三张表定名次，末位者由总监裁决。" }
+        : elimMode
         ? { nar: true, t: "开榜之后的另一份名单，比奖杯更沉。\n\n末位淘汰没有在开榜夜出现——按你们谈定的《末位淘汰机制》，它退回到每个季度的评审室里：训练出勤、公演完成度、粉丝增长，三张表定名次，末位者由总监裁决。\n\n而第49到第66位，只念名字、不念票数——" + midNames.join("、") + "。名单公布即兑现人气奖励（人人气+" + (STORY.GE24_MID_POP || 2) + "）。\n\n这是你跟陶总谈下来的新总选规则：她要的是刀，你争来的是落刀的方式。" }
+        : era25
+        ? { nar: true, t: "开榜之后的另一份名单，比奖杯更沉。\n\n总选改革第二年——刀还是落在名次的末梢：「" + demotedNames.join("、") + "，移籍IDFT训练生池，停发工资，直至重新升格。」新人依旧豁免，这是章程里你争来的那一条。\n\n而第49到第66位，只念名字、不念票数——" + midNames.join("、") + "。名单公布即兑现人气奖励（人人气+" + (STORY.GE24_MID_POP || 2) + "）。" }
         : { nar: true, t: "开榜之后的另一份名单，比奖杯更沉。\n\n末位淘汰——十个人的名字被念到时，会场安静了几秒：「" + demotedNames.join("、") + "，移籍IDFT训练生池，停发工资，直至重新升格。」\n\n而第49到第66位，只念名字、不念票数——" + midNames.join("、") + "。名单公布即兑现人气奖励（人人气+" + (STORY.GE24_MID_POP || 2) + "）。\n\n这是你跟陶总谈下来的新总选规则：她要的是刀，你争来的是退路。" };
     }
     for (const m of st.members) delete m.geBoost;
@@ -11518,6 +12948,7 @@ const Game = {
       ...p, s: p.s === "{top1}" ? ranked[0].m.name : p.s, t: this.fmt(p.t),
     }));
     const title = st.era === "2027" ? "第十四届偶像年度人气总决选 · 结果"
+      : st.era === "2025" ? "第十二届青春盛典 · 香港之夜 · 结果"   /* 2025 移师香港（用户口径，海外计划起点） */
       : st.era === "2024" ? "第十一届青春盛典 · 结果"   /* 2024 恢复传统模式（用户口径），届次顺延 */
       : st.era === "2023" ? "第十届青春盛典 · 结果"    /* classic 路径（组队制已提前返回）；行业规范延续（原链漏 2023 误落「第三届总决选」，2026-XX 全修） */
       : st.era === "2022" ? "第九届青春盛典 · 结果"
@@ -11565,6 +12996,7 @@ const Game = {
     }
     return {
       type: "geResult", top48: st.geResult.top48, bejTop7: st.geResult.bejTop7, gnzTop7: st.geResult.gnzTop7, money,
+      branchTop7: st.geResult.branchTop7 || [],
       newTop7: newTop7,
       title: title,
       pagesAfter: [...crownPages, ...narr.map(p => ({ ...p, t: this.fmt(p.t) })),
@@ -11576,6 +13008,24 @@ const Game = {
 
   /* 金曲大赏结算 */
   resolveRT(st) {
+    /* 【2026 线（用户口径 2026-12-03）】金曲大赏照办，但评审机制撤除——不评分、不评级：
+       收益按筹备度两档简化（Agent 拟定可调）；rtScore 置 null（年度评分亦不计大赏分）。 */
+    if (st.era === "2026") {
+      st.rtDone = true;
+      st.rtScore = null;
+      const good = st.rtPlan >= 60;
+      const money = good ? 110 : 70;
+      const heat = good ? 10 : 6;
+      st.money += money;
+      st.heat = this.clamp(st.heat + heat, 0, 100);
+      this.addLog(st, 12, "年度金曲大赏落幕（本年不设评审）。资金+" + money + "万。", "gold");
+      const narPages = STORY.rtNarrative[good ? "normal" : "normal"];   // 无评审叙事：统一用「normal」页（不出现评价分档措辞由文案弱化）
+      return {
+        type: "rtResult", tier: good ? "good" : "normal", score: null, money, gold: this.resolveGoldSongs(st),
+        title: "年度金曲大赏 · 收官（本年不设评审）",
+        pagesAfter: (typeof narPages === "function" ? narPages(st) : narPages).map(p => ({ ...p, t: this.fmt(p.t) })),
+      };
+    }
     st.rtDone = true;
     /* 2017 线：两套以上原创公演完成时，原创曲目入选年度歌单加成评分 */
     const origBonus = st.era === "2017" && this.origCount(st) >= 2 ? 6 : 0;
@@ -11738,6 +13188,7 @@ const Game = {
   computeGrade(st) {
     if (st.era === "2027") return this.computeGrade27(st);
     if (st.era === "2026") return this.computeGrade26(st);
+    if (st.era === "2025") return this.computeGrade25(st);
     if (st.era === "2024") return this.computeGrade24(st);
     if (st.era === "2023") return this.computeGrade23(st);
     if (st.era === "2021") return this.computeGrade21(st);
@@ -11973,10 +13424,37 @@ const Game = {
     return "C";
   },
 
+  /* 2025 线年度评分「启航」：影视部安置①(15) + 平台更新②(15) + 香港考察③(12)
+     + 总选(12) + 大赏(12) + 实力成长(10) + 热度(≤6) + 士气(≤5) + 资金(≤5) − 赤字10
+     → S≥85 / A≥65 / B≥50 / C */
+  computeGrade25(st) {
+    st = st || this.st;
+    let score = 0;
+    if (st.flags.film25Done) score += 15;
+    if (st.flags.pf25Done) score += 15;
+    else if (st.pf25 && st.pf25.stage >= 1) score += 6;
+    if (st.flags.hk25Done) score += 12;
+    else if (st.hk25 && st.hk25.stage >= 1) score += 4;
+    if (st.geDone) score += 12;
+    if (st.rtScore >= 85) score += 12;
+    else if (st.rtScore >= 65) score += 8;
+    else if (st.rtDone) score += 4;
+    score += this.clamp(Math.round((this.avgPwr(st) - (st.pwrBase || 0)) * 2), 0, 10);
+    score += Math.min(6, Math.round(st.heat / 6));
+    score += Math.min(5, Math.round(st.morale / 10));
+    score += Math.min(5, Math.floor(st.money / 60));
+    if (st.debt >= 1) score -= 10;
+    if (score >= 85) return "S";
+    if (score >= 65) return "A";
+    if (score >= 50) return "B";
+    return "C";
+  },
+
   computeGrade26(st) {
     let score = 0;
-    // ① CGT48：重建路线（30）/ 解散安置路线（24）
-    if (st.cgt.closed) {
+    // ① CGT48：重建路线（30）/ 撤编留旗·提拔完成（24，用户口径 2026-12-01）/ 解散安置路线（24）
+    if (st.cgt.absorbed) score += st.cgt.promoteDone ? 24 : 10;
+    else if (st.cgt.closed) {
       const n = st.cgt.settled || 0;
       score += n >= 3 ? 24 : n >= 1 ? 10 : 0;             // 安置 3 批全完成 → 24 分
     } else if (st.cgt.open) score += st.cgt.openMonth <= 10 ? 30 : 20;
@@ -11988,12 +13466,8 @@ const Game = {
       const t1 = st.members.find(m => m.name === st.geResult.top1);
       if (t1 && t1.bond >= 60) score += 5;
     }
-    // ③ 金曲大赏（15；取消 = 0，但若取消后热度/士气仍高，玩家在别处已挣回场面）
-    if (!st.rtCancelled) {
-      if (st.rtScore >= 85) score += 15;
-      else if (st.rtScore >= 65) score += 10;
-      else score += 5;
-    }
+    // ③ 金曲大赏（【2026 线评审机制撤除（用户口径 2026-12-03）】大赏照办但不评分——不计分；
+    //    2027 线恢复评审并计分）
     // ④ 末位淘汰执行度（15）：3 次评审，执行/调往CGT 计满，缓刑打折，积怨扣分
     score += Math.round(15 * Math.min(3, st.elim.executed + st.elim.transferred) / 3);
     if (st.elim.defied >= 3) score -= 8;

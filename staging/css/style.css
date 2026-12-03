@@ -287,6 +287,7 @@ body {
 .vn-speaker.speaker-yesheng  { background: linear-gradient(135deg, #3ec98f, #1f9e6b); }
 .vn-speaker.speaker-akb      { background: linear-gradient(135deg, #f5c542, #e09b2d); color: #221a05; }
 .vn-speaker.speaker-wangzj   { background: linear-gradient(135deg, #768eff, #4a5fd8); }
+.vn-speaker.speaker-jiayao   { background: linear-gradient(135deg, #38bdf8, #0369a1); }   /* 嘉瑶（人事专员·2025） */
 .vn-speaker.speaker-me       { background: linear-gradient(135deg, #f78fb3, #e8517e); }
 
 .vn-text {
