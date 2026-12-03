@@ -165,13 +165,17 @@ STORY.monthly26 = {
   2: [
     {
       /* 二十三期预备生升格：总监逐人选择队伍（pickMode="p23Promote"，
-         落地在 engine.promoteTeams23；池内含 22 期应籽言一并转正） */
+         落地在 engine.promoteTeams23；池内含 22 期应籽言一并转正）。
+         【池口径（用户口径 2026-12-04）】仅仍是预备生的二十三期生+应籽言（不走半年制
+         升格豁免——升格由本事件专门承载；候选均已升格时空转收官） */
       id: "m2_26_p23promote",
       title: "2月 · 二十三期升格考核",
       gate: st => !!(st.flags && !st.flags.p23Promoted &&
-        st.members.some(m => m.team === "PREP" && m.status === "active")),
+        st.members.some(m => m.team === "PREP" && m.status === "active"
+          && (m.gen === "二十三期生" || m.name === "应籽言"))),
       pages: st => {
-        const n = st.members.filter(m => m.team === "PREP" && m.status === "active" && m.gen !== "CGT48移籍").length;
+        const n = st.members.filter(m => m.team === "PREP" && m.status === "active"
+          && (m.gen === "二十三期生" || m.name === "应籽言")).length;
         return [
           { nar: true, t: "二月初，预备生考核期到点。" + n + "名预备生的训练报告摆在长桌上——二十三期这批孩子从夏天练到冬天，出勤率是全集团近三年最好看的一页。" },
           { s: "叶盛", cls: "speaker-yesheng", t: "按章程，考核合格就该升格入队。四支队伍的名单空位就这些——总监，你把人分到哪队，哪队就多一年的故事。分之前想清楚：老将带新人，还是新人冲新人？" },
@@ -252,14 +256,14 @@ STORY.monthly26 = {
             return "你在评审表上写下「缓刑观察，季度复评」。" + (m ? m.name + " 在门外哭了一场，转身就把练功房的灯亮到了后半夜。" : "") + "只是陶莺在文件上画了个问号——她的耐心，又少了一格。"; } },
         { label: "调往 CGT48 委培（WHN48成立后移籍武汉）", hint: "调往+1 士气-2：重建路线专属", tag: "elimQ1", value: "transfer", gate: st => !st.cgt.closed,
           effect: st => { const m = Game.pickElimTarget(st, true); st.elim.transferred += 1; st.morale = Math.max(0, st.morale - 2);
-            if (m) { m.whAgreed26 = true; m.status = "branch"; m.team = "CGT48"; m.branchTeam = "CGT48"; m.branchLabel = "委培生"; m.note = "末位淘汰评审·调往CGT48委培（约定WHN48成立后移籍）"; }
+            if (m) { m.whAgreed26 = true; m.status = "branch"; m.team = "CGT48"; m.branchTeam = "CGT48"; m.branchLabel = "CGT48"; m.note = "末位淘汰评审·调往CGT48委培（约定WHN48成立后移籍）"; }
             return "你把调令换成了一份「委培生」名单" + (m ? "——" + m.name + " 的名字写在第一行" : "") + "：身份是 CGT48 储备，还有一个写在未来的户口——WHN48成立之日，整体移籍。不是淘汰，是开荒。"; } },
         { label: "调往其他分团（广州 / 重庆 / 北京轮替）", hint: "调往+1 士气-2：解散路线专属", tag: "elimQ1", value: "transfer", gate: st => !!st.cgt.closed,
           effect: st => {
             const m = Game.pickElimTarget(st, true);
             const d = [["GNZ48", "广州"], ["CKG48", "重庆"], ["BEJ48", "北京"]][st.elim.transferred % 3];
             st.elim.transferred += 1; st.morale = Math.max(0, st.morale - 2);
-            if (m) { m.status = "branch"; m.team = d[0]; m.branchTeam = d[0]; m.branchLabel = "委培生"; m.note = "末位淘汰评审·调往" + d[0] + "委培"; }
+            if (m) { m.status = "branch"; m.team = d[0]; m.branchTeam = d[0]; m.branchLabel = d[0]; m.note = "末位淘汰评审·调往" + d[0] + "委培"; }
             return "你联系了三个分团的总监，按轮替把孩子送了过去——本批去向：" + d[0] + "（" + d[1] + "）" + (m ? "，" + m.name + " 的调令当天发出" : "") + "。班底虽然散了，舞台还没散。";
           } },
       ],
@@ -474,14 +478,14 @@ STORY.monthly26 = {
             return "你把队友们联名写的请求信钉在评审表后面，一起呈了上去" + (m ? "——落款第一行，是 " + m.name + " 同队姐妹的名字" : "") + "。陶莺看完没说话——缓刑通过，但你听见财务总监轻轻叹了口气。"; } },
         { label: "调往 CGT48 委培，让老带新（WHN48成立后移籍武汉）", hint: "调往+1 士气-1：重建路线专属", tag: "elimQ2", value: "transfer", gate: st => !st.cgt.closed,
           effect: st => { const m = Game.pickElimTarget(st, true); st.elim.transferred += 1; st.morale = Math.max(0, st.morale - 1);
-            if (m) { m.whAgreed26 = true; m.status = "branch"; m.team = "CGT48"; m.branchTeam = "CGT48"; m.branchLabel = "委培生"; m.note = "末位淘汰评审·调往CGT48委培（约定WHN48成立后移籍）"; }
+            if (m) { m.whAgreed26 = true; m.status = "branch"; m.team = "CGT48"; m.branchTeam = "CGT48"; m.branchLabel = "CGT48"; m.note = "末位淘汰评审·调往CGT48委培（约定WHN48成立后移籍）"; }
             return "「不是淘汰，是委以重任。」——调令上的这句话是你加的。" + (m ? m.name + " 看完调令，沉默很久" : "她看完调令，沉默很久") + "，最后说：「成都……好啊。等武汉立项，我再去把第二盏灯点亮。」"; } },
         { label: "调往其他分团（广州 / 重庆 / 北京轮替）", hint: "调往+1 士气-1：解散路线专属", tag: "elimQ2", value: "transfer", gate: st => !!st.cgt.closed,
           effect: st => {
             const m = Game.pickElimTarget(st, true);
             const d = [["GNZ48", "广州"], ["CKG48", "重庆"], ["BEJ48", "北京"]][st.elim.transferred % 3];
             st.elim.transferred += 1; st.morale = Math.max(0, st.morale - 1);
-            if (m) { m.status = "branch"; m.team = d[0]; m.branchTeam = d[0]; m.branchLabel = "委培生"; m.note = "末位淘汰评审·调往" + d[0] + "委培"; }
+            if (m) { m.status = "branch"; m.team = d[0]; m.branchTeam = d[0]; m.branchLabel = d[0]; m.note = "末位淘汰评审·调往" + d[0] + "委培"; }
             return "调令上写明「集团内部平调」——本批去向：" + d[0] + "（" + d[1] + "）" + (m ? "。" + m.name + " 看完调令，沉默很久，最后说：「换条河，也能唱下去。」" : "。她看完调令，最后说：「换条河，也能唱下去。」");
           } },
       ],
@@ -612,14 +616,14 @@ STORY.monthly26 = {
             return "你指着成都的工程进度照片说：「给我一个季度，我把成都的灯点亮——到时候请她去验收人心。」" + (m ? m.name + " 站在门外，把这句话听完了。" : "") + "陶莺难得没画问号。"; } },
         { label: "调往 CGT48 委培，注入重建先锋队（WHN48成立后移籍武汉）", hint: "调往+1 士气-1：重建路线专属", tag: "elimQ3", value: "transfer", gate: st => !st.cgt.closed,
           effect: st => { const m = Game.pickElimTarget(st, true); st.elim.transferred += 1; st.morale = Math.max(0, st.morale - 1);
-            if (m) { m.whAgreed26 = true; m.status = "branch"; m.team = "CGT48"; m.branchTeam = "CGT48"; m.branchLabel = "委培生"; m.note = "末位淘汰评审·调往CGT48委培（约定WHN48成立后移籍）"; }
+            if (m) { m.whAgreed26 = true; m.status = "branch"; m.team = "CGT48"; m.branchTeam = "CGT48"; m.branchLabel = "CGT48"; m.note = "末位淘汰评审·调往CGT48委培（约定WHN48成立后移籍）"; }
             return "「成都不要被淘汰的人，要开荒的人。」——这句话后来被印在了重建营的营旗上" + (m ? "，而 " + m.name + " 成了擎旗的人之一" : "") + "，营旗背面，是武汉。"; } },
         { label: "调往其他分团（广州 / 重庆 / 北京轮替）", hint: "调往+1 士气-1：解散路线专属", tag: "elimQ3", value: "transfer", gate: st => !!st.cgt.closed,
           effect: st => {
             const m = Game.pickElimTarget(st, true);
             const d = [["GNZ48", "广州"], ["CKG48", "重庆"], ["BEJ48", "北京"]][st.elim.transferred % 3];
             st.elim.transferred += 1; st.morale = Math.max(0, st.morale - 1);
-            if (m) { m.status = "branch"; m.team = d[0]; m.branchTeam = d[0]; m.branchLabel = "委培生"; m.note = "末位淘汰评审·调往" + d[0] + "委培"; }
+            if (m) { m.status = "branch"; m.team = d[0]; m.branchTeam = d[0]; m.branchLabel = d[0]; m.note = "末位淘汰评审·调往" + d[0] + "委培"; }
             return "「集团内部平调，不设试用期。」——本批去向：" + d[0] + "（" + d[1] + "）" + (m ? "。" + m.name + " 的档案随调令当天转出" : "") + "。三团轮替接收的方案，陶莺看完只改了一个标点。";
           } },
       ],

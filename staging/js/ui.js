@@ -354,6 +354,13 @@ const UI = {
               this.showYx24Picker(finish);       // 2024 游学计划：预备生兼任 BEJ48 拍板窗（必须完成）
               return;
             }
+            /* 【2025 主线一】影视部停用·成员安置窗（修复漏接：pickMode film25pick 未路由
+               → 点了没窗，直接落 ch.run() 空转）；落地在 Game.applyFilm25 */
+            if (ch.pickMode === "film25pick") {
+              this.closeModal();
+              this.showFilm25Picker(finish);
+              return;
+            }
             if (ch.pickMode === "yx25pick") {
               this.closeModal();
               this.showYx25Picker(finish);       // 2025 游学扩展：预备生兼任分团拍板窗（必须完成）
@@ -1705,7 +1712,7 @@ const UI = {
       b1.appendChild(this.el("div", "quest-detail", r18.done
         ? "✔ 新编制名单已公布——" + (kept18 ? "Team XII 保留" : "Team XII 完成历史使命") + " · Team FT 成立，星阵重列"
         : r18.stage >= 2
-        ? "编制会待开：逐人定队（每队13~20人）+ 队长队副任命，确认后公布名单"
+        ? "编制会待开：逐人定队（每队13~23人）+ 队长队副任命，确认后公布名单"
         : (kept18 ? "编制对象：SII / NII / HII / X / XII / FT / 预备生（含 XII 编制确认）" : "编制对象：SII / NII / HII / X / FT / 预备生")));
       b1.appendChild(dots18);
       box.appendChild(mkCard("主线① · 全团大重组", r18.done ? "✔ 组阁落地" : kept18 ? "保留XII" : "XII谢幕", r18.done ? "q-done" : "q-open", b1));
@@ -2164,7 +2171,7 @@ const UI = {
         box.appendChild(mkCard("主线① · 安置分团成员", st.reorg20.done ? "✔ 全部归位" : "进行中", st.reorg20.done ? "q-done" : "q-open",
           this.el("div", "quest-detail", st.reorg20.done
             ? "✔ 上调本部/旗号留任/IDFT 全部归位——分团剧场已关停"
-            : "CKG48/SHY48 解散：成员逐人拍板去向（上调本部每队13~20人" + (Game.keptBranchFlags20(st).length ? "；保留旗号的分团可留任16人" : "") + "；其余移入 IDFT）")));
+            : "CKG48/SHY48 解散：成员逐人拍板去向（上调本部每队13~23人" + (Game.keptBranchFlags20(st).length ? "；保留旗号的分团可留任16人" : "") + "；其余移入 IDFT）")));
       }
       /* 主线② 防疫与返工 */
       const c20 = st.covid20;
@@ -2241,7 +2248,7 @@ const UI = {
       /* 主线① 二次组阁（两条线共有） */
       const r19 = st.reorg19;
       box.appendChild(mkCard("主线① · 二次组阁", r19.done ? "✔ 新编制公布" : "进行中", r19.done ? "q-done" : "q-open",
-        this.el("div", "quest-detail", r19.done ? "✔ 全团重排完成——本部每队13~20人，预备生≤16" : "全团重排：本部每队13~20人、预备生≤16；行动里随时可以启动编制会")));
+        this.el("div", "quest-detail", r19.done ? "✔ 全团重排完成——本部每队13~23人，预备生≤16" : "全团重排：本部每队13~23人、预备生≤16；行动里随时可以启动编制会")));
       /* 主线② 筹建 TEB48（仅复刻线且序章拍板推进时显示） */
       if (st.decisions.teb19Push === "go") {
         const t19 = st.teb19;
@@ -2557,6 +2564,8 @@ const UI = {
     /* 【全线通用·分团预备生升格（用户口径 2026-XX 批次）】逐分团定队窗（默认留任预备生）；
        落地在 Game.applyBranchPrepUp */
     if (res.tone === "brprepPick") { this.showBrprepPick(); return; }
+    /* 【2016/2017·本部预备生半年升格（用户口径 2026-12-04）】逐人定队窗；落地 Game.applyHqPrepUp */
+    if (res.tone === "hqprepPick") { this.showHqPrepPick(); return; }
     /* 【全线通用·战略重组】选队窗 → 补员点将窗；落地在 Game.applyStrategicReorg */
     if (res.tone === "strategicReorgTeam") { this.showStrategicReorgTeamPicker(); return; }
     if (res.tone === "strategicReorgPick") { this.showStrategicReorgPicker(res.team); return; }
@@ -3112,9 +3121,9 @@ const UI = {
 
   /* 分团安置窗（2020 主线①，两阶段优化·少点击）：
      有保旗 → 阶段①先勾选留任旗号成员（≤16人）；阶段②统一本部定队，
-     各队距满编 20 人的空位标注在选项上，默认全部预填 IDFT，只点想上调的人；
+     各队距满编 23 人的空位标注在选项上，默认全部预填 IDFT，只点想上调的人；
      无保旗 → 直接阶段②。确认后仍未决定的自动落 IDFT（engine.applyReorg20 兼容 null）。
-     本部每队 13~20 全校验不变，统一落地在 engine.applyReorg20 */
+     本部每队 13~23 全校验不变，统一落地在 engine.applyReorg20 */
   showReorg20Picker() {
     const st = Game.st;
     const KEPT = Game.keptBranchFlags20(st);
@@ -3150,7 +3159,7 @@ const UI = {
       this.showTeamAssignPicker({
         title: "分团安置名单 · 本部定队",
         sub: "点击卡片切换去向（默认全部移籍 IDFT，只点想上调的人；确认后未改动的自动落 IDFT）——"
-          + "各队距满编 20 人的空位已标注，上调本部享人气羁绊红利；本部每队 13~20 人"
+          + "各队距满编 23 人的空位已标注，上调本部享人气羁绊红利；本部每队 13~23 人"
           + (Game.keptXiiInRoster(st) ? "（XII 保留编制，同为去向）" : ""),
         pool: pool,
         teams: teamOpts,
@@ -3398,7 +3407,7 @@ const UI = {
   },
 
   /* GNZ48 首次分团内大重组窗（2020·10月事件，用户口径）：分班公演收官、恢复队伍公演，
-     Team G / Team NIII / Team Z 重新编成（人数限制同本部队伍 13~20 人），
+     Team G / Team NIII / Team Z 重新编成（人数限制同本部队伍 13~23 人），
      未编入队伍者转 GNZ48 预备生；落地在 engine.applyGnzReorg20 */
   showGnzReorg20Picker(onDone) {
     const st = Game.st;
@@ -3409,12 +3418,12 @@ const UI = {
       { key: "Z",    label: "编入 Team Z",    cls: "on-z" },
       { key: "prep", label: "转入 GNZ48 预备生", cls: "" },
     ];
-    const curKey = { "Team G": "G", "Team NIII": "NIII", "Team Z": "Z", "预备生": "prep" };
+    const curKey = { G: "G", NIII: "NIII", Z: "Z" };   // 两形态规范：按 brSubOf 取番号映射
     const initial = {};
-    for (const m of targets) { const k = curKey[m.branchLabel]; if (k) initial[m.id] = k; }   // 预填现编队
+    for (const m of targets) { const k = curKey[Game.brSubOf(m)] || "prep"; if (k) initial[m.id] = k; }   // 预填现编队（纯番号→预备生）
     this.showTeamAssignPicker({
       title: "GNZ48 分团内大重组 · 逐人拍板",
-      sub: "分班公演落幕、队伍公演回归——为每位广州成员编定队伍（点击卡片循环切换；每队 13~20 人，同本部队伍限制；未编入队伍者转 GNZ48 预备生）",
+      sub: "分班公演落幕、队伍公演回归——为每位广州成员编定队伍（点击卡片循环切换；每队 13~23 人，同本部队伍限制；未编入队伍者转 GNZ48 预备生）",
       pool: targets,
       teams: teams,
       initial: initial,
@@ -3444,7 +3453,7 @@ const UI = {
 
   /* GNZ48 组阁窗（2023·恢复旗号小组阁次月来电事件，用户口径 2026-XX）：
      人气与编制重新对表，Team G / Team NIII / Team Z 重新编成（人数限制同 2020 重组
-     口径：每队 13~20 人，人手不足放开下限），未编入队伍者转 GNZ48 预备生；
+     口径：每队 13~23 人，人手不足放开下限），未编入队伍者转 GNZ48 预备生；
      现编队预填默认（低点击量规范：只点需调整的成员）；必须完成组阁（无跳过项）；
      落地在 engine.applyGnzReorg23 */
   showGnzReorg23Picker(onDone) {
@@ -3456,12 +3465,12 @@ const UI = {
       { key: "Z",    label: "编入 Team Z",    cls: "on-z" },
       { key: "prep", label: "转入 GNZ48 预备生", cls: "" },
     ];
-    const curKey = { "Team G": "G", "Team NIII": "NIII", "Team Z": "Z", "预备生": "prep" };
+    const curKey = { G: "G", NIII: "NIII", Z: "Z" };   // 两形态规范：按 brSubOf 取番号映射
     const initial = {};
-    for (const m of targets) { const k = curKey[m.branchLabel]; if (k) initial[m.id] = k; }   // 预填现编队
+    for (const m of targets) { const k = curKey[Game.brSubOf(m)] || "prep"; if (k) initial[m.id] = k; }   // 预填现编队（纯番号→预备生）
     this.showTeamAssignPicker({
       title: "GNZ48 组阁 · 逐人定队",
-      sub: "人气与编制重新对表——为每位广州成员编定队伍（点击卡片循环切换；每队 13~20 人，人手不足放开下限；未编入队伍者转 GNZ48 预备生）",
+      sub: "人气与编制重新对表——为每位广州成员编定队伍（点击卡片循环切换；每队 13~23 人，人手不足放开下限；未编入队伍者转 GNZ48 预备生）",
       pool: targets,
       teams: teams,
       initial: initial,
@@ -3513,7 +3522,7 @@ const UI = {
     const tkeys = teams.map(t => t.key);
     const curKey = m => {
       if (cfg.branch) {
-        const k = (m.branchLabel || "").replace("Team ", "");
+        const k = Game.brSubOf(m) || cfg.prepKey;   // 两形态规范：brSubOf 解析番号，纯番号→预备生
         return cfg.teams.indexOf(k) >= 0 ? k : cfg.prepKey;
       }
       return tkeys.indexOf(m.team) >= 0 ? m.team : "PREP";
@@ -3522,7 +3531,7 @@ const UI = {
     for (const m of pool) initial[m.id] = curKey(m);   // 预填现编队
     this.showTeamAssignPicker({
       title: group + " 组阁 · 逐人定队",
-      sub: "赵佳蕊留队承诺兑现——为" + (cfg.branch ? group : "本部") + "成员重新编定队伍（点击卡片循环切换；每队 13~20 人，人手不足放开下限）。⚠ 刘闲与赵佳蕊不能指定在同一队伍。",
+      sub: "赵佳蕊留队承诺兑现——为" + (cfg.branch ? group : "本部") + "成员重新编定队伍（点击卡片循环切换；每队 13~23 人，人手不足放开下限）。⚠ 刘闲与赵佳蕊不能指定在同一队伍。",
       pool: pool,
       teams: teams,
       initial: initial,
@@ -3553,7 +3562,7 @@ const UI = {
     ];
     this.showTeamAssignPicker({
       title: "CGT48 分队 · 逐人定队",
-      sub: "自主招募成员分队（Team CⅡ / Team GⅡ / 预备生；预填按成都筹备组预案，点击卡片可调；每队至多 20 人）",
+      sub: "自主招募成员分队（Team CⅡ / Team GⅡ / 预备生；预填按成都筹备组预案，点击卡片可调；每队至多 23 人）",
       pool: pool,
       teams: teams,
       initial: initial,
@@ -3621,7 +3630,7 @@ const UI = {
 
   /* 【2024·游学计划（用户口径 2026-XX）】预备生兼任 BEJ48 拍板窗：为待拍板的本部预备生
      选择兼任去向（BEJ48 建制队伍按卡面实况 branchLabel / BEJ48 预备生）。默认去向=
-     BEJ48 预备生（低点击量规范：只点需编入建制队伍的成员）；正式队伍调动后不得超限 20
+     BEJ48 预备生（低点击量规范：只点需编入建制队伍的成员）；正式队伍调动后不得超限 23
      （落地时 Game.applyYx24 兑底：建制队不在册或超限自动落预备生）。兼任不调动，保留
      本部在籍，经 memberConcurTeam 可入 BEJ48 公演站位名单。调用方：3月事件 pickMode
      yx24pick 与行动区 yx24（res.tone yx24pick）。 */
@@ -3629,16 +3638,16 @@ const UI = {
     const st = Game.st;
     const pend = st.flags.yx24Pending || [];
     const pool = pend.map(nm => st.members.find(m => m.name === nm)).filter(m => m && (m.status === "active" || m.status === "branch"));
-    /* BEJ48 建制队伍按实况（branchLabel ≠ 预备生的在册 BEJ48 卡），无则仅预备生可选 */
+    /* BEJ48 建制队伍按实况（brSubOf 非空=带队伍形态的在册 BEJ48 卡），无则仅预备生可选 */
     const labels = [];
     for (const m of st.members) {
-      if (m.branchTeam === "BEJ48" && m.status === "branch" && m.branchLabel && m.branchLabel !== "预备生" && labels.indexOf(m.branchLabel) < 0) labels.push(m.branchLabel);
+      if (m.branchTeam === "BEJ48" && m.status === "branch" && Game.brSubOf(m) && labels.indexOf(m.branchLabel) < 0) labels.push(m.branchLabel);
     }
-    const teams = labels.map(lb => ({ key: lb, label: "兼任 " + lb + "（≤20）", cls: "" }));
+    const teams = labels.map(lb => ({ key: lb, label: "兼任 " + lb + "（≤23）", cls: "" }));
     teams.push({ key: "预备生", label: "兼任 BEJ48 预备生", cls: "" });
     this.showTeamAssignPicker({
       title: "游学计划 · 兼任拍板",
-      sub: "本部预备生兼任 BEJ48 加速历练（点击卡片循环切换去向；默认兼任 BEJ48 预备生，只需点击需编入建制队伍的成员——正式队伍调动后不得超限 20，无建制队可接收时兼任预备生）；兼任不调动，保留本部在籍，可入 BEJ48 公演站位名单",
+      sub: "本部预备生兼任 BEJ48 加速历练（点击卡片循环切换去向；默认兼任 BEJ48 预备生，只需点击需编入建制队伍的成员——正式队伍调动后不得超限 23，无建制队可接收时兼任预备生）；兼任不调动，保留本部在籍，可入 BEJ48 公演站位名单",
       pool: pool,
       teams: teams,
       defaultKey: "预备生",
@@ -3659,7 +3668,7 @@ const UI = {
     const st = Game.st;
     const targets = Game.strategicReorgTargets(st);
     const c = this.card("战略重组 · 选择目标队伍",
-      "人数不足 10 人的队伍：点将补员至最少 13 人（至多 20 人）；耗 1 行动点。");
+      "人数不足 10 人的队伍：点将补员至最少 13 人（至多 23 人）；耗 1 行动点。");
     const box = this.el("div", "modal-choices ft-group");
     for (const t of targets) {
       const b = this.el("button", "ft-opt", "");
@@ -3697,7 +3706,7 @@ const UI = {
 
   /* 【全线通用·分团预备生升格（用户口径 2026-XX 批次）】逐分团开窗：入分团满 6 个月、
      非升格禁令、仍为预备生的成员逐人定队（默认留任预备生，只需点击需升格的成员；
-     去向仅限所在分团的建制队（空队亦可加入——首人入队即成建制），不能上调；目标队不超 20 人不计兼任，超限默认留任）。
+     去向仅限所在分团的建制队（空队亦可加入——首人入队即成建制），不能上调；目标队不超 23 人不计兼任，超限默认留任）。
      多个分团有待安排时逐窗链式确认，最后统一落地 Game.applyBranchPrepUp（有升格才耗 1 AP）。 */
   showBrprepPick() {
     const st = Game.st;
@@ -3730,9 +3739,37 @@ const UI = {
     next(0);
   },
 
+  /* 【2016/2017·本部预备生半年制（用户口径 2026-12-04）】预备生汇报公演制度（2018 起）前，
+     本部预备生同走半年升格（同分团预备生升格 brprepUp 同构）：入团满 6 个月、非禁令、
+     仍为本部预备生的成员逐人定队（默认留任，只需点击需升格的成员）；去向为本部各队
+     （headTeams，XII 保留时含 XII），每队不超 23 人（超限默认留任）。
+     落地 Game.applyHqPrepUp（有升格才耗 1 AP）。 */
+  showHqPrepPick() {
+    const st = Game.st;
+    const pool = Game.hqPrepUpPool(st);
+    const targets = Game.hqPrepUpTargets(st);
+    const teams = [{ key: "prep", label: "留任预备生", cls: "" }].concat(
+      targets.map(t => ({ key: t.team, label: "Team " + t.team + "（现 " + t.n + " 人）", cls: "" }))
+    );
+    this.showTeamAssignPicker({
+      title: "本部预备生升格 · 半年制",
+      sub: "入团满 6 个月且仍为本部预备生的成员逐人安排（默认留任，只需点击需升格的成员）；去向为本部各队（XII 保留时含 XII）；每队加入后不得超过 23 人（超限默认留任）",
+      pool: pool,
+      teams: teams,
+      defaultKey: "prep",
+      cardInfo: m => "入团 " + (m.since ? m.since.y + "." + (m.since.m < 10 ? "0" : "") + m.since.m : "早期") + " · 人气" + (m.pop || 0),
+      confirmLabel: "确认安排 →",
+      onConfirm: dst => {
+        const r = Game.doAction("hqprepUp", dst);
+        this.renderGame();
+        if (r && r.text) this.toast(r.text);
+      },
+    });
+  },
+
   /* 【2025·游学计划扩展（用户口径 2026-XX 批次）】预备生兼任分团拍板窗：**选择具体去向**
      （同 2024 逐队口径扩至全团）——各分团建制队/分团预备生逐项可选（在册分团动态列出、
-     标注现编人数；落地兑底：建制队现编+本批累计 ≤20，超限兼任该分团预备生），默认不兼任
+     标注现编人数；落地兑底：建制队现编+本批累计 ≤23，超限兼任该分团预备生），默认不兼任
      （低点击量：只点需外派的成员）。兼任不调动，保留本部在籍，可入兼任分团公演站位名单。
      调用方：4月事件 pickMode yx25pick 与行动区 yx25（res.tone yx25pick）。 */
   showYx25Picker(onDone) {
@@ -3754,7 +3791,7 @@ const UI = {
     for (const br of branches) teams.push({ key: br + "|预备生", label: "兼任 " + br + " 预备生", cls: "" });
     this.showTeamAssignPicker({
       title: "游学计划 · 兼任拍板（全团）",
-      sub: "本部预备生可兼任所有分团——选择具体去向（点击卡片循环切换；默认不兼任留本部，只需点击需外派的成员）：各分团建制队/预备生席逐项可选；建制队现编+本批 ≤20，超限兑底兼任该分团预备生；兼任不调动，保留本部在籍，可入兼任分团公演站位名单",
+      sub: "本部预备生可兼任所有分团——选择具体去向（点击卡片循环切换；默认不兼任留本部，只需点击需外派的成员）：各分团建制队/预备生席逐项可选；建制队现编+本批 ≤23，超限兑底兼任该分团预备生；兼任不调动，保留本部在籍，可入兼任分团公演站位名单",
       pool: pool,
       teams: teams,
       defaultKey: "none",
@@ -3768,22 +3805,22 @@ const UI = {
     });
   },
 
-  /* 【2025·游学升格渠道（用户口径 2026-XX 批次）】升格安排窗：游学满 6 个月的兼任预备生
-     逐人三选（留任默认；低点击量）——本部升格 / 分团升格（落队引擎自动解析：兼任队伍
-     未超限 → 落兼任队伍；超限/无兼任队伍 → 编入兼任分团人数最少建制队；仍无可落 →
-     转本部升格；全团无可接纳 → 留任兑底）。落地 Game.applyYx25Up。 */
+  /* 【2025·游学升格渠道（用户口径 2026-12-03 修订）】升格安排窗：游学满 6 个月的兼任预备生
+     逐人三选（暂不升格默认；低点击量）——本部升格（玩家点将） / 分团升格（尝试顺序：
+     玩家点将的兼任队伍 → 该分团编制人数最少的队伍（未满 23）→ 兑底留任该分团的预备生，
+     不再转本部升格）/ 暂不升格。落地 Game.applyYx25Up。 */
   showYx25UpPicker() {
     const st = Game.st;
     const pool = Game.yx25UpPool(st);
     const rec = st.decisions.yx25Roster || [];
     const teams = [
-      { key: "prep", label: "留任预备生", cls: "" },
+      { key: "prep", label: "暂不升格", cls: "" },
       { key: "hq", label: "本部升格（自动编入未满队）", cls: "" },
-      { key: "br", label: "分团升格（优先落兼任队伍）", cls: "" },
+      { key: "br", label: "分团升格（优先兼任队伍）", cls: "" },
     ];
     this.showTeamAssignPicker({
       title: "游学计划 · 升格安排",
-      sub: "游学满 6 个月的兼任预备生逐人三选（默认留任，只需点击需升格的成员）：本部升格=自动编入本部人数最少且未满的队伍；分团升格=优先落兼任队伍（未超限），超限/无兼任队伍则编入兼任分团人数最少建制队，仍无可落则转本部，全团无可接纳则留任兑底",
+      sub: "游学满 6 个月的兼任预备生逐人三选（默认暂不升格，只需点击需升格的成员）：本部升格=自动编入本部人数最少且未满 23 的队伍（无可落则留任）；分团升格=优先落兼任队伍，超限/无兼任队伍则编入该分团人数最少建制队，仍无可落则兑底留任该分团的预备生（不转本部，游学时长照算）",
       pool: pool,
       teams: teams,
       defaultKey: "prep",
@@ -4684,9 +4721,10 @@ const UI = {
     teams.push({ key: "japan", label: "离团 · 返回日本", cls: "" });
     this.showTeamAssignPicker({
       title: "TEB48 交还 · 安置名单",
-      sub: "和平分手前，为每位台北成员安排去向（点击卡片循环切换；未安置者将返回日本）",
+      sub: "和平分手前，为每位台北成员安排去向（默认全员预填「返回日本」，只需点击需上调本部的成员——低点击量口径）",
       pool: targets,
       teams: teams,
+      defaultKey: "japan",
       confirmLabel: "安置名单敲定 →",
       onConfirm: dst => {
         const res = Game.applyTeb20(dst);
@@ -4877,7 +4915,7 @@ const UI = {
   /* 【2025 主线一】影视部停用·成员安置窗（保留合约/体面分开，默认预填保留，低点击量）：
      池 = m.film 在册签约艺人（含分团/暂休）；保留成功率按出身与参演经历（引擎校验）；
      落地在 engine.applyFilm25 */
-  showFilm25Picker() {
+  showFilm25Picker(onDone) {
     const st = Game.st;
     const targets = Game.film25Pool(st);
     const acted = Game.filmActorsSet(st);
@@ -4897,6 +4935,7 @@ const UI = {
         const res = Game.applyFilm25(dst);   // 拍板不耗行动点
         this.renderGame();
         this.toast(res.text);
+        if (onDone) onDone();   // 事件链承载时（pickMode film25pick）拍板完继续事件收尾
       },
     });
   },
@@ -5101,11 +5140,14 @@ const UI = {
     });
   },
 
-  /* 二十三期预备生升格窗（2026 年 2 月，含 22 期应籽言一并转正）；落地在 engine.promoteTeams23。
-     注意排除 CGT48 移籍预备生——她们的升格走 5 月联动事件（flags.cgtPromoted 线） */
+  /* 二十三期预备生升格窗（2026 年 2 月专门点将事件，含 22 期应籽言一并转正）；
+     落地在 engine.promoteTeams23。
+     【池口径（用户口径 2026-12-04）】仅**仍是预备生**的二十三期生 + 应籽言（已走半年制
+     升格者自然出池）——不走半年升格豁免（gen=二十三期生/应籽言），故点将时全员仍在。 */
   showP23PromotePicker(onDone) {
     const st = Game.st;
-    const targets = st.members.filter(m => m.team === "PREP" && m.status === "active" && m.gen !== "CGT48移籍");
+    const targets = st.members.filter(m => m.team === "PREP" && m.status === "active"
+      && (m.gen === "二十三期生" || m.name === "应籽言"));
     this.showTeamAssignPicker({
       title: "二十三期升格名单 · 选择队伍",
       sub: "为二十三期预备生选择归队（22 期应籽言一并转正）；点击卡片循环切换队伍",
@@ -5132,7 +5174,7 @@ const UI = {
       count: 6,
       confirmLabel: "名单敲定，共赴新河 →",
       cardInfo: m => m.status === "branch"
-        ? m.branchTeam + " " + (m.branchLabel || "")
+        ? (m.branchLabel || m.branchTeam || "")   // 两形态规范：标注自带分团名，不再拼 branchTeam
         : m.team + " · 人气" + m.pop + (m.pop >= 60 ? " ⚠高人气" : ""),
       onConfirm: ids => {
         const res = Game.pioneerPick(ids);
@@ -5148,11 +5190,16 @@ const UI = {
     const SK = { coachVo: ["vo", "唱功"], coachDa: ["da", "舞蹈"], coachMc: ["mc", "MC"] };
     const key = SK[skillId] ? SK[skillId][0] : "vo", skName = SK[skillId] ? SK[skillId][1] : "唱功";
     const val = m => m.skills ? m.skills[key] : (m.pwr || 0);
+    /* 【用户口径 2026-12-03】可选本部在籍 + 玩家兼任分团（flags.concur17）在籍成员 */
+    const stC = Game.st;
+    const pool = Game.activeMembers(stC)
+      .concat(stC.members.filter(m => m.status === "branch" && stC.flags.concur17 && stC.flags.concur17[m.branchTeam]))
+      .slice().sort((a, b) => val(a) - val(b));
     const c = this.card(skName + "特训 · 选择成员", "选择一名成员进行一对一" + skName + "特训（" + skName + "+6 羁绊+4 资金-20万" + "）");
     const grid = this.el("div", "pick-grid");
-    for (const m of Game.activeMembers(Game.st).slice().sort((a, b) => val(a) - val(b))) {
+    for (const m of pool) {
       const b = this.el("button", "pick-btn", "");
-      b.innerHTML = m.name + '<span class="pb-team">' + m.team + " · "
+      b.innerHTML = m.name + '<span class="pb-team">' + (m.status === "branch" ? (m.branchLabel || m.team) : m.team) + " · "
         + (m.skills ? "唱功" + m.skills.vo + " 舞蹈" + m.skills.da + " MC" + m.skills.mc : "实力" + (m.pwr || 0))
         + " · 羁绊" + m.bond + "</span>";
       b.onclick = () => {
@@ -5522,7 +5569,7 @@ const UI = {
     /* ================= 阶段一：逐人定队 ================= */
     const c = this.card("组阁编制会 · 逐人定队",
       "点击卡片循环选择新队伍；落编者将移籍分团（BEJ→GNZ→SHY→CKG 轮替，羁绊-8）。" +
-      "每队下限 13 人、上限 20 人（前 16 主力 · 其余替补）；Team FT 随组阁成立" + (kept ? "；XII 保留编制" : "；XII 解散、全员重编") +
+      "每队下限 13 人、上限 23 人（前 16 主力 · 其余替补）；Team FT 随组阁成立" + (kept ? "；XII 保留编制" : "；XII 解散、全员重编") +
       "；正式成员可编入预备生至多 16 人（羁绊-4，轻于落编），预备生可留任或直接定队升格（人气+4 羁绊+4）" +
       (pools.branch.length ? "；带 ★ 的分团成员可上调本部/预备生（视为上调、享红利）" : ""));
     const counter = this.el("p", "modal-text", "");
@@ -5778,7 +5825,7 @@ const UI = {
     /* ================= 阶段一：逐人定队 ================= */
     const c = this.card("二次组阁编制会 · 逐人定队",
       nar.text + "\n\n点击卡片循环选择去向；发配分团羁绊-6，移籍 IDFT（训练生池）羁畔-6。"
-      + "本部每队下限 13 人、上限 20 人（前 16 主力 · 其余替补）；预备生队伍至多 16 人"
+      + "本部每队下限 13 人、上限 23 人（前 16 主力 · 其余替补）；预备生队伍至多 16 人"
       + (keptXII ? "；XII 保留编制" : "") + "；FT 解散——成员重新排队"
       + (pools.dissolved.length ? "；带 ★ 的为停运分团移交成员（可入本部/其余分团/预备生，或移籍 IDFT）" : "")
       + (flag19 ? "；" + flag19 + " 旗号保留（孟波出资）——留任至多 16 人，为旗号预备生队伍（无剧场收入）" : "")
@@ -6202,7 +6249,7 @@ const UI = {
     const pool = Game.st.members.filter(m => m.status === "active" || m.status === "branch");
     for (const m of pool.slice().sort((a, b) => b.bond - a.bond)) {
       const b = this.el("button", "pick-btn", "");
-      const teamLabel = m.status === "branch" ? (m.branchTeam || m.team) + (m.branchLabel ? " · " + m.branchLabel : "") : m.team;
+      const teamLabel = m.status === "branch" ? (m.branchLabel || m.branchTeam || m.team) : m.team;   // 两形态规范：标注自带分团名
       b.innerHTML = m.name + '<span class="pb-team">' + teamLabel + " · 羁绊" + m.bond + "</span>";
       b.onclick = () => {
         this.closeModal();
@@ -6250,12 +6297,16 @@ const UI = {
     if (st.era === "2026") {
       teams = [["all", "全部"]];
       for (const t of DATA2026.teams) teams.push([t.id, t.short]);
+      /* 【修复（用户口径 2026-12-03）】保留 XII 编制的继承存档：XII 视同正常本部队伍展示
+         （keptXiiInRoster 有在册成员才入列，解散线不加）——此前漏标签导致 XII 成员卡无法查看 */
+      if (Game.keptXiiInRoster(st).length) teams.push(["XII", "XII"]);
       teams.push(["HALL", "荣誉殿堂"], ["film", "影视部"]);   // v0.14.9 分类拆分：殿堂=总选连霸（hallIdol）/ 影视部=事件转影视（film）
       for (const b of DATA2026.branches) teams.push([b.id, b.id]);
       teams.push(["rest", "暂休"], ["honorGrad", "荣誉毕业生"], ["siba", "丝芭传媒"], ["left", "已离团"]);
     } else if (st.era === "2027") {
       teams = [["all", "全部"]];
       for (const t of DATA2026.teams) teams.push([t.id, t.short]);
+      if (Game.keptXiiInRoster(st).length) teams.push(["XII", "XII"]);   // 2027 同 2026：XII 存续随行展示
       teams.push(["HALL", "荣誉殿堂"], ["film", "影视部"]);   // v0.14.9 分类拆分
       for (const b of DATA2026.branches) teams.push([b.id, b.id]);
       teams.push(["WHN48", "WHN48"], ["rest", "暂休"], ["honorGrad", "荣誉毕业生"], ["siba", "丝芭传媒"], ["left", "已离团"]);
@@ -6360,7 +6411,7 @@ const UI = {
       /* 2026 分团成员为简卡：仅姓名 + 队伍标注（用户要求），无人气/羁绊条 */
       const simple = isBranch && !m.pop && !m.bond;
       const metaText = (m.gen || "")
-        + (isBranch ? " · " + (m.branchLabel || m.branchTeam) : "")
+        + (isBranch ? " · " + (m.branchLabel || m.branchTeam || "") : "")   // 两形态规范：标注自带分团名
         + (m.hallIdol ? " · 荣誉殿堂" : "")            // 总选连霸升堂（v0.14.9 分类拆分）
         + (m.ztc ? " · 总团长" : "")                   // 2024 总选改革：冠军转任总团长（在籍不参选，工资照计）
         + (m.film ? " · 影视部" : "")                  // 事件转入影视发展
@@ -6425,7 +6476,7 @@ const UI = {
     }
     /* 队伍与状态行 */
     const cate = (m.hallIdol ? "荣誉殿堂" : "") + (m.film ? (m.hallIdol ? " · 影视部" : "影视部") : "");
-    const statusText = m.status === "branch" ? (m.branchTeam + " · " + (m.branchLabel || ""))
+    const statusText = m.status === "branch" ? (m.branchLabel || m.branchTeam || "")   // 两形态规范：标注自带分团名，不再拼 branchTeam
       : m.team === "HALL" ? (cate || "HALL")
       : m.status === "rest" ? "暂休"
       : m.status === "idft" ? "IDFT"
@@ -6882,6 +6933,10 @@ const UI = {
            王子杰去世改由 2026·4月事件挂载（理念冲突抉择），序章无死亡描述。 */
         if (st.era === "2025") {
           Game.carryTo2026();
+          /* 【修复（用户口径 2026-12-03）】2025→2026 为「直接进游戏画面」衔接（不走序章）：
+             此前只 renderGame 不切屏——画面仍停在结算界面，表现为「无法进入 2026 线」；
+             补 showScreen 切到游戏屏（同 renderGame 后再切屏的其它入口口径）。 */
+          this.showScreen("screen-game");
           this.renderGame();
           return;
         }

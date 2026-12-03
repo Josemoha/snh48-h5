@@ -788,7 +788,7 @@ const STORY = {
               }
               const zqy = st.members.find(x => x.name === "周倩玉" && x.status === "branch");
               if (zqy) {
-                zqy.branchLabel = "预备生"; zqy.captain = false; zqy.vice = false; zqy.branchPrepSince = { y: parseInt(st.era, 10), m: st.month };   // 【移入分团时长标记】一年内移入分团预备生不参选汇报公演（用户口径 2026-12-03）
+                zqy.branchLabel = zqy.branchTeam; zqy.captain = false; zqy.vice = false; zqy.branchPrepSince = { y: parseInt(st.era, 10), m: st.month };   // 【移入分团时长标记】纯番号=预备生（两形态规范 2026-12-03）
                 zqy.promoBanUntil = st.era + "-12";   // 处罚类下放：当年内不得参与升格评定（汇报公演 promoBanActive 过滤）
                 zqy.note = (zqy.note ? zqy.note + "；" : "") + "2016-05 社媒事件下放预备生，罚停 7~12 月工资；当年内不得参与升格评定";
               }
@@ -864,7 +864,7 @@ const STORY = {
               for (const nm of ["胡怡莹", "周倩玉"]) {
                 const m = st.members.find(x => x.name === nm && x.status === "branch");
                 if (!m) continue;
-                m.branchLabel = "预备生"; m.captain = false; m.vice = false; m.branchPrepSince = { y: parseInt(st.era, 10), m: st.month };   // 【移入分团时长标记】一年内移入分团预备生不参选汇报公演（用户口径 2026-12-03）
+                m.branchLabel = m.branchTeam; m.captain = false; m.vice = false; m.branchPrepSince = { y: parseInt(st.era, 10), m: st.month };   // 【移入分团时长标记】纯番号=预备生（两形态规范 2026-12-03）
                 m.promoBanUntil = st.era + "-12";   // 处罚类下放：当年内不得参与升格评定（汇报公演 promoBanActive 过滤）
                 m.note = (m.note ? m.note + "；" : "") + "2016-05 社媒事件下放预备生，罚停 7~12 月工资；当年内不得参与升格评定";
                 n++;
@@ -1175,7 +1175,7 @@ const STORY = {
               st.decisions.zhx16 = "prep";
               if (!m || m.status === "left" || m.status === "rest") return "处分决定还没宣布，人事那边先递来了消息——张菡筱已经不在在册名单上了。（未生效）";
               if (m.status === "branch") {
-                m.branchLabel = "预备生";
+                m.branchLabel = m.branchTeam;   // 纯番号=预备生（两形态规范 2026-12-03）
                 m.branchPrepSince = { y: parseInt(st.era, 10), m: st.month };   // 【移入分团时长标记】一年内移入分团预备生不参选汇报公演（用户口径 2026-12-03）
                 m.note = "2016-08 社媒违纪下放预备生，以观后效；当年内不得参与升格评定";
                 Game.addLog(st, st.month, "张菡筱 下放 BEJ48 预备生，以观后效。", "normal");

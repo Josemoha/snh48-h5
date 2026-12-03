@@ -756,7 +756,7 @@ STORY.monthly24 = {
         const m = st.members.find(x => x.name === "冼燊楠");
         const grp = m
           ? (m.status === "branch"
-            ? (m.branchTeam || m.team) + (m.branchLabel && m.branchLabel !== "预备生" ? " " + m.branchLabel : "")
+            ? (m.branchLabel ? m.branchLabel : (m.branchTeam || m.team))   // 两形态规范：标注自带分团名
             : m.team === "PREP" ? "本部预备生" : m.team)
           : "本部";
         return [

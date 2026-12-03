@@ -351,7 +351,7 @@ STORY.monthly25 = {
       pages: st => {
         const m = st.members.find(x => x.name === "梁子瑄");
         const grp = m
-          ? (m.status === "branch" ? (m.branchTeam || m.team) + (m.branchLabel && m.branchLabel !== "预备生" ? " " + m.branchLabel : m.branchLabel === "预备生" ? "（预备生）" : "")
+          ? (m.status === "branch" ? (m.branchLabel ? (Game.brSubOf(m) ? m.branchLabel : m.branchTeam + "（预备生）") : (m.branchTeam || m.team))
             : m.team === "PREP" ? "本部预备生" : m.team)
           : "GNZ48";
         return [
@@ -449,7 +449,7 @@ STORY.monthly25 = {
               if (!m || m.status !== "rest") continue;
               if (m.branchTeam) { m.status = "branch"; }
               else { m.status = "active"; }
-              m.note = (m.note ? m.note + ";" : "") + "2025-09 学业完成归队（" + (m.branchTeam ? m.branchTeam + (m.branchLabel ? " " + m.branchLabel : "") : "Team " + m.team) + "）";
+              m.note = (m.note ? m.note + ";" : "") + "2025-09 学业完成归队（" + (m.branchTeam ? m.branchLabel || m.branchTeam : "Team " + m.team) + "）";
               back.push(nm);
             }
             st.decisions.studyBack25 = back;

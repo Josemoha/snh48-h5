@@ -800,9 +800,9 @@ STORY.monthly20 = {
         && st.members.some(m => m.status === "branch" && m.branchTeam === "GNZ48"),
       pages: st => {
         const pool = st.members.filter(m => m.status === "branch" && m.branchTeam === "GNZ48");
-        const g = pool.filter(m => m.branchLabel === "Team G").length;
-        const niii = pool.filter(m => m.branchLabel === "Team NIII").length;
-        const z = pool.filter(m => m.branchLabel === "Team Z").length;
+        const g = pool.filter(m => Game.brSubOf(m) === "G").length;
+        const niii = pool.filter(m => Game.brSubOf(m) === "NIII").length;
+        const z = pool.filter(m => Game.brSubOf(m) === "Z").length;
         const prep = pool.length - g - niii - z;
         return [
           { nar: true, t: "十月，广州星梦剧院。最后一场分班公演的灯暗下来时，台下有人喊出了「Team G」——这是几个月来，这座剧院第一次听见队伍的名字。\n\n疫情把队伍公演按停的日子里，GNZ48 用「分班公演」把大家拢在一起；如今线上体系跑顺了，队伍公演要回来了——而队伍，要先重新编好。" },

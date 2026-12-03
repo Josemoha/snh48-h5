@@ -1181,7 +1181,7 @@ STORY.cgt23LateFill = {
   title: "CGT48 · 新成员分队",
   gate: st => !!(st.flags.cgt23Open && st.decisions.cgt23Dir && st.decisions.cgt23Squad
     && !st.decisions.cgt23LateFill
-    && Game.cgt23Recruits(st).some(m => m.branchLabel === "预备生" && Game.cgt23CardLabel(m.name) !== "预备生")),
+    && Game.cgt23Recruits(st).some(m => Game.brIsPrep(m) && Game.brSubOf({ status: "branch", branchTeam: "CGT48", branchLabel: Game.cgt23CardLabel(m.name) }))),
   pages: st => [
     { nar: true, t: "CGT48 的新一批自主招募成员入册了——名单上的几个名字，筹备组的分队预案里都写着队伍栏。" },
     { s: "叶盛", cls: "speaker-yesheng", t: "总监，新来的孩子们按筹备组预案补分队——预案上有队伍栏的进队，没上的留预备生。" },
@@ -1193,9 +1193,9 @@ STORY.cgt23LateFill = {
       effect: st => {
         let n = 0;
         for (const m of Game.cgt23Recruits(st)) {
-          if (m.branchLabel !== "预备生") continue;
+          if (!Game.brIsPrep(m)) continue;
           const lb = Game.cgt23CardLabel(m.name);
-          if (lb === "预备生") continue;   // 无卡者留预备生（分队参考口径）
+          if (!Game.brSubOf({ status: "branch", branchTeam: "CGT48", branchLabel: lb })) continue;   // 无卡者留预备生（分队参考口径）
           m.branchLabel = lb;
           m.note = (m.note ? m.note + "；" : "") + st.era + " CGT48分队 · 编入 " + lb;
           n++;

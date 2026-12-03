@@ -814,7 +814,7 @@ STORY.monthly17 = {
       choices: [
         { label: "允许回归，恢复 Team B 在籍", hint: "夏越回归原队伍（士气+2 羁绊+3）",
           tag: "xiayue17", value: "return",
-          effect: st => { const m = st.members.find(x => x.name === "夏越"); if (m) { m.status = "branch"; m.branchTeam = "BEJ48"; m.team = "BEJ48"; m.branchLabel = "Team B"; m.note = "2017-08 回归"; } st.morale = Math.min(100, st.morale + 2); return "回归公示贴出当天，Team B 的孩子们在剧院门口拉了横幅。夏越红着眼眶给每个人鞠了个躬——「这次，我不会再中途下车了。」（士气+2。）"; } },
+          effect: st => { const m = st.members.find(x => x.name === "夏越"); if (m) { m.status = "branch"; m.branchTeam = "BEJ48"; m.team = "BEJ48"; m.branchLabel = "BEJ48 TeamB"; m.note = "2017-08 回归"; } st.morale = Math.min(100, st.morale + 2); return "回归公示贴出当天，Team B 的孩子们在剧院门口拉了横幅。夏越红着眼眶给每个人鞠了个躬——「这次，我不会再中途下车了。」（士气+2。）"; } },
         { label: "拒绝申请，按合同追讨违约金解约", hint: "资金+20；夏越移入已离团（士气-2）",
           tag: "xiayue17", value: "reject",
           effect: st => { const m = st.members.find(x => x.name === "夏越"); if (m) { m.status = "left"; m.note = "2017-08 拒绝回归申请·违约金解约"; } st.money += 20; st.morale = Math.max(0, st.morale - 2); return "法务按条款办结了手续，违约金如数到账——但北京分团的孩子私底下议论了半个月。规则立住了，人心碎了一角。（资金+20，士气-2。）"; } },
@@ -1130,7 +1130,7 @@ STORY.monthly17 = {
           effect: st => {
             const m = st.members.find(x => x.id === "chenyixin");
             st.decisions.cyxTeam17 = "BEJ48";
-            if (m) { m.status = "branch"; m.team = "BEJ48"; m.branchTeam = "BEJ48"; m.branchLabel = ""; m.note = "2017-09 学业完成归队，派驻 BEJ48"; }
+            if (m) { m.status = "branch"; m.team = "BEJ48"; m.branchTeam = "BEJ48"; m.branchLabel = "BEJ48"; m.note = "2017-09 学业完成归队，派驻 BEJ48"; }   // 纯番号（两形态规范 2026-12-03）
             st.morale = Math.min(100, st.morale + 3); st.heat = Math.min(100, st.heat + 2);
             return "调函发往北京：陈怡馨，派驻 BEJ48。悠唐星梦剧院连夜把她的应援色挂上了墙——三期生前辈的到来，让 Team B/E 的孩子们都振了振腰杆。\n\n（名单更新：陈怡馨 归队，派驻 BEJ48。士气+3，热度+2。）";
           } },
@@ -1139,7 +1139,7 @@ STORY.monthly17 = {
           effect: st => {
             const m = st.members.find(x => x.id === "chenyixin");
             st.decisions.cyxTeam17 = "GNZ48";
-            if (m) { m.status = "branch"; m.team = "GNZ48"; m.branchTeam = "GNZ48"; m.branchLabel = ""; m.note = "2017-09 学业完成归队，派驻 GNZ48"; }
+            if (m) { m.status = "branch"; m.team = "GNZ48"; m.branchTeam = "GNZ48"; m.branchLabel = "GNZ48"; m.note = "2017-09 学业完成归队，派驻 GNZ48"; }
             st.morale = Math.min(100, st.morale + 3); st.heat = Math.min(100, st.heat + 2);
             return "调函发往广州：陈怡馨，派驻 GNZ48。周马潇洒地回了句「放心，人我接好了」——南方剧场的第一排，当晚就多了几盏新的灯牌。\n\n（名单更新：陈怡馨 归队，派驻 GNZ48。士气+3，热度+2。）";
           } },
@@ -1149,7 +1149,7 @@ STORY.monthly17 = {
           effect: st => {
             const m = st.members.find(x => x.id === "chenyixin");
             st.decisions.cyxTeam17 = "SHY48";
-            if (m) { m.status = "branch"; m.team = "SHY48"; m.branchTeam = "SHY48"; m.branchLabel = ""; m.note = "2017-09 学业完成归队，派驻 SHY48"; }
+            if (m) { m.status = "branch"; m.team = "SHY48"; m.branchTeam = "SHY48"; m.branchLabel = "SHY48"; m.note = "2017-09 学业完成归队，派驻 SHY48"; }
             st.morale = Math.min(100, st.morale + 3); st.heat = Math.min(100, st.heat + 2);
             return "调函发往沈阳：陈怡馨，派驻 SHY48。东北的粉丝们用最亮的灯牌欢迎她：「老妹儿，可算来了！」\n\n（名单更新：陈怡馨 归队，派驻 SHY48。士气+3，热度+2。）";
           } },
@@ -1159,7 +1159,7 @@ STORY.monthly17 = {
           effect: st => {
             const m = st.members.find(x => x.id === "chenyixin");
             st.decisions.cyxTeam17 = "CKG48";
-            if (m) { m.status = "branch"; m.team = "CKG48"; m.branchTeam = "CKG48"; m.branchLabel = ""; m.note = "2017-09 学业完成归队，派驻 CKG48"; }
+            if (m) { m.status = "branch"; m.team = "CKG48"; m.branchTeam = "CKG48"; m.branchLabel = "CKG48"; m.note = "2017-09 学业完成归队，派驻 CKG48"; }
             st.morale = Math.min(100, st.morale + 3); st.heat = Math.min(100, st.heat + 2);
             return "调函发往重庆：陈怡馨，派驻 CKG48。刚开业的城市剧院来了一位能压场的前辈，孟波在电话里笑出了声。\n\n（名单更新：陈怡馨 归队，派驻 CKG48。士气+3，热度+2。）";
           } },
