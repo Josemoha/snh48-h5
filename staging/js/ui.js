@@ -680,7 +680,7 @@ const UI = {
        菜单（直接开局仍执行建卡与序章）；自 2025 线结算画面「进入下一年」可继承存档进入
        2026（carryTo2026，建卡与序章不再执行）。 */
     const MAIN = ["2016"];
-    const FAST_YEARS = ["2017", "2018", "2019", "2020", "2021", "2022", "2023", "2024", "2026", "2027"];
+    const FAST_YEARS = ["2017", "2018", "2019", "2020", "2021", "2022", "2023", "2024", "2025", "2026", "2027"];
     const cards = {};
     for (const e of MAIN) {
       cards[e] = this.$("era-card-" + e);
@@ -713,6 +713,7 @@ const UI = {
       "2022": { name: "元宇宙", desc: "元宇宙概念、十周年演唱会、青春盛典/最佳拍档第二季。跳过 2016–2021 的剧情。" },
       "2023": { name: "交棒", desc: "开源节流、虚拟常态化、成都丝芭、恢复旗号、最佳拍档第三季。跳过 2016–2022 的剧情。" },
       "2024": { name: "焕新", desc: "董事会组建、猎星少女、拍档收官季与总选改革、AIGC 探路。跳过 2016–2023 的剧情。" },
+      "2025": { name: "启航", desc: "影视部停用与成员安置、粉丝平台更新、香港总选考察。跳过 2016–2024 的剧情。" },
       "2026": { name: "革新征程", desc: "临危受命：末位淘汰、CGT48 去留、鞠婧祎合约风波。跳过 2016–2025 的剧情（直接开局仍执行 2026 建卡与序章；想继承前作经营请自 2025 线结算画面「进入下一年」）。" },
       "2027": { name: "大河新篇", desc: "WHN48 武汉落地、影视部焕新。跳过 2026「革新征程」的剧情。" },
     };
@@ -745,7 +746,7 @@ const UI = {
     /* 快速通道：开局前补选影响当年的关键决策（缺失决策按史实默认），再伪造年末实况交接
        （2023 在列——与 showStart 的 FAST_YEARS / showFastEraMenu 的 INFO 对齐，漏列=选 2023 后
        「请选择一个开局年代」无法开局，2026-XX 修复） */
-    const FAST = ["2017", "2018", "2019", "2020", "2021", "2022", "2023", "2024", "2027"];
+    const FAST = ["2017", "2018", "2019", "2020", "2021", "2022", "2023", "2024", "2025", "2027"];
     if (this._pickedEra !== "2016" && this._pickedEra !== "2026" && FAST.indexOf(this._pickedEra) < 0) {
       this.toast("请选择一个开局年代"); return;
     }
@@ -970,6 +971,25 @@ const UI = {
        跨年续推，2024 为最后一年）；2024 年内关键决策（总选改革三选一/董事会推荐/
        猎星少女点将）均为年内必拍板窗，无需补选。 */
     GROUPS["2024"] = (GROUPS["2023"] || []).concat([]);
+    /* 【2025】补选组继承 2024 组（geMode21/cgt23Plan——成都丝芭 2024 最后一年）；
+       2024 年内补选为 2025 线直接读取的跨年钩子（4月游学扩展 gate 读 yx24、12月
+       鞠婧祎事件 gate 读 jzy24、2025 总选延续读 geReform24），史实默认预选；
+       其余 2024 年内决策按史实默认在 newGameFast("2025") → fastSim2024 落地。 */
+    GROUPS["2025"] = (GROUPS["2024"] || []).concat([
+      { key: "yx24", title: "2024 年 3 月 · 偶像游学计划（BEJ48 试点）", def: "now", opts: [
+        { v: "now", label: "同意——BEJ48 先试点，游学计划启动", d: "史实路线（默认）：二十期生兼任 BEJ48；2025-04 可拍板扩展到全团（游学线存续）" },
+        { v: "no", label: "婉拒——预备生留在本部体系内", d: "游学计划未启动；2025 游学扩展事件不触发（无游学线）" },
+      ] },
+      { key: "jzy24", title: "2024 年 6 月 · 鞠婧祎三十岁舆情", def: "bless", opts: [
+        { v: "bless", label: "发一条体面的祝福", d: "史实路线（默认）：热度+2 士气+2；《补充协议》签署窗口留存——2025-12 回收事件前置" },
+        { v: "spin", label: "想办法留住她——官宣续约", d: "资金-15 热度+6；《补充协议》未签——2025-12 前置分支（spin 案）、2026 合约纠纷伏笔" },
+      ] },
+      { key: "geReform24", title: "2024 年 5 月 · 总选改革（陶莺谈话三选一）", def: "idftSpare", opts: [
+        { v: "idftSpare", label: "移籍 IDFT（新人豁免）", d: "史实路线（默认）：2024 末位 10 位非新人移籍 IDFT；2025 开榜延续此模式" },
+        { v: "idftAll", label: "移籍 IDFT（不豁免新人）", d: "2024 末位 10 位（含新人）移籍 IDFT；2025 开榜仍按带新人豁免延续（用户口径）" },
+        { v: "elim", label: "《末位淘汰机制》季度评审", d: "2024 末位处置走季度评审（开榜不处置）；2025 开榜仍按移籍 IDFT·带新人豁免延续（用户口径）" },
+      ] },
+    ]);
     const groups = GROUPS[era] || [];
     const state = {};
     for (const g of groups) state[g.key] = g.def;
@@ -2674,7 +2694,7 @@ const UI = {
         ? " · " + p.srcEra + "年度项目·延后" + p.delay + "年（原价 " + (p.baseCost || p.cost) + " 万）·回款缩水·热度/士气-" + 3 * p.delay
           + (p.delay >= (p.flagship ? 2 : 1) ? " · 本年为最后立项窗口" : " · 至多还可延后 " + ((p.flagship ? 2 : 1) - p.delay) + " 年")
         : "";
-      b.innerHTML = "《" + p.title + "》" + '<span class="pb-team">' + p.type + (p.flagship ? "·年度主打" : "") + carryNote + " · 投资 " + p.cost + " 万 · " + Game.filmSlotDesc(p) + (p.flagship ? " · 主演限影视部/总选前三" : "") + (p.leadHallOnly ? " · 女主限影视部/殿堂偶像" : "") + "</span>";
+      b.innerHTML = "《" + p.title + "》" + (p.aka ? "（又名《" + p.aka + "》）" : "") + '<span class="pb-team">' + p.type + (p.flagship ? "·年度主打" : "") + carryNote + " · " + (p.outside ? "外戏·免投资无回款" : "投资 " + p.cost + " 万") + " · " + Game.filmSlotDesc(p) + (p.bonusMul && p.bonusMul > 1 ? " · 点将加成×" + p.bonusMul : "") + (p.flagship ? " · 主演限影视部/总选前三" : "") + (p.leadHallOnly ? " · 女主限影视部/殿堂偶像" : "") + (p.note ? " · " + p.note : "") + "</span>";
       if (st.money < p.cost) { b.disabled = true; b.title = "资金不足"; }
       b.onclick = () => { this.closeModal(); this.castFilmProjects([p], 0, [], null); };
       grid.appendChild(b);
@@ -2728,7 +2748,7 @@ const UI = {
         limitNote = "；女主限影视部成员/荣誉殿堂偶像";
       }
       this.showMultiPick({
-        title: "《" + p.title + "》 · " + roleLabel + "点将（投资 " + p.cost + " 万）",
+        title: "《" + p.title + "》" + (p.aka ? "（又名《" + p.aka + "》）" : "") + " · " + roleLabel + "点将（" + (p.outside ? "外戏·免投资" : "投资 " + p.cost + " 万") + "）",
         sub: "被选中者 " + reward + "（荣誉殿堂/影视部成员亦可出演；可不点——角色空置，不影响落地）" + limitNote,
         pool: poolFor(roleKey).filter(m => m.name !== exclude),
         max: 1,   /* 赦免条款：可不点（角色空置），至多 1 人 */
@@ -2758,7 +2778,7 @@ const UI = {
       const roles = p.supportRoles && p.supportRoles.length ? "（" + p.supportRoles.join("、") + "）" : "";
       const takenNames = [leadName].concat(secNames || []).filter(Boolean);
       this.showMultiPick({
-        title: "《" + p.title + "》 · 女配点将（投资 " + p.cost + " 万）",
+        title: "《" + p.title + "》" + (p.aka ? "（又名《" + p.aka + "》）" : "") + " · 女配点将（" + (p.outside ? "外戏·免投资" : "投资 " + p.cost + " 万") + "）",
         sub: "女配至多 " + p.support + " 人" + roles + "——被选中者 人气+1 演技+1（荣誉殿堂/影视部成员亦可出演；可不满额——空置角色不影响落地）",
         pool: pool().filter(m => takenNames.indexOf(m.name) < 0),
         max: p.support,   /* 赦免条款：0~名额 任意（可不满额） */
@@ -2778,7 +2798,7 @@ const UI = {
       if (!secSlots.length) { pickSupports(leadName, []); return; }
       const secRoleNames = secSlots.filter(Boolean).length ? "（" + secSlots.filter(Boolean).join("、") + "）" : "";
       this.showMultiPick({
-        title: "《" + p.title + "》 · 女二点将（投资 " + p.cost + " 万）",
+        title: "《" + p.title + "》" + (p.aka ? "（又名《" + p.aka + "》）" : "") + " · 女二点将（" + (p.outside ? "外戏·免投资" : "投资 " + p.cost + " 万") + "）",
         sub: "女二 " + secSlots.length + " 名" + secRoleNames + "——被选中者 人气+2 演技+1 羁绊+1（荣誉殿堂/影视部成员亦可出演；可不满额/不点——空置角色不影响落地）"
           + (p.flagship ? "；年度主打——主演限影视部成员或总选前三" : ""),
         pool: poolFor("second").filter(m => m.name !== leadName),

@@ -857,6 +857,91 @@ const Game = {
       this.carryTo2024();
       return this.st;
     }
+    if (era === "2025") {
+      /* 快速通道 2025：伪造 2024 全年 → carryTo2025。
+         补选：继承 2024 组（geMode21——总选模式沿用；cgt23Plan——成都丝芭两年期限
+         2023~2024 最后一年）+ 2024 年内关键决策（游学计划 yx24 / 鞠婧祎舆情 jzy24 /
+         总选改革 geReform24——均为 2025 线直接读取的跨年钩子，fastSim2024 内登记落地）；
+         其余 2024 年内决策按史实默认在 fastSim2024 落地（同源陷阱③）。 */
+      this.fastState2016(playerName, choices);
+      this.carryTo2017();
+      this.fastSim2017(choices);
+      this.carryTo2018();
+      const stF = this.st;
+      const xk25 = choices.xiiKeep18 === "keep" ? "keep" : "dissolve";
+      stF.decisions.xiiKeep18 = xk25;
+      stF.flags.xiiKept18 = xk25 === "keep";
+      if (xk25 === "keep") stF.morale = this.clamp(stF.morale + 4, 0, 100);
+      else stF.money += 20;
+      stF.decisions.cgt23Plan = choices.cgt23Plan === "later" ? "later" : "now";
+      if (stF.decisions.cgt23Plan === "later") stF.flags.cgt23Deferred = true;
+      this.fastSim2018(choices);
+      this.carryTo2019();
+      this.fastSim2019(choices);
+      this.carryTo2020();
+      this.fastSim2020(choices);
+      this.carryTo2021();
+      this.fastSim2021(choices);
+      this.carryTo2022();
+      /* 【2025 fast】2022 年人员变动快进 + unit21 成团 + mv22Done + 第二季预填 +
+         S1 旅行结转补兑（同 era 2023/2024 块口径，见上）。 */
+      this.fastSimJoinLeave(this.st, "2022");
+      this.st.month = 5;
+      this.formUnit21(this.st);
+      this.st.flags.mv22Done = true;
+      if (!this.st.decisions.gePairs22) {
+        const ranked22 = this.st.members.filter(m => m.status === "active" && !m.hall)
+          .sort((a, b) => (b.pop || 0) - (a.pop || 0));
+        const pairs22 = [];
+        for (let i = 0; i + 1 < ranked22.length; i += 2) pairs22.push([ranked22[i].name, ranked22[i + 1].name]);
+        this.st.decisions.gePairs22 = pairs22;
+        const champ22 = pairs22[0] || null;
+        this.st.decisions.ge2022Top1 = champ22 ? champ22.join(" & ") : null;
+        this.st.decisions.ge2022Top1All = champ22 ? [champ22[0], champ22[1]] : [];
+        this.st.decisions.bp22Travel22 = { members: champ22 ? [champ22[0], champ22[1]] : [], used: false };
+      }
+      if (this.st.decisions.bp21Travel21 && !this.st.decisions.bp21Travel21.used) {
+        this.st.decisions.bp21Travel21.used = true;
+        this.st.decisions.bp21Travel21.compensated = true;
+        this.st.money += 30;
+        this.st.heat = this.clamp(this.st.heat + 6, 0, 100);
+      }
+      this.carryTo2023();
+      /* 【2025 fast】2023 年人员变动快进 + unit21 期满归队 + virt23Done + 第三季预填 +
+         S2 旅行结转补兑（同 era 2024 块口径，见上）。 */
+      this.fastSimJoinLeave(this.st, "2023");
+      this.st.month = 12;
+      this.limitUnitReturnCheck(this.st);
+      this.st.flags.virt23Done = true;
+      const ranked23 = this.st.members.filter(m => m.status === "active" && !m.hall)
+        .sort((a, b) => (b.pop || 0) - (a.pop || 0));
+      if (!this.st.decisions.gePairs23) {
+        const pairs23 = [];
+        for (let i = 0; i + 1 < ranked23.length; i += 2) pairs23.push([ranked23[i].name, ranked23[i + 1].name]);
+        this.st.decisions.gePairs23 = pairs23;
+        const champ23 = pairs23[0] || null;
+        if (this.st.decisions.geMode21 === "partner") {
+          this.st.decisions.ge2023Top1 = champ23 ? champ23.join(" & ") : null;
+          this.st.decisions.ge2023Top1All = champ23 ? [champ23[0], champ23[1]] : [];
+        } else {
+          this.st.decisions.ge2023Top1 = ranked23[0] ? ranked23[0].name : null;
+          this.st.decisions.ge2023Top1All = ranked23[0] ? [ranked23[0].name] : [];
+        }
+        this.st.decisions.bp23Travel23 = { members: champ23 ? [champ23[0], champ23[1]] : [], used: false };
+      }
+      if (this.st.decisions.bp22Travel22 && !this.st.decisions.bp22Travel22.used) {
+        this.st.decisions.bp22Travel22.used = true;
+        this.st.decisions.bp22Travel22.compensated = true;
+        this.st.money += 30;
+        this.st.heat = this.clamp(this.st.heat + 6, 0, 100);
+      }
+      this.carryTo2024();
+      /* 【2025 fast】2024 全年快进（同源陷阱③）：人员变动/主线①~⑤/成都丝芭开幕/
+         游学计划/鞠婧祎舆情/总选改革与开榜预填（fastSim2024 内逐一落地）。 */
+      this.fastSim2024(choices);
+      this.carryTo2025();
+      return this.st;
+    }
     return this.newGame(playerName, null, era);
   },
 
@@ -1417,6 +1502,178 @@ const Game = {
     return st;
   },
 
+  /* 【快速通道·2024 全年】在 fastState2016 → … → carryTo2024 的状态上快进 2024 一年
+     （fast 2025 入口跳过 2024 整年，2025 线直接读取的 2024 状态须在此逐一落地——同源陷阱③）：
+     · 人员变动：fastSimJoinLeave("2024")（joining2024 二十/二十一期生与分团简卡 +
+       leaving2024 成员精简直落）；CGT48 二/三期生由 mountCgt24Join 收口（开幕口径建卡）；
+     · 主线①~⑤按史实默认达成：board24Done / hx24Done（真实链 applyHx24 点将首发）/
+       bp24Done（第四季人气预填）/ act24Done（TOP16 巡演人气加成兑现）/ aigc24Done；
+     · 成都丝芭两年期限（2023~2024）最后一年达成开幕：flags.cgt23Open +
+       promoteCgtTrainees24（GNZ48 委培卡移籍入册）；
+     · 游学计划 yx24（补选，默认同意）：二十期生兼任 BEJ48 登记 yx24Roster
+       （目标默认「预备生」简化口径，2025-04 扩展拍板可逐人调整）；
+     · 2024 年内成员事件史实默认落地：zhj24/xsn24 学业暂休（rest）、hyqq24Left+声明、
+       lcx24（用户口径：解约线·失格值连带+免涨窗）、jzy24（补选，默认 bless）；
+     · 2024 总选（classic 开榜预填）：总选改革拍板登记（补选 geReform24，默认 idftSpare）+
+       末位 10 位移籍 IDFT 真实落地（成员卡状态随卡跨年——carryTo2025 只清
+       flags.ge24Demoted 名单，卡面实况保留）/ ge2024Top1(All) 预填（carryTo2025 连霸
+       判定基准）/ bp24Travel24 第四季第一名组合（2025-02 回收 m2_25_travel 所需）；
+     · bp23Travel23 结转+补兑（2024-02 特辑被跳过——每季拍档奖励均回收口径）。 */
+  fastSim2024(choices) {
+    const st = this.st;
+    this.syncTeams(st);
+    st.month = 2;
+    /* —— 全年人员变动快进 —— */
+    this.fastSimJoinLeave(st, "2024");
+    /* —— 成都丝芭开幕（史实默认 cgt23Plan=now 两年期限达成；later 线 carryTo2024 已
+        自动立项置 now，同为 2024 达成口径） —— */
+    if (!st.flags.cgt23Open) {
+      st.flags.cgt23Open = true;
+      if (st.cgt23) st.cgt23.done = true;
+      this.mountCgt24Join(st, 12);          // CGT48 二/三期生按开幕口径追补建卡
+      this.promoteCgtTrainees24(st);        // GNZ48 委培卡移籍 CGT48（幂等）
+    }
+    /* —— 主线① 董事会组建（史实默认达成：名额按口径取候选池前 N 人并落地加成） —— */
+    {
+      const pool = (STORY.BOARD24_POOL || []).filter(p => !p.gate || p.gate(st));
+      const need = STORY.board24Seats ? STORY.board24Seats(st) : 1;
+      const picked = pool.slice(0, need);
+      for (const p of picked) p.apply(st);
+      st.flags.board24Done = true;
+      st.decisions.board24 = picked.map(p => p.name);
+    }
+    /* —— 主线② 猎星少女（史实默认达成：得分最高队伍获胜，真实链 applyHx24 点将首发） —— */
+    {
+      const teams = this.hx24EligibleTeams(st)
+        .map(t => ({ t: t, f: this.hx24TeamFactors(st, t) }))
+        .sort((a, b) => b.f.score - a.f.score);
+      if (teams.length) {
+        const win = teams[0].t;
+        st.hx24 = { formed: false, members: [], rounds: teams.slice(0, 4).map((x, i) => ({ month: 3 + i, team: x.t, score: x.f.score })), winner: win };
+        const roster = this.stageRoster(st, win)
+          .filter(m => (m.status === "active" || m.status === "branch") && !m.hall)
+          .sort((a, b) => (b.pop || 0) - (a.pop || 0))
+          .slice(0, STORY.HX24_SEATS || 5);
+        this.applyHx24(roster.map(m => m.id));
+      }
+    }
+    /* —— 主线③ 最佳拍档收官季·第四季预填（同 2023 fast 口径：人气降序两两配对、避开
+        第三季名单；第一名组合双人旅行 bp24Travel24 留档待 2025-02 回收） —— */
+    if (!st.decisions.gePairs24) {
+      const banned = [];
+      for (const p of (st.decisions.gePairs23 || [])) banned.push(p[0], p[1]);
+      const ranked24 = st.members
+        .filter(m => (m.status === "active" || m.status === "branch") && !m.hall && banned.indexOf(m.name) < 0)
+        .sort((a, b) => (b.pop || 0) - (a.pop || 0) || (a.name < b.name ? -1 : 1));
+      const pairs24 = [];
+      for (let i = 0; i + 1 < ranked24.length; i += 2) pairs24.push([ranked24[i].name, ranked24[i + 1].name]);
+      st.decisions.gePairs24 = pairs24;
+      st.decisions.bp24ClassicTop5 = pairs24.slice(0, 5);
+      const champ24 = pairs24[0] || null;
+      st.decisions.bp24Travel24 = { members: champ24 ? [champ24[0], champ24[1]] : [], used: false };
+      st.flags.bp24Done = true;
+    }
+    /* —— 主线④ 感谢祭巡演（史实默认达成：去年 TOP16 阵容人气加成兑现） —— */
+    st.flags.act24Done = true;
+    for (const nm of (st.flags.geLastTop16 || [])) {
+      const m = st.members.find(x => x.name === nm && !x.hall && (x.status === "active" || x.status === "branch"));
+      if (m) m.pop = this.clamp((m.pop || 0) + (STORY.ACT24_TOUR_POP || 3), 0, 100);
+    }
+    /* —— 主线⑤ AIGC 探路（史实默认达成：储备白皮书移交 2025 线叙事钩子） —— */
+    st.flags.aigc24Done = true;
+    /* —— 游学计划（2024-03，补选 yx24，默认同意）：二十期生兼任 BEJ48 登记
+        （目标默认「预备生」；同 applyYx24 登记形态 {name, target, month}，兼任不调动，
+        仅备注登记——2025-04 扩展拍板可逐人调整去向） —— */
+    if ((choices.yx24 || "now") === "now") {
+      st.decisions.yx24 = "now";
+      const rec = st.decisions.yx24Roster = (st.decisions.yx24Roster || []);
+      for (const m of st.members.filter(x => x.team === "PREP" && x.status === "active" && !x.branchTeam
+        && x.since && x.since.y === 2024 && !rec.some(a => a.name === x.name))) {
+        rec.push({ name: m.name, target: "预备生", month: "2024-03" });
+        m.note = (m.note ? m.note + "；" : "") + "2024-03 游学计划兼任BEJ48（预备生）";
+      }
+    } else {
+      st.decisions.yx24 = "no";
+    }
+    /* —— 2024 年内成员事件（史实默认口径；登记权归本快进函数，对应月度事件不再重触发） —— */
+    const zhj = st.members.find(x => x.name === "朱涵佳" && x.status !== "left" && x.status !== "rest" && !x.hall);
+    st.decisions.zhj24 = "rest";
+    if (zhj) { zhj.status = "rest"; zhj.note = "2024-03 学业暂休（保留队籍，学业间隙可归队）"; st.morale = this.clamp(st.morale + 2, 0, 100); }
+    const hyqq = st.members.find(x => x.name === "何阳青青" && x.status !== "left" && x.status !== "rest" && !x.hall);
+    st.flags.hyqq24Left = true;
+    st.decisions.hyqq24 = "statement";
+    if (hyqq) { hyqq.status = "left"; hyqq.note = "2024-07 以伤病为由协商退团离团（应病退团）"; st.morale = this.clamp(st.morale + 1, 0, 100); st.heat = this.clamp(st.heat - 3, 0, 100); }
+    const xsn = st.members.find(x => x.name === "冼燊楠" && x.status !== "left" && x.status !== "rest" && !x.hall);
+    st.decisions.xsn24 = "rest";
+    if (xsn) { xsn.status = "rest"; xsn.note = "2024-08 学业暂休（保留队籍，学业间隙可归队）"; st.morale = this.clamp(st.morale + 2, 0, 100); }
+    /* —— 卢晨昕私联曝光（2024-07，用户口径 2026-12-04：快速通道按解约线落地）——
+       同 m7_24_lcx fire 选项效果同构：违纪解除离团（不支付解约金）+ violationDqHit
+       （违规事件·同队失格值连带，离团后调用）+ dqCalmMark（违规离团处置·原队伍
+       2 个月失格值免涨窗）；士气-2 热度-3。 */
+    st.decisions.lcx24 = "fire";
+    {
+      const m = st.members.find(x => x.name === "卢晨昕" && (x.status === "active" || x.status === "branch") && !x.hall);
+      if (m) {
+        m.status = "left";
+        m.note = (m.note ? m.note + "；" : "") + "2024-07 私联风波·照章解约离团（违纪解除，不支付解约金）";
+        this.violationDqHit(st, "卢晨昕");
+        this.dqCalmMark(st, "卢晨昕");
+        st.morale = this.clamp(st.morale - 2, 0, 100);
+        st.heat = this.clamp(st.heat - 3, 0, 100);
+      }
+    }
+    /* —— 鞠婧祎三十岁舆情（2024-06，补选 jzy24，默认 bless 体面祝福） —— */
+    st.decisions.jzy24 = choices.jzy24 === "spin" ? "spin" : "bless";
+    {
+      const m = st.members.find(x => x.name === "鞠婧祎");
+      if (st.decisions.jzy24 === "bless") {
+        st.heat = this.clamp(st.heat + 2, 0, 100); st.morale = this.clamp(st.morale + 2, 0, 100);
+        if (m && (m.siba || m.film)) m.note = (m.note ? m.note + "；" : "") + "2024-06 生日祝福口径（《补充协议》签署窗口留存）";
+      } else {
+        st.money = Math.max(0, st.money - 15);
+        st.heat = this.clamp(st.heat + 6, 0, 100); st.morale = this.clamp(st.morale + 1, 0, 100);
+        if (m && m.hall) m.bond = this.clamp((m.bond || 0) + 2, 0, 100);
+        else if (m && (m.siba || m.film)) m.note = (m.note ? m.note + "；" : "") + "2024-06 官宣续约口径（公关先行·补充协议未签——2026 合约纠纷伏笔）";
+      }
+    }
+    /* —— S3 双人旅行特辑结转+补兑（2024-02 回收事件 m2_24_travel 被跳过——每季拍档
+        奖励均回收，同 era 2024 fast 块对 bp22Travel22 的补兑口径） —— */
+    if (st.decisions.bp23Travel23 && !st.decisions.bp23Travel23.used) {
+      st.decisions.bp23Travel23.used = true;
+      st.decisions.bp23Travel23.compensated = true;
+      st.money += 30;
+      st.heat = this.clamp(st.heat + 6, 0, 100);
+    }
+    /* —— 2024 总选（classic 开榜预填，同 2023 fast 口径）+ 总选改革（2024-05 陶莺谈话，
+        补选 geReform24，默认 idftSpare）：idftSpare/idftAll 末位 10 位移籍 IDFT 真实落地
+        （成员卡状态随卡跨年——carryTo2025 只清 flags.ge24Demoted 名单，卡面实况保留）；
+        ge2024Top1(All) 为 carryTo2025 连霸判定基准。elim 口径仅登记 flags.ge24ElimMode
+        （评审事件随 2024 整年跳过、开榜不处置；2025 开榜延续固定 idftSpare 口径——用户口径）。 */
+    const reform24 = ["idftAll", "idftSpare", "elim"].indexOf(choices.geReform24) >= 0 ? choices.geReform24 : "idftSpare";
+    st.decisions.geReform24 = reform24;
+    st.flags.geReform24 = true;
+    if (reform24 === "elim") st.flags.ge24ElimMode = true;
+    const pool24 = st.members
+      .filter(m => (m.status === "active" || m.status === "branch" || m.status === "idft")
+        && m.team !== "HALL" && !m.ztc && !m.vf)
+      .sort((a, b) => (b.pop || 0) - (a.pop || 0) || (b.pwr || 0) - (a.pwr || 0) || (a.name < b.name ? -1 : 1));
+    st.decisions.ge2024Top1 = pool24[0] ? pool24[0].name : null;
+    st.decisions.ge2024Top1All = pool24[0] ? [pool24[0].name] : [];
+    if (reform24 !== "elim" && pool24.length > 10) {
+      const spareNewcomer = reform24 !== "idftAll";
+      const demotePool = pool24.filter(m => spareNewcomer ? !(m.since && this.monthsSince(st, m) < 12) : true);
+      for (const m of demotePool.slice(-10)) {
+        m.status = "idft"; m.team = "IDFT"; m.branchTeam = null; m.branchLabel = null;
+        m.captain = false; m.vice = false; delete m.sub;
+        m.note = (m.note ? m.note + "；" : "") + "2024 总选改革 · 末位淘汰移籍IDFT（停薪至重新升格）";
+      }
+      st.flags.ge24Demoted = demotePool.slice(-10).map(m => m.name);
+      this.syncTeams(st);
+    }
+    st.month = 12;
+    return st;
+  },
+
   /* 【快速通道·2018】首次大组阁自动编制：
      预备生留任、分团候选留任；XII 去留按补选（解散时成员默认落编）；
      其余本部正式成员按人气降序轮替填入各队（下限13、上限20，溢出落编）。
@@ -1490,8 +1747,8 @@ const Game = {
       : era === "2021" ? (DATA.joining2021 || [])   // 【2021】史实入团表（十五/十六期本部 PREP 卡 + GNZ/CKG/BEJ 分团新期生简卡）
       : era === "2022" ? (DATA.joining2022 || [])   // 【2022】史实入团表（fast 2023 入口跳过 2022 整年，人员变动在此同步——同源陷阱③）
       : era === "2023" ? (DATA.joining2023 || [])   // 【2023】史实入团表（按用户口径挂载；CGT48 一/二期生由年末 mountCgt23Join 收口）
-      : era === "2024" ? (DATA.joining2024 || [])   // 【2024】史实入团表（按用户口径挂载；CGT48 二/三期生跳过——快 2024 通道未启用，收口归 mountCgt24Join）
-      : era === "2025" ? (DATA.joining2025 || [])   // 【2025】史实入团表（按用户口径挂载 89 人；CGT48 四/五期生跳过——快 2025 通道未启用，收口归 mountCgt25Join）
+      : era === "2024" ? (DATA.joining2024 || [])   // 【2024】史实入团表（按用户口径挂载；CGT48 二/三期生跳过——fast 2025 通道由 fastSim2024 经 mountCgt24Join 收口）
+      : era === "2025" ? (DATA.joining2025 || [])   // 【2025】史实入团表（按用户口径挂载 89 人；CGT48 四/五期生跳过——monthStart 由 mountCgt25Join 收口）
       : era === "2026" ? DATA2026.joining2026 : [];
     const leaveSrc = era === "2016" ? DATA.leaving2016
       : era === "2017" ? DATA.leaving2017
@@ -1526,6 +1783,7 @@ const Game = {
             note: j.note,
             since: { y: +era, m: j.month },
           });
+          if (j.fee) st.money += j.fee;   // 介绍费随建卡落地（fast 同步，同源陷阱③）
           continue;
         }
         if (j.branchTeam) {
@@ -6645,10 +6903,14 @@ const Game = {
 
   /* 【战略重组·用户口径】候选目标队：有在册成员、非预备生/非殿堂、人数<10 的队伍
      （含分团队伍及建制分团的队）。Team FT 不参与战略重组（限定企划队，解散由 2019
-     二次组阁剧情承载——人数不足时亦不得经战略重组续命，用户口径 2026-12-03）。 */
+     二次组阁剧情承载——人数不足时亦不得经战略重组续命，用户口径 2026-12-03）。
+     【用户口径 2026-12-04】纯番号队伍（站位键为分团名本身、无番号层——代表分团
+     预备生池/保旗留任层，如 "BEJ48"）不出现在战略重组候选中——预备生/保旗层
+     没有补人必要，且补员落地语义（下放入队）对其不适用。 */
   strategicReorgTargets(st) {
     st = st || this.st;
-    return this.stageTeams(st).filter(t => t !== "FT" && this.stageRoster(st, t).length < 10);
+    return this.stageTeams(st).filter(t => t !== "FT" && !this.BRANCH_STAGE_TEAMS[t]
+      && this.stageRoster(st, t).length < 10);
   },
 
   /* 【战略重组·落地】team：目标队 key；ids：拟调入成员 id 列表（其他队伍/预备生/分团均可）。
@@ -9032,7 +9294,9 @@ const Game = {
             note: j.note,
             since: { y: parseInt(st.era, 10), m: st.month },
           });
-          this.addLog(st, st.month, "影视部新签约艺人：" + j.name + "（" + (j.gen || "影视部签约艺人") + "）", "good");
+          this.addLog(st, st.month, "影视部新签约艺人：" + j.name + "（" + (j.gen || "影视部签约艺人") + "）"
+            + (j.fee ? "；介绍费 " + j.fee + " 万入账。" : ""), "good");
+          if (j.fee) st.money += j.fee;   // 【用户口径 2026-12-04】总监推荐签约的介绍费（如 2019-02 陆婷玉）
           continue;
         }
         /* 【2016】分团方向直落成员（用户口径 2026-10-25：王馨悦 4·20 直落 GNZ48
@@ -12522,7 +12786,7 @@ const Game = {
     { title: "那时，可爱的她们", type: "电视剧", cost: 400, role2: true, flagship: true },
     { title: "白银之歌", type: "网剧", cost: 260, role2: true },
     { title: "劲舞团", type: "青春歌舞片", cost: 280, role2: true },
-    { title: "十国千娇", type: "古装剧", cost: 180, noLead: true, role2: true, secondRole: "符金盏" },
+    { title: "十国千娇", aka: "浮世双娇传", type: "古装剧", cost: 180, noLead: true, role2: true, secondRole: "符金盏" },
   ],
 
   /* 【2017 专属项目书（用户口径 2026-XX）】史实投资固定 6 部，替代虚构模板
@@ -12547,10 +12811,30 @@ const Game = {
      《平行迷途》：女主黄鑫、女二梁雪；
      《小夜曲》：自 2016 移至本年，女主蔚蓝（沿原设定）+ 新增女二许晴儿/唯唯两角。 */
   filmTemplates2018: [
-    { title: "慕南枝", type: "古装剧", cost: 420, leadRole: "姜保宁", role2: true, secondRole: "董珊瑚", secondRoles: ["董珊瑚", "白愫"], support: 1, flagship: true },
+    { title: "慕南枝", aka: "嘉南传", type: "古装剧", cost: 420, leadRole: "姜保宁", role2: true, secondRole: "董珊瑚", secondRoles: ["董珊瑚", "白愫"], support: 1, flagship: true },
     { title: "一生有你", type: "青春爱情片", cost: 240 },
     { title: "平行迷途", type: "悬疑网剧", cost: 260, leadRole: "黄鑫", role2: true, secondRole: "梁雪" },
     { title: "小夜曲", type: "音乐爱情片", cost: 220, leadRole: "蔚蓝", role2: true, secondRole: "许晴儿", secondRoles: ["许晴儿", "唯唯"] },
+  ],
+
+  /* 【2019 专属项目书（用户口径 2026-12-04 更新·替代虚构模板随机书）】本年影视部与
+     公安部金盾影视联合筹备反诈题材，砍掉了大部分项目——投资项仅 2 部 + 外戏名额 3 部
+     （全量入书不随机抽取；投资额度 Agent 拟定可调）。新增字段：
+     · outside：外戏——无需投资、无回款，可正常点将（演出收益照常）、照常消耗行动点，
+       年末清算照常计入（可完成影视承诺）；
+     · noCarry：不允许延后立项（《长城行动》2020 起不再可投——错过本年即从项目书撤下）；
+     · yieldF：回款系数（当年立项兑底 1；《长城行动》回款也低=0.5）；
+     · bonusMul：点将加成倍率（《长城行动》加成奖励高=2：各槽位人气/演技/羁绊收益翻倍）；
+     · aka：剧名别名（项目书/点将窗展示用）；
+     · note：口径备注（展示用）。
+     《宠后之路》（又名《如意芳菲》）：2018 年度未投项目本年开机——不削减收益
+     （按当年立项口径：原价、回款不缩水、无延迟惩罚）；年度主打：女主傅容、女二崔绾、女配 4 角。 */
+  filmTemplates2019: [
+    { title: "宠后之路", aka: "如意芳菲", type: "古装剧", cost: 420, leadRole: "傅容", role2: true, secondRole: "崔绾", support: 4, flagship: true, note: "2018 年度项目·本年开机不削减收益" },
+    { title: "长城行动", type: "反诈题材剧", cost: 100, role2: true, support: 2, yieldF: 0.5, bonusMul: 2, noCarry: true, note: "联合公安部金盾影视推出" },
+    { title: "追球", type: "都市乒乓题材剧", outside: true, noLead: true, role2: true, secondRole: "童嘉月", note: "爱奇艺出品·外戏" },
+    { title: "漂亮书生", type: "古装校园剧", outside: true, leadRole: "雪文曦", note: "爱奇艺出品·外戏" },
+    { title: "请赐我一双翅膀", type: "民国悬疑剧", outside: true, leadRole: "林九歌", note: "东方云飞国际影视出品·外戏" },
   ],
 
   /* 项目槽位描述（项目书/点将窗共用）：女主槽 + 女二槽（多女二口径）+ 女配槽，带角色名；
@@ -12594,12 +12878,15 @@ const Game = {
        兼容旧单值 secondRole（展示/点将/落地/回款/年末清算均按数组口径） */
     const buildFixed = templates => templates.map((t, i) => ({
       pid: st.era + "_" + i,
-      title: t.title, type: t.type, cost: t.cost,
+      title: t.title, type: t.type, cost: t.cost || 0,
       role2: !!t.role2, noLead: !!t.noLead, flagship: !!t.flagship,
       leadRole: t.leadRole || null,
       secondRole: (t.secondRoles && t.secondRoles[0]) || t.secondRole || null,
       secondRoles: t.secondRoles || (t.secondRole ? [t.secondRole] : null),
       support: t.support || 0, supportRoles: t.supportRoles || null, leadHallOnly: !!t.leadHallOnly,
+      /* 【2019 专属项目书新增字段（用户口径 2026-12-04）】外戏/禁延后/回款系数/加成倍率/别名/备注 */
+      outside: !!t.outside, noCarry: !!t.noCarry, yieldF: t.yieldF || null, bonusMul: t.bonusMul || 1,
+      aka: t.aka || null, note: t.note || null,
     }));
     if (st.era === "2016") {
       projects = buildFixed(this.filmTemplates2016);
@@ -12608,6 +12895,9 @@ const Game = {
     } else if (st.era === "2018") {
       /* 【2018 专属项目书（用户口径 2026-XX）】史实投资固定 4 部（替换虚构模板随机书） */
       projects = buildFixed(this.filmTemplates2018);
+    } else if (st.era === "2019") {
+      /* 【2019 专属项目书（用户口径 2026-12-04）】金盾合作年：投资项 2 部 + 外戏 3 部 */
+      projects = buildFixed(this.filmTemplates2019);
     } else {
       const pool = this.filmTemplates.slice();
       const picks = [];
@@ -12635,8 +12925,9 @@ const Game = {
      filmAvailable 合并为「本年全部可投项目」——行动列表/项目书展示/点将窗/投资落地四处共用
      同一来源；延后投资登记进当年 f.filmTaken{era}（回款结算与年末硬性要求清算口径不变）。 */
 
-  /* 延后立项窗口：年度主打至多 2 年，非主打至多 1 年 */
-  filmCarryMaxDelay(p) { return p.flagship ? 2 : 1; },
+  /* 延后立项窗口：年度主打至多 2 年，非主打至多 1 年；noCarry 项目不允许延后
+     （用户口径 2026-12-04：《长城行动》2020 起不再可投——错过本年即撤下） */
+  filmCarryMaxDelay(p) { return p.noCarry ? 0 : (p.flagship ? 2 : 1); },
   /* 延后立项投资优惠：1 年 8 折 / 2 年 6 折 */
   filmDelayCost(p, d) { return Math.round(p.cost * (d === 1 ? 0.8 : 0.6)); },
   /* 延后立项回款缩水系数：1 年 0.85 / 2 年 0.70（当年立项为 1） */
@@ -12663,19 +12954,27 @@ const Game = {
       for (const p of hist[k]) {
         if (d > this.filmCarryMaxDelay(p)) continue;                 // 错过延后期不再能投资
         if (this.filmTakenAnywhere(st, p.pid)) continue;             // 已立项（发布当年或任一延后年）
+        /* 【2019 金盾合作年特则（用户口径 2026-12-04）】仅针对 2018 残留项目：本年开机
+           不削减收益——原价、回款不缩水、无延迟惩罚（按当年立项口径落地，delay 置 0；
+           srcEra 保留作口径记录）。2019 专属书项目（《宠后之路》等）不在豁免范围——
+           若延后立项照常走延迟惩罚（用户口径）。 */
+        const shield19 = st.era === "2019" && k === "2018";
         out.push(Object.assign({}, p, {
-          srcEra: k, delay: d,
-          cost: this.filmDelayCost(p, d), baseCost: p.cost,
-          yieldF: this.filmDelayYield(d),
+          srcEra: k, delay: shield19 ? 0 : d,
+          cost: shield19 ? p.cost : this.filmDelayCost(p, d), baseCost: p.cost,
+          yieldF: shield19 ? 1 : this.filmDelayYield(d),
+          note: shield19 ? "2018 年度项目·本年开机不削减收益" : (p.note || null),
         }));
       }
     }
     return out;
   },
 
-  /* 本年全部可投项目 = 本年项目书（delay=0）+ 延后窗口内的往年项目（cost 已折算） */
+  /* 本年全部可投项目 = 本年项目书（delay=0）+ 延后窗口内的往年项目（cost 已折算）
+     【2019 外戏（用户口径 2026-12-04）】本年项目书 yieldF 保留项目自带系数（《长城行动》0.5），
+     外戏 outside 标记随卡（投资/回款/展示三处识别） */
   filmAvailable(st) {
-    return this.filmSlate(st).map(p => Object.assign({}, p, { srcEra: st.era, delay: 0, yieldF: 1 }))
+    return this.filmSlate(st).map(p => Object.assign({}, p, { srcEra: st.era, delay: 0, yieldF: p.yieldF || 1 }))
       .concat(this.filmCarryProjects(st));
   },
 
@@ -12706,10 +13005,13 @@ const Game = {
           .map(n => st.members.find(m => m.name === n && m.status !== "left")).filter(Boolean);
         const avgPop = cast.length ? cast.reduce((s, m) => s + m.pop, 0) / cast.length : 55;
         /* 【延后立项规则】延后立项的项目回款缩水（yieldF：1年 0.85 / 2年 0.70，当年立项为 1）
-           【2025 用户口径】影视部停用特则：投资收益兑换削减至 80%（STORY.FILM25_YIELD） */
-        const ret = Math.round(p.cost * (1 + 0.10 + avgPop * 0.0012) * (p.yieldF || 1) * (st.era === "2025" ? (STORY.FILM25_YIELD || 0.8) : 1));
+           【2025 用户口径】影视部停用特则：投资收益兑换削减至 80%（STORY.FILM25_YIELD）
+           【2019 外戏（用户口径 2026-12-04）】外戏无投资无回款（outside：回款 0，账目单列） */
+        const ret = p.outside ? 0 : Math.round(p.cost * (1 + 0.10 + avgPop * 0.0012) * (p.yieldF || 1) * (st.era === "2025" ? (STORY.FILM25_YIELD || 0.8) : 1));
         total += ret;
-        lines.push("《" + p.title + "》投资 " + p.cost + " 万" + (p.delay ? "（" + p.srcEra + " 年度项目·延后 " + p.delay + " 年立项，回款缩水）" : "") + " → 回款 " + ret + " 万（女主" + (p.leadRole ? "·" + p.leadRole : "") + "：" + (p.lead || "外聘") + (secNames.length ? "／女二：" + secShow : "") + (supNames.length ? "／女配：" + supNames.join("、") : "") + "）");
+        lines.push(p.outside
+          ? "《" + p.title + "》外戏名额（" + (p.leadRole ? "女主·" + p.leadRole : "") + (p.leadRole && secNames.length ? "／" : "") + secShow + (supNames.length ? "／女配：" + supNames.join("、") : "") + "）——免投资、无回款"
+          : "《" + p.title + "》投资 " + p.cost + " 万" + (p.delay ? "（" + p.srcEra + " 年度项目·延后 " + p.delay + " 年立项，回款缩水）" : "") + " → 回款 " + ret + " 万（女主" + (p.leadRole ? "·" + p.leadRole : "") + "：" + (p.lead || "外聘") + (secNames.length ? "／女二：" + secShow : "") + (supNames.length ? "／女配：" + supNames.join("、") : "") + "）");
       }
       st.money += total;
       st.heat = this.clamp(st.heat + 2 * prev.length, 0, 100);
@@ -12733,15 +13035,19 @@ const Game = {
         if (dExp === this.filmCarryMaxDelay(p) + 1) expired.push("《" + p.title + "》（" + k + " 年度" + (p.flagship ? "·年度主打" : "") + "）");
       }
     }
-    const filmDesc = p => "《" + p.title + "》（" + p.type + (p.flagship ? "·年度主打" : "")
+    const filmDesc = p => "《" + p.title + "》" + (p.aka ? "（又名《" + p.aka + "》）" : "") + "（" + p.type + (p.flagship ? "·年度主打" : "")
       + (p.delay ? "·" + p.srcEra + " 年度项目·延后 " + p.delay + " 年" : "")
-      + "，投资 " + p.cost + " 万" + (p.delay ? "〔原价 " + p.baseCost + " 万·延后优惠〕" : "")
+      + (p.outside ? "，外戏名额·免投资无回款" : "，投资 " + p.cost + " 万" + (p.delay ? "〔原价 " + p.baseCost + " 万·延后优惠〕" : ""))
       + "，" + this.filmSlotDesc(p)
+      + (p.bonusMul && p.bonusMul > 1 ? "；点将加成×" + p.bonusMul + "·回款系数×" + (p.yieldF || 1) : "")
       + (p.flagship ? "；主演限影视部成员/总选前三" : "") + (p.leadHallOnly ? "；女主限影视部/殿堂偶像" : "")
+      + (p.note ? "；" + p.note : "")
       + (p.delay ? "；延后立项：回款缩水、热度/士气-" + 3 * p.delay
         + (p.delay >= this.filmCarryMaxDelay(p) ? "；本年为最后立项窗口" : "") : "")
       + "）";
-    pages.push({ nar: true, t: "每年八月，影视部都会把今年度的项目全部摆上桌：\n\n" + avail.map(filmDesc).join("；\n") + "\n\n项目书合计 " + avail.reduce((s, p) => s + p.cost, 0) + " 万——账上的钱，得算清楚了再签字。"
+    pages.push({ nar: true, t: (st.era === "2019"
+      ? "今年影视部的桌子比往年空得多——影视部正与公安部金盾影视联合筹备反诈题材，大部分项目都砍了；腾出来的档期换成了几部外戏名额：不用投资、没有回款，但戏照拍、脸照露，照样计入年底的影视承诺。\n\n"
+      : "") + "每年八月，影视部都会把今年度的项目全部摆上桌：\n\n" + avail.map(filmDesc).join("；\n") + "\n\n项目书合计 " + avail.reduce((s, p) => s + p.cost, 0) + " 万——账上的钱，得算清楚了再签字。"
       + (avail.some(p => p.delay > 0) ? "\n\n（延后立项条款：往年未立项的项目可延续到今年拍板——延后年份越多，投资额越低、回款越薄；且非公布当年立项视为延迟立项，舆论质疑、热度与士气下降。当年立项的项目不受影响。）" : "")
       + (expired.length ? "\n\n（已过延后期、从项目书撤下：" + expired.join("、") + "——不再能投资。）" : "") });
     pages.push({ s: "王婧", cls: "speaker-wangjing", t: "（把项目书放在你手边）投资拍板在行动板上——「影视投资」，这个月解锁，一直留到年末。每签一部，占你一个行动点。角色名单可以留空——戏照样开机，只是空着的角色没人领片酬。往年没立项的项目也还在桌上——延后再签，价钱好商量，可那算延迟立项，热度和士气都要吃舆论的亏；当年签的项目没这说法，影视部拉外部投资如期开机；过了窗口，项目就撤了。丑话说在前面：总选第一得有一部当女主角的戏，第二、第三名也得各有一部女二号——出演到女主角当然更算数——年底要是交不出来，孩子们心里会有数的。" });
@@ -12795,27 +13101,31 @@ const Game = {
        （延后 1 年 -3/-3、延后 2 年 -6/-6，数值口径见 filmCarryProjects 注释）；
        公布当年立项＝影视部拉取外部投资完成项目，无惩罚（照常热度+2）。 */
     const d = t.delay || 0;
-    const rec = { pid: pid, title: t.title, cost: t.cost, baseCost: t.baseCost || t.cost, srcEra: t.srcEra || st.era, delay: d, yieldF: d ? this.filmDelayYield(d) : 1, leadRole: t.leadRole || null, secondRole: t.secondRole || null, secondRoles: t.secondRoles || null, lead: lr ? lr.name : null, second: srs[0] || null, seconds: srs, support: t.support || 0, supportRoles: t.supportRoles || null, supports: supNames };
+    /* 【2019 专属项目书字段（用户口径 2026-12-04）】回款系数：filmAvailable 已统一折算
+       （延后项目=延后缩水系数、本年专属项目=项目自带系数——《长城行动》0.5），直接取用；
+       点将加成倍率（bonusMul——长城行动 ×2）；外戏标记随档。 */
+    const bm = t.bonusMul || 1;
+    const rec = { pid: pid, title: t.title, cost: t.cost, baseCost: t.baseCost || t.cost, srcEra: t.srcEra || st.era, delay: d, yieldF: t.yieldF || 1, leadRole: t.leadRole || null, secondRole: t.secondRole || null, secondRoles: t.secondRoles || null, lead: lr ? lr.name : null, second: srs[0] || null, seconds: srs, support: t.support || 0, supportRoles: t.supportRoles || null, supports: supNames, outside: !!t.outside, bonusMul: bm };
     taken.push(rec);
     st.flags["filmTaken" + st.era] = taken;
     st.decisions["filmInv" + st.era] = taken.length;
-    /* 点将演出收益 */
+    /* 点将演出收益（收益按 bonusMul 缩放——《长城行动》加成奖励高 ×2） */
     const findM = n => st.members.find(x => x.name === n && x.status !== "left");
     const acted = [];
-    if (lr && lr.status !== "left") { lr.pop = this.clamp(lr.pop + 3, 0, 100); lr.bond = this.clamp(lr.bond + 2, 0, 100); this.gainAct(lr, 2); acted.push(lr.name + "（女主角 人气+3 演技+2 羁绊+2）"); }
+    if (lr && lr.status !== "left") { lr.pop = this.clamp(lr.pop + 3 * bm, 0, 100); lr.bond = this.clamp(lr.bond + 2 * bm, 0, 100); this.gainAct(lr, 2 * bm); acted.push(lr.name + "（女主角 人气+" + 3 * bm + " 演技+" + 2 * bm + " 羁绊+" + 2 * bm + "）"); }
     /* 女二演出收益（2018 慕南枝/小夜曲多女二口径：每位 人气+2 演技+1 羁绊+1） */
     for (const nm of srs) {
       const m = st.members.find(x => x.name === nm && x.status !== "left");
       if (!m) continue;
-      m.pop = this.clamp(m.pop + 2, 0, 100); m.bond = this.clamp(m.bond + 1, 0, 100); this.gainAct(m, 1);
-      acted.push(nm + "（女二号 人气+2 演技+1 羁绊+1）");
+      m.pop = this.clamp(m.pop + 2 * bm, 0, 100); m.bond = this.clamp(m.bond + 1 * bm, 0, 100); this.gainAct(m, 1 * bm);
+      acted.push(nm + "（女二号 人气+" + 2 * bm + " 演技+" + 1 * bm + " 羁绊+" + 1 * bm + "）");
     }
     /* 女配演出收益（2017 专属项目书口径，拟定可调）：人气+1 演技+1，不涨羁绊 */
     for (const nm of supNames) {
       const m = st.members.find(x => x.name === nm && x.status !== "left");
       if (!m) continue;
-      m.pop = this.clamp(m.pop + 1, 0, 100); this.gainAct(m, 1);
-      acted.push(nm + "（女配 人气+1 演技+1）");
+      m.pop = this.clamp(m.pop + 1 * bm, 0, 100); this.gainAct(m, 1 * bm);
+      acted.push(nm + "（女配 人气+" + 1 * bm + " 演技+" + 1 * bm + "）");
     }
     /* 【延后立项规则】仅延迟立项（非公布当年）不涨热度并扣热度/士气——惩罚为净效应，
        与结算文案一致；公布当年立项＝外部投资到位、项目如期完成，照常热度+2 */
@@ -12825,13 +13135,19 @@ const Game = {
     } else {
       st.heat = this.clamp(st.heat + 2, 0, 100);
     }
-    const text = "《" + t.title + "》（" + t.type + "）立项，投资 " + t.cost + " 万已划拨（行动点-1"
+    /* 【2019 外戏文案（用户口径 2026-12-04）】外戏免投资无回款；bonusMul>1 注明加成 */
+    const text = t.outside
+      ? "《" + t.title + "》（" + t.type + "）外戏名额拍板——无需投资、无回款，行动点-1（热度+2）。"
+        + (acted.length ? "\n参演登记：" + acted.join("；") + "。" : "")
+        + "\n\n（外戏照常计入年末影视承诺清算；今年已接 " + taken.length + " 部。）"
+      : "《" + t.title + "》（" + t.type + "）立项，投资 " + t.cost + " 万已划拨（行动点-1"
       + (d ? " 热度-" + 3 * d + " 士气-" + 3 * d + "）。"
       : " 热度+2）。影视部拉到了外部联合投资，项目如期开机。")
       + (d ? "\n（" + t.srcEra + " 年度项目延后 " + d + " 年立项：投资按延后优惠 " + t.cost + " 万〔原价 " + t.baseCost + " 万〕，回款将缩水；项目公布已久才开机，舆论质疑公司执行力——热度-" + 3 * d + " 士气-" + 3 * d + "。）" : "")
+      + (bm > 1 ? "\n（联合公安部金盾影视：点将加成×" + bm + "；回款系数×" + (t.yieldF || 1) + "——投资小、回款薄，但履历分量重。）" : "")
       + (acted.length ? "\n参演登记：" + acted.join("；") + "。" : "")
       + "\n\n（明年 8 月回款结算——主演人气越高，回款越厚；今年已投 " + taken.length + " 部。）";
-    this.addLog(st, st.month, "影视投资：《" + t.title + "》（-" + t.cost + " 万，行动点-1）", "gold");
+    this.addLog(st, st.month, "影视投资：《" + t.title + "》（" + (t.outside ? "外戏·免投资" : "-" + t.cost + " 万") + "，行动点-1）", "gold");
     return { ok: true, text: text };
   },
 
