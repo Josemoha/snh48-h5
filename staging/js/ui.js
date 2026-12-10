@@ -1637,6 +1637,27 @@ const UI = {
       box.appendChild(mkCard("主线⑤ · 年度活动筹备",
         st.geDone && (st.rtDone || st.rtCancelled) ? "✔ 已了结" : "进行中",
         st.geDone && (st.rtDone || st.rtCancelled) ? "q-done" : "q-open", b5));
+      /* 主线六 剧场去向（仅 2026·12 危楼抉择档 d.theater26 存在时） */
+      if (st.decisions.theater26 && st.theater27) {
+        const thRepair = st.decisions.theater26 === "repair";
+        const th = st.theater27;
+        const dotsTh = this.el("div", "quest-progress");
+        for (let i = 1; i <= 3; i++) dotsTh.appendChild(this.el("div", "p-dot" + (th.stage >= i ? " on" : "")));
+        const thStageTxt = thRepair
+          ? (th.done ? "✔ 焕新回归首演礼成——日常公演回到上海本部"
+            : th.stage === 0 ? "修复方案立项 → 施工整修（需资金≥120万）→ 焕新回归首演（需资金≥60万）"
+            : th.stage === 1 ? "施工整修中（需资金≥120万，投入120万）"
+            : "回归首演筹备中（需资金≥60万，投入60万）")
+          : (th.done ? "✔ 奠基开工——" + (st.decisions.theater27Site === "oldtown" ? "老城区·音乐街区" : "滨江新区") + "新剧场开工，建设周期跨入后续年份"
+            : th.stage === 0 ? "选址评估启动 → 定址拍板（意向金40万）→ 新剧场奠基开工（需资金≥180万）"
+            : th.stage === 1 ? "定址拍板中（候选地块二选一，意向金40万）"
+            : "奠基开工筹备中（需资金≥180万，投入180万）");
+        const b6 = this.el("div", "");
+        b6.appendChild(this.el("div", "quest-detail", thStageTxt));
+        if (!th.done) b6.appendChild(dotsTh);
+        box.appendChild(mkCard(thRepair ? "主线六 · 星梦剧院修复" : "主线六 · 另寻新址",
+          th.done ? "✔ 尘埃落定" : "进行中", th.done ? "q-done" : "q-open", b6));
+      }
       this.renderActions();
       return;
     }
@@ -1901,11 +1922,24 @@ const UI = {
         : "三段：与陶莺谈话 → 赴港考察 → 考察报告拍板（开分团可行性）"));
       if (!st.hk25.done) bHk.appendChild(dots(3, st.hk25.stage));
       box.appendChild(mkCard("主线三 · 香港总选与开分团考察", st.hk25.done ? "✔ 已归档" : "进行中", st.hk25.done ? "q-done" : "q-open", bHk));
-      /* 年度活动：总选（香港）+ 金曲大赏 */
+      /* 年度活动：总选（香港）+ 金曲大赏——筹备度可视化（2026-XX 修复：此前仅文字无进度条） */
       const bGe25 = this.el("div", "");
       bGe25.appendChild(this.el("div", "quest-detail",
         "第十二届青春盛典 · 移师香港（8月开榜）　|　" + (st.geDone ? "开榜 ✔（第一名：" + (st.geResult && st.geResult.top1 || "——") + "）" : "8月开榜")
         + "　|　" + (st.rtDone ? "金曲大赏 ✔（" + st.rtScore + "/100）" : "金曲大赏 12月")));
+      if (!st.geDone) {
+        const bar25ge = this.el("div", "mc-bar pop"); bar25ge.innerHTML = "<i style=\"width:" + st.gePlan + "%\"></i>";
+        bGe25.appendChild(this.el("div", "mc-bar-label", [this.el("span", "", "总决选筹备度（香港青春盛典）"), this.el("span", "", st.gePlan + "/100")]));
+        bGe25.appendChild(bar25ge);
+      }
+      if (!st.rtDone) {
+        const bar25rt = this.el("div", "mc-bar bond"); bar25rt.innerHTML = "<i style=\"width:" + st.rtPlan + "%\"></i>";
+        bGe25.appendChild(this.el("div", "mc-bar-label", [this.el("span", "", "金曲大赏筹备度"), this.el("span", "", st.rtPlan + "/100")]));
+        bGe25.appendChild(bar25rt);
+      }
+      if (!st.geDone || !st.rtDone) {
+        bGe25.appendChild(this.el("div", "quest-detail", "「筹备青春盛典（香港）」4~7月可用 ·「筹备金曲大赏」10~12月可用"));
+      }
       box.appendChild(mkCard("年度活动 · 香港总选与大赏",
         st.geDone && st.rtDone ? "✔ 双活动收官" : "进行中", st.geDone && st.rtDone ? "q-done" : "q-open", bGe25));
       this.renderActions();
@@ -2491,6 +2525,8 @@ const UI = {
     /* 【2024·游学计划（用户口径 2026-XX）】预备生兼任 BEJ48 拍板：弹选将窗（去向：
        BEJ48 建制队伍/预备生），落地在 Game.applyYx24(dst) */
     if (res.tone === "yx24pick") { this.showYx24Picker(); return; }
+    /* 【2016~2023 通用·演技特训（用户口径批次）】先选学生，再选影视部导师（一对一） */
+    if (res.tone === "actTrainPick") { this.showActTrainPicker(); return; }
     if (res.tone === "yx25pick") { this.showYx25Picker(); return; }
     if (res.tone === "yx25upPick") { this.showYx25UpPicker(); return; }
     /* 【全线通用】公演站位调整：先弹队伍选择窗，选队后进入站位编辑窗 */
@@ -2694,7 +2730,7 @@ const UI = {
         ? " · " + p.srcEra + "年度项目·延后" + p.delay + "年（原价 " + (p.baseCost || p.cost) + " 万）·回款缩水·热度/士气-" + 3 * p.delay
           + (p.delay >= (p.flagship ? 2 : 1) ? " · 本年为最后立项窗口" : " · 至多还可延后 " + ((p.flagship ? 2 : 1) - p.delay) + " 年")
         : "";
-      b.innerHTML = "《" + p.title + "》" + (p.aka ? "（又名《" + p.aka + "》）" : "") + '<span class="pb-team">' + p.type + (p.flagship ? "·年度主打" : "") + carryNote + " · " + (p.outside ? "外戏·免投资无回款" : "投资 " + p.cost + " 万") + " · " + Game.filmSlotDesc(p) + (p.bonusMul && p.bonusMul > 1 ? " · 点将加成×" + p.bonusMul : "") + (p.flagship ? " · 主演限影视部/总选前三" : "") + (p.leadHallOnly ? " · 女主限影视部/殿堂偶像" : "") + (p.note ? " · " + p.note : "") + "</span>";
+      b.innerHTML = "《" + p.title + "》" + (p.aka ? "（又名《" + p.aka + "》）" : "") + '<span class="pb-team">' + p.type + (p.flagship ? "·年度主打" : "") + carryNote + " · " + (p.outside ? "外戏·免投资无回款" : "投资 " + p.cost + " 万") + " · " + Game.filmSlotDesc(p, st) + (p.bonusMul && p.bonusMul > 1 ? " · 点将加成×" + p.bonusMul : "") + (p.flagship ? " · 主演限影视部/总选前三" : "") + (p.leadHallOnly ? " · 女主限影视部/殿堂偶像" : "") + (p.note ? " · " + p.note : "") + "</span>";
       if (st.money < p.cost) { b.disabled = true; b.title = "资金不足"; }
       b.onclick = () => { this.closeModal(); this.castFilmProjects([p], 0, [], null); };
       grid.appendChild(b);
@@ -2765,9 +2801,18 @@ const UI = {
     /* 女二槽位（2018 慕南枝/小夜曲多女二口径）：secondRoles 数组为主，兼容旧单值 secondRole；
        role2 但无角色名时给 1 个无名槽 */
     const secSlots = p.role2 ? (p.secondRoles && p.secondRoles.length ? p.secondRoles : [p.secondRole || null]) : [];
-    /* 女主槽：仅女二号项目（noLead）不点女主（女主由公司外演员出演） */
+    /* 女主槽：仅女二号项目（noLead）不点女主（女主由公司外演员出演）；
+       续作（2022《拜托了，姐姐2》）：前作女主在籍 → 自动点将（跳过女主窗，照常结算）；
+       前作女主不在籍 → 可重点（换角：回款×0.6，标注在窗副题）；前作未投 → 自由点将 */
     const pickLead = next => {
       if (p.noLead) { next(null); return; }
+      if (p.sequelOf) {
+        const autoNm = Game.filmSequelAutoCast(st, p);
+        const prevNm = Game.filmSequelPrevLead(st, p);
+        if (autoNm) { this.toast("《" + p.title + "》女主自动点将前作主角「" + autoNm + "」（原班人马，照常结算）"); next(autoNm); return; }
+        pickRole("lead", "女主角（" + (prevNm ? "换角·前作主角「" + prevNm + "」已不在籍·回款×0.6" : "前作未投·自由点将") + "）", "人气+3 演技+2 羁绊+2", null, next);
+        return;
+      }
       pickRole("lead", "女主角" + (p.leadRole ? "（" + p.leadRole + "）" : ""), "人气+3 演技+2 羁绊+2", null, next);
     };
     /* 女配点将（2017 专属项目书口径）：一次性多选点齐（低点击量），
@@ -3417,7 +3462,7 @@ const UI = {
           if (role[m.id] === "vice") captains[t].vice = m.id;
         }
       }
-      cfg.onConfirm(captains);   // 落地校验未过时由调用方 toast 并保留弹窗
+      cfg.onConfirm(captains, () => this.closeModal());   // 第二参 close：落地成功时由调用方关闭弹窗（blocked 时保留弹窗，同既有口径）；【2026-XX 修复】CKG48 恢复旗号等终点窗此前无人关闭，确认后弹窗盖住后续 VN/界面——卡死根因
     };
     c.appendChild(counter);
     c.appendChild(grid);
@@ -3459,10 +3504,11 @@ const UI = {
           byTeam: byTeam,
           teamLabel: k => ({ G: "Team G", NIII: "Team NIII", Z: "Team Z" })[k],
           confirmLabel: "重组与任命名单敲定 →",
-          onConfirm: captains => {
+          onConfirm: (captains, close) => {
             const res = Game.applyGnzReorg20(dst, captains);
             this.renderGame();
             if (res.tone === "blocked") { this.toast(res.text); return; }   // 校验未过：弹窗保留
+            if (close) close();   // 【2026-XX 修复】成功落地关窗（此前不关，弹窗盖住后续界面——同 CKG48 卡死根因）
             this.toast(res.text);
             if (onDone) onDone();
           },
@@ -3506,10 +3552,11 @@ const UI = {
           byTeam: byTeam,
           teamLabel: k => ({ G: "Team G", NIII: "Team NIII", Z: "Team Z" })[k],
           confirmLabel: "组阁与任命名单敲定 →",
-          onConfirm: captains => {
+          onConfirm: (captains, close) => {
             const res = Game.applyGnzReorg23(dst, captains);
             this.renderGame();
             if (res.tone === "blocked") { this.toast(res.text); return; }   // 校验未过：弹窗保留
+            if (close) close();   // 【2026-XX 修复】成功落地关窗（同 CKG48 卡死根因）
             this.toast(res.text);
             if (onDone) onDone();
           },
@@ -3574,6 +3621,8 @@ const UI = {
   showCgt23SquadPicker(onDone) {
     const st = Game.st;
     const pool = Game.cgt23Recruits(st);
+    /* 【2026-XX 修复】空池兑底：不开窗直接放行（分队窗由 gate 池非空控制，此为兑底） */
+    if (!pool.length) { this.toast("CGT48 当前无自主招募在册成员——分队窗跳过"); if (onDone) onDone(); return; }
     const initial = Game.cgt23SquadAutoAssign(st);
     const teams = [
       { key: "CⅡ", label: "编入 Team CⅡ", cls: "" },
@@ -3621,7 +3670,11 @@ const UI = {
       row.appendChild(head);
       const grid = this.el("div", "pick-grid");
       for (const m of g.pool) {
-        const b = this.el("button", "pick-btn", m.name + '<span class="pb-team">' + (m.branchLabel || m.team || "") + " · 人气" + (m.pop || 0) + "</span>");
+        /* 【2026-XX 修复】el() 走 createTextNode（不解析 HTML），此前把含 <span> 的整串
+           HTML 传入 el() 第三参 → 按钮上直接显示原始代码文本；改为建空按钮后 innerHTML 赋值
+           （同 showTeamAssignPicker/showMultiPick 口径）。 */
+        const b = this.el("button", "pick-btn", "");
+        b.innerHTML = m.name + '<span class="pb-team">' + (m.branchLabel || m.team || "") + " · 人气" + (m.pop || 0) + "</span>";
         b.onclick = () => {
           if (sel[g.key] === m.name) delete sel[g.key];   // 再点取消
           else sel[g.key] = m.name;                        // 单选：同组重选自动覆盖
@@ -4372,10 +4425,11 @@ const UI = {
           byTeam: byTeam,
           teamLabel: k => "Team " + k,
           confirmLabel: "BEJ48 分队与任命敲定 →",
-          onConfirm: captains => {
+          onConfirm: (captains, close) => {
             const res = Game.doAction("reorg23", { branch: "BEJ48", assign: dst, captains: captains });
             this.renderGame();
             if (res.tone === "blocked") { this.toast(res.text); return; }   // 校验未过：弹窗保留
+            if (close) close();   // 【2026-XX 修复】成功落地关窗（CKG48 为终点窗不关则卡死，BEJ48 同步对齐）
             const openNext = () => this.showReorg23CkgPicker();
             if (res.vn) this.playScene(res.vn, () => { this.renderGame(); if (res.text) this.toast(res.text); openNext(); });
             else { if (res.text) this.toast(res.text); openNext(); }
@@ -4407,10 +4461,11 @@ const UI = {
           byTeam: byTeam,
           teamLabel: k => "Team " + k,
           confirmLabel: "CKG48 分队与任命敲定 →",
-          onConfirm: captains => {
+          onConfirm: (captains, close) => {
             const res = Game.doAction("reorg23", { branch: "CKG48", assign: dst, captains: captains });
             this.renderGame();
             if (res.tone === "blocked") { this.toast(res.text); return; }   // 校验未过：弹窗保留
+            if (close) close();   // 【2026-XX 修复】成功落地关窗——CKG48 为任命终点窗，此前无人关闭，弹窗盖住后续收官 VN/经营界面 → 卡死根因
             const after = () => { if (res.text) this.toast(res.text); };
             if (res.vn) this.playScene(res.vn, () => { this.renderGame(); after(); });
             else after();
@@ -5205,17 +5260,67 @@ const UI = {
     });
   },
 
+  /* 【2016~2023 通用·演技特训（用户口径批次）】两步选人窗：学生（本部/兼任分团在籍，
+     影视部卡除外）→ 导师（影视部成员卡，按演技降序；演技越高收获越高）。
+     落地 Game.doAction('actTrain',{studentId, mentorName})：资金-40 行动点-1，
+     flags.actTrain 登记（6 个月，可跨年；monthStart 月末推进，期满结算）。 */
+  showActTrainPicker() {
+    const st = Game.st;
+    const atStu = st.flags.actTrain ? st.flags.actTrain.student : null;
+    const mentors = Game.filmMentorPool(st);
+    const pool = Game.activeMembers(st)
+      .concat(st.members.filter(m => m.status === "branch" && st.flags.concur17 && st.flags.concur17[m.branchTeam]))
+      .filter(m => !m.film && (!atStu || m.name !== atStu))
+      .sort((a, b) => (a.skills ? a.skills.ac : 0) - (b.skills ? b.skills.ac : 0));   // 演技升序：优先补短板
+    this.showMultiPick({
+      title: "演技特训 · 选择学生",
+      sub: "指定一名成员向影视部成员一对一学艺半年（固定 6 个月，可跨年）：收获按导师演技×0.1（约+7~9，演技最难加）羁绊+6；耗资40万。学艺期间不能进行其他特训，也不参与全团特训"
+        + (atStu ? "\n⚠ " + atStu + " 正在演技特训中（同期只能一组）" : ""),
+      pool: pool,
+      max: 1,
+      confirmLabel: "「学生」定了 →",
+      cardInfo: m => (m.status === "branch" ? (m.branchLabel || m.team) : m.team) + " · 人气" + m.pop + (m.skills ? " 演技" + m.skills.ac : ""),
+      onConfirm: ids => {
+        const stu = ids.length ? st.members.find(x => x.id === ids[0]) : null;
+        if (!stu) return;
+        const c = this.card("演技特训 · 选择导师（影视部）", "「" + stu.name + "」将向谁学艺半年？导师演技越高，收获越高（当前导师：" + mentors.map(m => m.name + "·演技" + m.skills.ac).join("、") + "）");
+        const grid = this.el("div", "pick-grid");
+        for (const men of mentors) {
+          const b = this.el("button", "pick-btn", "");
+          b.innerHTML = men.name + '<span class="pb-team">影视部 · 演技' + men.skills.ac + " · 预计收获演技+" + Math.max(3, Math.round((men.skills.ac || 0) * 0.1)) + "</span>";
+          b.onclick = () => {
+            this.closeModal();
+            const res = Game.doAction("actTrain", { studentId: stu.id, mentorName: men.name });
+            if (!res || res.tone === "actTrainPick") return;
+            this.renderGame();
+            this.toast(res.text);
+          };
+          grid.appendChild(b);
+        }
+        c.appendChild(grid);
+        const cancel = this.el("button", "btn btn-ghost modal-close", "先不学了（不消耗行动）");
+        cancel.onclick = () => this.closeModal();
+        c.appendChild(cancel);
+        this.modal(c);
+      },
+    });
+  },
+
   /* 特训三项（用户口径 2026-XX：唱功/舞蹈/MC 各自独立行动）：成员选择窗（按目标技能升序：优先补短板） */
   showCoachPicker(skillId) {
     const SK = { coachVo: ["vo", "唱功"], coachDa: ["da", "舞蹈"], coachMc: ["mc", "MC"] };
     const key = SK[skillId] ? SK[skillId][0] : "vo", skName = SK[skillId] ? SK[skillId][1] : "唱功";
     const val = m => m.skills ? m.skills[key] : (m.pwr || 0);
-    /* 【用户口径 2026-12-03】可选本部在籍 + 玩家兼任分团（flags.concur17）在籍成员 */
+    /* 【用户口径 2026-12-03】可选本部在籍 + 玩家兼任分团（flags.concur17）在籍成员；
+       【用户口径批次·演技特训守卫】学艺中学生排除（一对一指导占用，不能同时其他特训） */
     const stC = Game.st;
+    const atStuUi = stC.flags.actTrain ? stC.flags.actTrain.student : null;
     const pool = Game.activeMembers(stC)
       .concat(stC.members.filter(m => m.status === "branch" && stC.flags.concur17 && stC.flags.concur17[m.branchTeam]))
+      .filter(m => !atStuUi || m.name !== atStuUi)
       .slice().sort((a, b) => val(a) - val(b));
-    const c = this.card(skName + "特训 · 选择成员", "选择一名成员进行一对一" + skName + "特训（" + skName + "+6 羁绊+4 资金-20万" + "）");
+    const c = this.card(skName + "特训 · 选择成员", "选择一名成员进行一对一" + skName + "特训（" + skName + "+6 羁绊+4 资金-20万" + "）"
+      + (atStuUi ? "\n⚠ " + atStuUi + " 正在演技特训中，不在候选之列（学艺期间不能进行其他特训）" : ""));
     const grid = this.el("div", "pick-grid");
     for (const m of pool) {
       const b = this.el("button", "pick-btn", "");

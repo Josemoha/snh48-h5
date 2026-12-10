@@ -538,6 +538,8 @@ const Game = {
       /* 2027 新主线状态 */
       branch27: { stage: 0, open: false, openMonth: 0 },        // 主线一：WHN48（仅王婧派/平衡派）
       film: { stage: 0, done: false, doneMonth: 0 },            // 主线二：影视部焕新
+      /* 主线六：剧场去向（仅 2026·12 危楼抉择档 d.theater26 存在时开放；修复/另寻新址三段） */
+      theater27: { stage: 0, done: false },
       pwrBase: pwrBase,
       gePlan: 0, geStrategy: null, geDone: false, geResult: null,
       rtPlan: 0, rtDone: false, rtScore: 0, rtCancelled: false,
@@ -6492,6 +6494,48 @@ const Game = {
     return { text: "", tone: "none" };
   },
 
+  /* 【2027 主线六】剧场去向阶段门控（repair 施工120/回归60；relocate 意向40/奠基180） */
+  theater27BlockReason() {
+    const st = this.st;
+    const th = st.theater27 || (st.theater27 = { stage: 0, done: false });
+    const thRepair = st.decisions.theater26 === "repair";
+    if (th.stage === 1) return thRepair ? (st.money < 120 ? "资金不足（施工整修需≥120万）" : null) : (st.money < 40 ? "资金不足（定址意向金需≥40万）" : null);
+    if (th.stage === 2) return thRepair ? (st.money < 60 ? "资金不足（回归首演需≥60万）" : null) : (st.money < 180 ? "资金不足（奠基开工需≥180万）" : null);
+    return null;
+  },
+
+  /* 【2027 主线六】剧场去向推进（阶段场景见 STORY.scenes27.thrFix系列/thrNew系列）：
+     repair：方案立项(0→1) → 施工整修(1→2，投入120随 theater27FixStyle 选项落地) →
+       焕新回归首演(2→3，投入60，done，热度+8 士气+4)；
+     relocate：选址评估(0→1) → 定址拍板(1→2，意向金40随 theater27Site 选项落地) →
+       新剧场奠基开工(2→3，投入180，done，热度+6 士气+3)。 */
+  advanceTheater27() {
+    const st = this.st;
+    const th = st.theater27;
+    const thRepair = st.decisions.theater26 === "repair";
+    const S = STORY.scenes27;
+    if (thRepair) {
+      if (th.stage === 0) { th.stage = 1; return { text: "修复方案过会：一百二十万加固整修、六十万内装焕新——这条河的第一个家，值得。", tone: "main", vn: S.thrFix1 }; }
+      if (th.stage === 1) { th.stage = 2; return { text: "施工整修启动：脚手架把星梦剧院包了起来，围挡上印着「第二个家，焕新归来」。", tone: "main", vn: S.thrFix2 }; }
+      if (th.stage === 2) {
+        st.money -= 60; th.stage = 3; th.done = true;
+        st.heat = this.clamp(st.heat + 8, 0, 100); st.morale = this.clamp(st.morale + 4, 0, 100);
+        this.addLog(st, st.month, "★主线六「剧场修复」达成：星梦剧院焕新回归，日常公演回到上海本部。", "main");
+        return { text: "回归首演礼成：灯墙重新亮起，比出事之前更亮。（资金-60万 热度+8 士气+4）", tone: "main", vn: S.thrFix3 };
+      }
+    } else {
+      if (th.stage === 0) { th.stage = 1; return { text: "选址评估启动：交通、客流、租金、规划红线，一张一张表填过去。", tone: "main", vn: S.thrNew1 }; }
+      if (th.stage === 1) { th.stage = 2; return { text: "定址拍板提上日程：两个候选地块杀进最后一轮——这次，你自己定。", tone: "main", vn: S.thrNew2 }; }
+      if (th.stage === 2) {
+        st.money -= 180; th.stage = 3; th.done = true;
+        st.heat = this.clamp(st.heat + 6, 0, 100); st.morale = this.clamp(st.morale + 3, 0, 100);
+        this.addLog(st, st.month, "★主线六「另寻新址」达成：新剧场奠基开工（" + (st.decisions.theater27Site === "oldtown" ? "老城区·音乐街区" : "滨江新区") + "）。", "main");
+        return { text: "奠基开工：铁锄插进新地块的黄土里，像十年前上海第一个剧场打下的第一根桩。（资金-180万 热度+6 士气+3）", tone: "main", vn: S.thrNew3 };
+      }
+    }
+    return { text: "", tone: "none" };
+  },
+
   /* 成员卡结构：{ id, name, team, gen, pop, bond, status: 'active'|'left'|'rest'|'branch',
                    branchTeam?, branchLabel?（2026 分团成员的完整队伍标注） } */
   /* 【2018 通用】《国风美少年》内推名额落地：被选中者人气+5 羁绊+3；
@@ -7216,6 +7260,7 @@ const Game = {
     if (st.cgt.settled === undefined) st.cgt.settled = 0;
     if (st.cgt.settleDone === undefined) st.cgt.settleDone = false;
     if (!st.elim) st.elim = { executed: 0, defied: 0, transferred: 0, warned: false };
+    if (!st.theater27) st.theater27 = { stage: 0, done: false };   // 主线六剧场去向兑底（旧档兼容；无 theater26 决策时行动不出现）
     if (st.rtCancelled === undefined) st.rtCancelled = false;
     /* 【旧档兑底】修复前建的 2016/2017 档：唐安琪可能已被旧版离团表置为暂休，而团建链
        拒绝请假（tanqiQJ16=refuse）是修复后才可选的路线——旧档既无决策也无 tbNiiBld16
@@ -8558,10 +8603,12 @@ const Game = {
     if (st.decisions.cgt23Squad) return { text: "CGT48 分队早已落定。", tone: "blocked" };
     const pool = this.cgt23Recruits(st);
     if (!pool.length) {
-      st.decisions.cgt23Squad = {};
-      this.addLog(st, st.month, "CGT48 分队：无自主招募在册成员，空转（预备生建制维持）。", "normal");
+      /* 【2026-XX 修复】空池不再登记 decisions.cgt23Squad（旧行为登记空名册会永久封死
+         后续分队窗口径——初期成员成立后永无分队）；仅提示空转，待首批成员入册后
+         cgt23SquadPick gate（池非空）重新注入。 */
+      this.addLog(st, st.month, "CGT48 分队：无自主招募在册成员，空转（预备生建制维持；首批入册后再分队）。", "normal");
       this.save();
-      return { text: "CGT48 当前无自主招募在册成员——分队空转。（决策 cgt23Squad 已登记）", tone: "main" };
+      return { text: "CGT48 当前无自主招募在册成员——分队空转，首批成员入册后再分队。", tone: "main" };
     }
     const tkeys = ["CⅡ", "GⅡ"];
     assign = assign || {};
@@ -9246,9 +9293,43 @@ const Game = {
     this.limitUnitReturnCheck(st);
 
     // ⓪'''' 成员属性系统 v2（v0.14.10）追补：四维技能补建（新建卡/旧档统一入口）+ 失格值初始化
+    //    【用户口径批次】影视部成员卡（film=true，team HALL）初始演技略高——专业出身高于同期偶像：
+    //    影视部卡技能以演技主导（ac=人气映射 50~88，vo/da/mc 低值；syncPwr 回灌聚合实力，
+    //    影视部卡不参选总选、口径不变；f.filmSkillsInit 标记供全团特训跳过）；
+    //    偶像出身转影视部者（已有技能体系）不动。
     for (const m of st.members) {
-      if (m.pwr != null && !m.skills) this.initSkills(m);
+      if (m.film && !m.filmSkillsInit && !m.skills && m.status !== "left") {
+        m.skills = { vo: 15, da: 15, mc: 30, ac: this.clamp(Math.round((m.pop || 55) + 12), 50, 88) };
+        m.filmSkillsInit = true;
+        this.syncPwr(m);
+      } else if (m.pwr != null && !m.skills) this.initSkills(m);
       if ((m.status === "active" || m.status === "branch") && !m.hall && m.dq == null) m.dq = 0;
+    }
+
+    // ⓪'''''【演技特训·月末推进（用户口径批次）】固定 6 个月、可跨年（flags.actTrain 全量
+    //    携带——同源陷阱②自查：非年间一次性旗标，无 delete 清单触碰）：期满结算——
+    //    收获按导师当前演技 ×0.1（约+7~9，演技最难加·用户口径批次修订，gainAct 途径封顶 90），羁绊+6；
+    //    任一方不在册则中途终止（无收获）。进行中学生排除其他特训与全团特训（coach/train 处守卫）。 */
+    {
+      const at = st.flags.actTrain;
+      if (at) {
+        at.left--;
+        if (at.left <= 0) {
+          const stu = st.members.find(m => m.name === at.student && m.status !== "left");
+          const men = st.members.find(m => m.name === at.mentor && m.status !== "left");
+          if (stu && men && men.skills && men.skills.ac != null) {
+            const gain = Math.max(3, Math.round((men.skills.ac || 0) * 0.1));
+            this.gainAct(stu, gain);
+            this.relAdd(st, stu.id, men.id, 6);
+            this.addLog(st, st.month, "演技特训结业：" + at.student + " 半年一对一指导期满，向 " + at.mentor + " 学成——演技+" + gain + " 羁绊+6。", "gold");
+          } else {
+            this.addLog(st, st.month, "演技特训中途终止：" + at.student + " / " + at.mentor + " 一方不在册，指导结束（无收获）。", "normal");
+          }
+          delete st.flags.actTrain;
+        } else {
+          this.addLog(st, st.month, "演技特训进行中：" + at.student + " → " + at.mentor + "（剩余 " + at.left + " 个月）", "normal");
+        }
+      }
     }
 
     // ① 新成员入队（2016：六期生3月 / 七期生9、10月；2017：八期生4、5、6、9、10月 + SHY48二期生；2018：九/十/十一期生+分团新期生；
@@ -10333,6 +10414,23 @@ const Game = {
           disabled: st.film.stage >= 3 || (st.film.stage === 1 && st.money < 30) || (st.film.stage === 2 && st.money < 120),
           disabledTip: st.film.stage === 1 ? "资金不足（项目遴选至少需30万）" :
                        st.film.stage === 2 ? "资金不足（开机需≥120万）" : "" },
+        /* 【主线六·剧场去向（2026 危楼抉择回收，用户口径批次）】修复/另寻新址三段：
+           repair 方案立项→施工整修（-120）→焕新回归首演（-60）；relocate 选址评估→定址拍板
+           （意向金-40）→奠基开工（-180）。仅 d.theater26 存在时出现（快速通道档无决策不开放）。 */
+        ...(st.decisions.theater26 && st.theater27 ? (() => {
+          const th = st.theater27, thRepair = st.decisions.theater26 === "repair";
+          const thDesc = thRepair
+            ? { 0: "修复方案立项：结构加固与整体翻新预算过会", 1: "施工整修（需资金≥120万，投入120万）", 2: "焕新回归首演（需资金≥60万，投入60万）", 3: "★已修复——星梦剧院焕新回归" }
+            : { 0: "选址评估启动：交通/客流/租金/规划红线逐项排查", 1: "定址拍板（候选地块二选一，意向金40万）", 2: "新剧场奠基开工（需资金≥180万，投入180万）", 3: "★已奠基——新剧场开工，建设周期跨入后续年份" };
+          const thDisabled = th.stage >= 3
+            || (th.stage === 1 && thRepair && st.money < 120)
+            || (th.stage === 1 && !thRepair && st.money < 40)
+            || (th.stage === 2 && thRepair && st.money < 60)
+            || (th.stage === 2 && !thRepair && st.money < 180);
+          const thTip = th.stage === 1 ? (thRepair ? "资金不足（施工整修需≥120万）" : "资金不足（定址意向金需≥40万）")
+            : th.stage === 2 ? (thRepair ? "资金不足（回归首演需≥60万）" : "资金不足（奠基开工需≥180万）") : "";
+          return [{ id: "theater27", main: true, name: thRepair ? "推进剧场修复" : "推进新剧场选址", desc: thDesc[th.stage], disabled: thDisabled, disabledTip: thTip }];
+        })() : []),
         { id: "ge", main: true, name: "筹备总选举", desc: "打投组织、物料与拉票（7月总选前，筹备度+18）",
           disabled: st.month < 2 || st.month > 6 || st.geDone },
         { id: "rt", main: true, name: "筹备金曲大赏", desc: st.rtCancelled ? "金曲大赏已被取消" : "舞台编排与新歌打磨（12月大赏前，筹备度+20）",
@@ -10392,6 +10490,39 @@ const Game = {
     ];
   },
 
+  /* 【2016~2023 通用·演技特训（用户口径批次）】导师池：影视部成员卡（film=true，含
+     荣誉殿堂·影视部 HALL 卡），在册且有演技值（skills.ac）；无可选导师则行动不出现。 */
+  filmMentorPool(st) {
+    return st.members.filter(m => m.film && m.status !== "left" && m.skills && m.skills.ac != null)
+      .sort((a, b) => (b.skills.ac || 0) - (a.skills.ac || 0));
+  },
+
+  /* 【2016~2023 通用·演技特训（用户口径批次）】指定成员向影视部成员学艺半年
+     （固定 6 个月，可跨年——flags.actTrain 全量携带）：收获按导师当前演技 ×0.1
+     （约+7~9，演技最难加·用户口径批次修订，gainAct 途径封顶 90），羁绊+6；一次性拍板（40 万，
+     耗 1 行动点）；一对一指导——同一时间仅一组，学生特训期间排除其他特训项与
+     全团特训（coach/train 守卫）；无可选导师则不生效。
+     2024/2025 影视部停用年不可用；2027 完成影视部焕新主线后恢复可用。 */
+  actTrainAllowed(st) {
+    if (st.era >= "2016" && st.era <= "2023") return true;
+    if (st.era === "2027") return !!(st.film && st.film.done);
+    return false;
+  },
+  actTrainApply(st, studentId, mentorName) {
+    if (!this.actTrainAllowed(st)) return { text: "本年度没有演技特训通道。", tone: "blocked" };
+    if (st.flags.actTrain) return { text: "已有成员在演技特训中（" + st.flags.actTrain.student + " → " + st.flags.actTrain.mentor + "，剩余 " + st.flags.actTrain.left + " 个月）——一对一指导，同期只能一组。", tone: "blocked" };
+    if (st.money < 40) return { text: "资金不足（半年一对一指导费需≥40万）。", tone: "blocked" };
+    const stu = st.members.find(x => x.id === studentId || x.name === studentId);
+    if (!stu || !(stu.status === "active" || stu.status === "branch")) return { text: "学生不在册。", tone: "blocked" };
+    if (stu.film) return { text: "影视部成员不需要向影视部学艺。", tone: "blocked" };
+    const men = this.filmMentorPool(st).find(x => x.name === mentorName);
+    if (!men) return { text: "导师不在影视部在册名单中。", tone: "blocked" };
+    st.money -= 40;
+    st.flags.actTrain = { student: stu.name, mentor: men.name, left: 6, startY: parseInt(st.era, 10), startM: st.month };
+    this.addLog(st, st.month, "演技特训开课：" + stu.name + " 将向影视部 " + men.name + "（演技" + men.skills.ac + "）一对一学艺 6 个月（资金-40万）。", "gold");
+    return { text: "演技特训开课：" + stu.name + " 将随 " + men.name + " 进组学艺半年——期满按导师演技结算收获（导师演技越高，收获越高）；学艺期间不能进行其他特训，也不参与全团特训。（资金-40万；行动点-1）", tone: "good" };
+  },
+
   /* 【v0.13.1】全线通用：在各年代线行动列表末尾追加「队伍团建」 */
   listActions() {
     const st = this.st;
@@ -10405,6 +10536,22 @@ const Game = {
         acts.push({ id: ct[0], main: true, name: ct[1] + "特训",
           desc: "一对一特训：目标成员" + ct[1] + "+6 羁绊+4（耗资20万；可选玩家兼任分团成员）",
           disabled: st.money < 20, disabledTip: st.money < 20 ? "资金不足（需≥20万）" : "" });
+      }
+    }
+    /* 【2016~2023 通用·演技特训（用户口径批次）】向影视部成员学艺半年（一对一，同期一组）：
+       可用年份 2016~2023；2027 完成影视部焕新主线后恢复；2024/2025/2026 不可用。
+       无可选导师则不出现；进行中显示进度（disabled，占用一对一槽）。 */
+    if (this.actTrainAllowed(st)) {
+      const mentors = this.filmMentorPool(st);
+      const at = st.flags.actTrain;
+      if (at) {
+        acts.push({ id: "actTrain", main: true, name: "演技特训（进行中）",
+          desc: at.student + " → " + at.mentor + "（剩余 " + at.left + " 个月；一对一指导，同期只能一组；学艺期间不参与其他特训/全团特训）",
+          disabled: true, disabledTip: "指导进行中" });
+      } else if (mentors.length) {
+        acts.push({ id: "actTrain", main: true, name: "演技特训",
+          desc: "指定成员向影视部成员一对一学艺半年（固定 6 个月，可跨年）：收获按导师演技×0.4（导师演技越高收获越高）羁绊+6（耗资40万；导师：" + mentors.slice(0, 3).map(m => m.name + "·演技" + m.skills.ac).join("、") + (mentors.length > 3 ? " 等" : "") + "）",
+          disabled: st.money < 40, disabledTip: st.money < 40 ? "资金不足（需≥40万）" : "" });
       }
     }
     /* 2020 疫情 1~3 月 / 2022 奥密克戎停演 3~6 月：聚众类行动（队伍团建）停办 */
@@ -10734,6 +10881,15 @@ const Game = {
         res = this.advanceFilm();
         break;
       }
+      case "theater27": {
+        /* 【主线六·剧场去向】引擎层门控（与按钮 disabled 双保险；无 2026 危楼决策不出现） */
+        if (!st.decisions.theater26 || !st.theater27) return { text: "剧场去向尚未立项——去年底没有这场抉择。", tone: "blocked" };
+        if (st.theater27.done) return { text: "剧场去向已尘埃落定。", tone: "blocked" };
+        const blockedTh = this.theater27BlockReason();
+        if (blockedTh) return { text: "剧场专项暂无法推进：" + blockedTh, tone: "blocked" };
+        res = this.advanceTheater27();
+        break;
+      }
       case "orig": {
         const repOrig = this.isReplicate(st);
         if (this.origCount(st) >= 4) return { text: repOrig ? "四支队伍的复刻公演都已排练完成。" : "四支队伍的原创公演都已制作完成。", tone: "blocked" };
@@ -10746,8 +10902,11 @@ const Game = {
         /* 【用户口径 2026-XX】成员特训拆三项（唱功/舞蹈/MC）：指定技能+6（封顶90），
            羁绊+4；有技能体系者 syncPwr 重算聚合实力（四维均值），无技能体系的异常旧档兑底直加 pwr。
            【用户口径 2026-12-03】可选玩家兼任分团（flags.concur17）在籍成员——分团在籍卡
-           有技能体系走 skills，无技能体系走 pwr 兑底；两者皆无（2026 简卡）仅羁绊+4。 */
+           有技能体系走 skills，无技能体系走 pwr 兑底；两者皆无（2026 简卡）仅羁绊+4。
+           【用户口径批次·演技特训守卫】学艺中学生不能同时进行其他特训（一对一指导占用）。 */
         const m = st.members.find(x => x.id === payload.memberId);
+        if (st.flags.actTrain && st.flags.actTrain.student === (m && m.name))
+          return { text: m.name + " 正在演技特训中（" + st.flags.actTrain.mentor + " 一对一指导，剩余 " + st.flags.actTrain.left + " 个月）——不能同时进行其他特训。", tone: "blocked" };
         const mConcur = m && m.status === "branch" && !!(st.flags.concur17 && st.flags.concur17[m.branchTeam]);
         if (!m || (m.status !== "active" && !mConcur)) return null;
         st.money = Math.max(0, st.money - 20);
@@ -11135,14 +11294,27 @@ const Game = {
            聚合实力随四维均值自然上浮；无技能体系的异常旧档不落地。 */
         let trainTail = "";
         let weakN = 0;
+        const atStu = st.flags.actTrain ? st.flags.actTrain.student : null;
+        let atSkip = false;
         for (const m of st.members) {
           if (!m.skills || !(m.status === "active" || m.status === "branch")) continue;
+          if (atStu && m.name === atStu) { atSkip = true; continue; }   // 【用户口径批次·演技特训守卫】学艺中学生排除
+          if (m.filmSkillsInit) continue;                               // 影视部专属技能卡不参与全团特训
           const k = ["vo", "da", "mc"].reduce((a, b) => m.skills[a] <= m.skills[b] ? a : b);
           if (m.skills[k] < 90) { m.skills[k]++; weakN++; }
           this.syncPwr(m);
         }
         if (weakN) trainTail = " 全团 " + weakN + " 人补了弱项技能+1（唱功/舞蹈/MC 各取最低项，不含演技；聚合实力随四维均值重算）。";
+        if (atSkip) trainTail += "（" + atStu + " 演技特训中，本轮未参与全团特训）";
         res = { text: "全团特训一天，整齐度提升明显。（训练度+12 资金-15 士气-2）" + trainTail, tone: "normal" };
+        break;
+      }
+      case "actTrain": {
+        /* 【2016~2023 通用·演技特训（用户口径批次）】无 payload → 弹学艺选人窗（不耗行动点）；
+           带 payload {studentId, mentorName} → 落地开课（资金+行动点各扣一次）。 */
+        if (!payload || !payload.studentId || !payload.mentorName) return { text: "", tone: "actTrainPick" };
+        res = this.actTrainApply(st, payload.studentId, payload.mentorName);
+        if (res.tone === "blocked") return res;   // 拦截时不耗行动点
         break;
       }
       case "filmInvest": {
@@ -12837,15 +13009,126 @@ const Game = {
     { title: "请赐我一双翅膀", type: "民国悬疑剧", outside: true, leadRole: "林九歌", note: "东方云飞国际影视出品·外戏" },
   ],
 
+  /* 【2020 专属项目书（用户口径 2026-XX 批次·替代虚构模板随机书）】史实投资固定 5 部
+     （仅 2020 线 filmSlate 采用，全量入书不随机抽取；类型/投资额度 Agent 拟定可调）：
+     《唐小山赶考记》（又名《替嫁小才女》）：年度主打——女主唐小山、女二纪沉鱼/师锦兰
+       两角（secondRoles 多女二）、女配 3 角（角色名待用户考据补充，先留空）；
+     《醒来》（情感谍战）：女主金宝、女二苏门；
+     《北斗》：女主一角（角色名待用户考据补充，先留空）；
+     《予我一生》：女主姜槐一角；
+     《吃谜少女》：女主夏瞳一角。
+     字段语义同 filmTemplates2016/2017（leadRole/secondRoles/support/flagship 等）。 */
+  filmTemplates2020: [
+    { title: "唐小山赶考记", aka: "替嫁小才女", type: "古装喜剧", cost: 380, leadRole: "唐小山", role2: true, secondRoles: ["纪沉鱼", "师锦兰"], support: 3, flagship: true },
+    { title: "醒来", type: "情感谍战剧", cost: 280, leadRole: "金宝", role2: true, secondRole: "苏门" },
+    { title: "北斗", type: "都市科技剧", cost: 240 },
+    { title: "予我一生", type: "青春情感剧", cost: 220, leadRole: "姜槐", role2: false },
+    { title: "吃谜少女", type: "悬疑网剧", cost: 180, leadRole: "夏瞳", role2: false },
+  ],
+
+  /* 【2021 专属项目书（用户口径 2026-XX 批次·替代虚构模板随机书）】史实投资固定 5 部
+     （仅 2021 线 filmSlate 采用，全量入书不随机抽取；类型/投资额度 Agent 拟定可调）：
+     《亲爱的天狐大人》：年度主打——女主由公司外演员出演（noLead），女二苏浅浅/苏深深
+       两角（secondRoles 多女二）、女配 3 角（角色名待用户考据补充，先留空）；
+     《花轿》（宅斗言情）：女主郁棠一角；
+     《毕业那天我们一起失恋》：女主桃子一角；
+     《倾国策之西方有佳人》（又名《西行长歌》）：女主唐麟一角；
+     《拜托了，姐姐》：女主孙唯伊一角、女配 2 角。
+     字段语义同 filmTemplates2016/2017（noLead/secondRoles/support/flagship 等）。 */
+  filmTemplates2021: [
+    { title: "亲爱的天狐大人", type: "古装奇幻甜宠剧", cost: 400, noLead: true, role2: true, secondRoles: ["苏浅浅", "苏深深"], support: 3, flagship: true },
+    { title: "花轿", type: "宅斗言情剧", cost: 240, leadRole: "郁棠", role2: false },
+    { title: "毕业那天我们一起失恋", type: "青春校园剧", cost: 200, leadRole: "桃子", role2: false },
+    { title: "倾国策之西方有佳人", aka: "西行长歌", type: "古装传奇剧", cost: 260, leadRole: "唐麟", role2: false },
+    { title: "拜托了，姐姐", type: "都市青春剧", cost: 230, leadRole: "孙唯伊", role2: false, support: 2 },
+  ],
+
+  /* 【2022 专属项目书续作条目（用户口径批次）】《拜托了，姐姐2》：2021《拜托了，姐姐》续作——
+     女主自动点将前作女主（前作 filmTaken 记录的 lead，在籍时照常结算）；前作女主不在籍
+     （2022 通用离团等）→ 主角可重点（换角：投资回款×0.6）；女配 2 角照常可重点。
+     sequelOf：续作前作片名（filmSequelPrevLead/AutoCast 据此自动点将）。 */
+
+  /* 【2022 专属项目书（用户口径 2026-XX 批次·替代虚构模板随机书）】史实投资固定 6 部
+     （仅 2022 线 filmSlate 采用，全量入书不随机抽取；类型/投资额度 Agent 拟定可调）：
+     《白月映星河》：元宇宙虚实交融·新仙侠创新巨制，年度主打——女主/女二各一角
+       （角色名待用户考据补充，先留空）、女配 2 角；
+     《问君侯》：女主李明楼一角；
+     《吾命为凰将门盛华》：女主/女二各一角（角色名待用户考据补充；剧名按用户口径
+       整体登记，是否拆为《吾命为凰》/《将门盛华》待用户复核）；
+     《你的来电》（青春电竞）：女主林京一角；
+     《明月苍茫》：仅设女二号镜儿（女主由公司外演员出演 noLead）。
+     字段语义同 filmTemplates2016/2017（leadRole/secondRoles/support/noLead/flagship 等）。 */
+  filmTemplates2022: [
+    { title: "白月映星河", type: "元宇宙虚实交融新仙侠巨制", cost: 480, role2: true, support: 2, flagship: true },
+    { title: "问君侯", type: "古装权谋剧", cost: 260, leadRole: "李明楼", role2: false },
+    { title: "吾命为凰将门盛华", type: "古装女频剧", cost: 240, role2: true },
+    { title: "你的来电", type: "青春电竞剧", cost: 220, leadRole: "林京", role2: false },
+    { title: "明月苍茫", type: "古装奇幻剧", cost: 200, noLead: true, role2: true, secondRole: "镜儿" },
+    { title: "拜托了，姐姐2", type: "都市青春剧", cost: 240, sequelOf: "拜托了，姐姐", role2: false, support: 2 },
+  ],
+
+  /* 【2023 专属项目书（用户口径 2026-XX 批次·替代虚构模板随机书）】史实投资固定 4 部
+     （仅 2023 线 filmSlate 采用，全量入书不随机抽取；类型/投资额度 Agent 拟定可调）：
+     《误长生》（又名《花戎》）：年度主打——女主魏枝、女二意儿、女配 3 角
+       （角色名待用户考据补充，先留空）；
+     《流金之城》：女主/女二各一角（角色名待用户考据补充，先留空）；
+     《我的房分你一半》：女主陈恩赐、女二陆星；
+     《拜托了，花戎少女》：女主蔡小爱、女二具恩兆/金可可两角（secondRoles 多女二）、
+       女配 2 角。
+     字段语义同 filmTemplates2016/2017（leadRole/secondRoles/support/flagship 等）。 */
+  filmTemplates2023: [
+    { title: "误长生", aka: "花戎", type: "古装仙侠剧", cost: 460, leadRole: "魏枝", role2: true, secondRole: "意儿", support: 3, flagship: true },
+    { title: "流金之城", type: "都市商战剧", cost: 260, role2: true },
+    { title: "我的房分你一半", type: "都市情感剧", cost: 220, leadRole: "陈恩赐", role2: true, secondRole: "陆星" },
+    { title: "拜托了，花戎少女", type: "青春成长剧", cost: 240, leadRole: "蔡小爱", role2: true, secondRoles: ["具恩兆", "金可可"], support: 2 },
+  ],
+
+  /* 【2024 专属项目书（用户口径 2026-XX 批次·影视寒冬特则）】今年只开一部剧：
+     自制剧反响很差、影视部效益不佳——年度主打《勿扰飞升》是最后一搏（全量入书
+     不随机抽取；同期往年项目延后立项只允许去年的主打项目——filmCarryProjects 2024 特则；
+     2024 未完成影视承诺不惩罚（filmReqCheck 覆盖 2016~2023，2024 豁免——影视寒冬特则）。
+     《勿扰飞升》：女主箜篌、女二凌波/灵慧两角（secondRoles 多女二）。 */
+  filmTemplates2024: [
+    { title: "勿扰飞升", type: "古装仙侠剧", cost: 460, leadRole: "箜篌", role2: true, secondRoles: ["凌波", "灵慧"], support: 0, flagship: true, note: "影视寒冬·年度最后一搏" },
+  ],
+
   /* 项目槽位描述（项目书/点将窗共用）：女主槽 + 女二槽（多女二口径）+ 女配槽，带角色名；
-     仅女二号项目无女主槽 */
-  filmSlotDesc(p) {
-    const lead = p.noLead ? null : "女主角" + (p.leadRole ? "（" + p.leadRole + "）" : "");
+     仅女二号项目无女主槽；续作（sequelOf）女主槽按前作女主实况动态标注（需传 st） */
+  filmSlotDesc(p, st) {
+    let lead = p.noLead ? null : "女主角" + (p.leadRole ? "（" + p.leadRole + "）" : "");
+    if (p.sequelOf) {
+      const prevNm = this.filmSequelPrevLead(st, p);
+      if (!prevNm) lead = "女主角（前作未投·自由点将）";
+      else if (this.filmSequelAutoCast(st, p)) lead = "女主角（自动点将前作主角·照常结算）";
+      else lead = "女主角（换角·前作主角已不在籍·回款×0.6）";
+    }
     const secRoles = p.secondRoles && p.secondRoles.length ? p.secondRoles : (p.secondRole ? [p.secondRole] : []);
     const second = p.role2 ? "女二号" + (secRoles.length > 1 ? "×" + secRoles.length : "")
       + (secRoles.length ? "（" + secRoles.join("、") + "）" : "") : null;
     const support = p.support ? "女配×" + p.support + (p.supportRoles && p.supportRoles.length ? "（" + p.supportRoles.join("、") + "）" : "") : null;
     return [lead, second, support].filter(Boolean).join(" + ") || "—";
+  },
+
+  /* 【2022 续作《拜托了，姐姐2》】前作女主检索：近两年 filmTaken 记录中前作片名的 lead */
+  filmSequelPrevLead(st, p) {
+    if (!p || !p.sequelOf) return null;
+    const curY = parseInt(st.era, 10);
+    for (let y = curY - 1; y >= curY - 2; y--) {
+      const taken = st.flags["filmTaken" + y];
+      if (!Array.isArray(taken)) continue;
+      const rec = taken.find(x => x.title === p.sequelOf);
+      if (rec && rec.lead) return rec.lead;
+    }
+    return null;
+  },
+
+  /* 【2022 续作《拜托了，姐姐2》】前作女主自动点将资格：前作女主在籍（active/branch）
+     → 返回其姓名（自动点将，照常结算）；不在籍（离团/暂休等）→ null（主角可重点，换角回款×0.6） */
+  filmSequelAutoCast(st, p) {
+    const nm = this.filmSequelPrevLead(st, p);
+    if (!nm) return null;
+    const m = st.members.find(x => x.name === nm && (x.status === "active" || x.status === "branch"));
+    return m ? nm : null;
   },
 
   /* 【年度主打点将资格】影视部成员（film=true / hall / HALL）或总选前三（并列 " & " 拆分） */
@@ -12859,6 +13142,8 @@ const Game = {
   /* 年度项目书：每 era 生成一次并缓存。
      2016 线：专属固定项目书 7 部（filmTemplates2016，用户口径 2026-XX，额度固定不掷随机）；
      2017 线：专属固定项目书 6 部（filmTemplates2017，用户口径 2026-XX，含女配槽/女主限殿堂口径）；
+     2018/2019/2020/2021/2022/2023/2024 线：专属固定项目书（史实投资替代虚构模板，用户口径批次；
+       2024 影视寒冬特则：全年仅 1 部《勿扰飞升》）；
      其余年份：虚构模板随机抽 5 部（保证 ≥2 部设女二号槽位）。 */
   filmSlate(st) {
     /* 【2025 用户口径】影视部停用：今年没有影视部投资项目（项目书为空、filmInvest 不可用；
@@ -12884,6 +13169,8 @@ const Game = {
       secondRole: (t.secondRoles && t.secondRoles[0]) || t.secondRole || null,
       secondRoles: t.secondRoles || (t.secondRole ? [t.secondRole] : null),
       support: t.support || 0, supportRoles: t.supportRoles || null, leadHallOnly: !!t.leadHallOnly,
+      /* 【2022 续作《拜托了，姐姐2》】前作片名（女主自动点将依据，见 filmSequelPrevLead/AutoCast） */
+      sequelOf: t.sequelOf || null,
       /* 【2019 专属项目书新增字段（用户口径 2026-12-04）】外戏/禁延后/回款系数/加成倍率/别名/备注 */
       outside: !!t.outside, noCarry: !!t.noCarry, yieldF: t.yieldF || null, bonusMul: t.bonusMul || 1,
       aka: t.aka || null, note: t.note || null,
@@ -12898,6 +13185,21 @@ const Game = {
     } else if (st.era === "2019") {
       /* 【2019 专属项目书（用户口径 2026-12-04）】金盾合作年：投资项 2 部 + 外戏 3 部 */
       projects = buildFixed(this.filmTemplates2019);
+    } else if (st.era === "2020") {
+      /* 【2020 专属项目书（用户口径 2026-XX 批次）】史实投资固定 5 部（替换虚构模板随机书） */
+      projects = buildFixed(this.filmTemplates2020);
+    } else if (st.era === "2021") {
+      /* 【2021 专属项目书（用户口径 2026-XX 批次）】史实投资固定 5 部（替换虚构模板随机书） */
+      projects = buildFixed(this.filmTemplates2021);
+    } else if (st.era === "2022") {
+      /* 【2022 专属项目书（用户口径 2026-XX 批次）】史实投资固定 6 部（替换虚构模板随机书） */
+      projects = buildFixed(this.filmTemplates2022);
+    } else if (st.era === "2023") {
+      /* 【2023 专属项目书（用户口径 2026-XX 批次）】史实投资固定 4 部（替换虚构模板随机书） */
+      projects = buildFixed(this.filmTemplates2023);
+    } else if (st.era === "2024") {
+      /* 【2024 专属项目书（用户口径 2026-XX 批次·影视寒冬特则）】全年仅 1 部（替换虚构模板随机书） */
+      projects = buildFixed(this.filmTemplates2024);
     } else {
       const pool = this.filmTemplates.slice();
       const picks = [];
@@ -12943,7 +13245,10 @@ const Game = {
     return false;
   },
 
-  /* 往年项目书中「未立项且仍在延后窗口内」的项目（打延后折扣标注；过期项目不再出现） */
+  /* 往年项目书中「未立项且仍在延后窗口内」的项目（打延后折扣标注；过期项目不再出现）
+     【2024 影视寒冬特则（用户口径批次修订）】2024 延后立项只允许去年的主打项目
+     （2023 主打·延后 1 年）——非主打/更早年项目不再延续；
+     2023《误长生》又名《花戎》即唯一可延续项目（若 2023 未投） */
   filmCarryProjects(st) {
     const hist = st.flags.filmSlateHist || {};
     const curY = parseInt(st.era, 10);
@@ -12951,8 +13256,10 @@ const Game = {
     for (const k of Object.keys(hist)) {
       const d = curY - parseInt(k, 10);
       if (d < 1) continue;
+      if (st.era === "2024" && !(k === String(curY - 1))) continue;   // 影视寒冬：只允许去年项目延续
       for (const p of hist[k]) {
         if (d > this.filmCarryMaxDelay(p)) continue;                 // 错过延后期不再能投资
+        if (st.era === "2024" && !p.flagship) continue;              // 影视寒冬：只允许主打项目延续
         if (this.filmTakenAnywhere(st, p.pid)) continue;             // 已立项（发布当年或任一延后年）
         /* 【2019 金盾合作年特则（用户口径 2026-12-04）】仅针对 2018 残留项目：本年开机
            不削减收益——原价、回款不缩水、无延迟惩罚（按当年立项口径落地，delay 置 0；
@@ -13038,7 +13345,7 @@ const Game = {
     const filmDesc = p => "《" + p.title + "》" + (p.aka ? "（又名《" + p.aka + "》）" : "") + "（" + p.type + (p.flagship ? "·年度主打" : "")
       + (p.delay ? "·" + p.srcEra + " 年度项目·延后 " + p.delay + " 年" : "")
       + (p.outside ? "，外戏名额·免投资无回款" : "，投资 " + p.cost + " 万" + (p.delay ? "〔原价 " + p.baseCost + " 万·延后优惠〕" : ""))
-      + "，" + this.filmSlotDesc(p)
+      + "，" + this.filmSlotDesc(p, st)
       + (p.bonusMul && p.bonusMul > 1 ? "；点将加成×" + p.bonusMul + "·回款系数×" + (p.yieldF || 1) : "")
       + (p.flagship ? "；主演限影视部成员/总选前三" : "") + (p.leadHallOnly ? "；女主限影视部/殿堂偶像" : "")
       + (p.note ? "；" + p.note : "")
@@ -13084,6 +13391,15 @@ const Game = {
       .filter((n, i, a) => a.indexOf(n) === i);
     /* 仅女二号项目（2016《十国千娇》/2017《雪鹰领主》）：女主由公司外演员出演，不点女主 */
     if (t.noLead) lr = null;
+    /* 【2022 续作《拜托了，姐姐2》】前作女主自动点将：前作已投且原女主在籍 → 自动落定（照常结算）;
+       前作女主不在籍 → 玩家可重点（换角：投资回款×0.6）；前作未投 → 自由点将（无惩罚）。 */
+    let recast = false, autoCast = false;
+    if (t.sequelOf && !t.noLead) {
+      const prevNm = this.filmSequelPrevLead(st, t);
+      const autoNm = this.filmSequelAutoCast(st, t);
+      if (autoNm) { lr = st.members.find(x => x.name === autoNm); autoCast = true; }
+      else if (prevNm) recast = true;   // 前作女主不在籍：玩家重点/留空均视为换角（回款×0.6）
+    }
     /* 【女主限影视部/殿堂】2017《芸汐传》用户口径：女主只能由影视部或荣誉殿堂偶像担任
        （不含总选前三豁免，比 flagship 更严；女二/女配不受限；拦截不耗 AP/资金） */
     if (t.leadHallOnly && lr && !(lr.film || lr.hall || lr.team === "HALL"))
@@ -13105,7 +13421,9 @@ const Game = {
        （延后项目=延后缩水系数、本年专属项目=项目自带系数——《长城行动》0.5），直接取用；
        点将加成倍率（bonusMul——长城行动 ×2）；外戏标记随档。 */
     const bm = t.bonusMul || 1;
-    const rec = { pid: pid, title: t.title, cost: t.cost, baseCost: t.baseCost || t.cost, srcEra: t.srcEra || st.era, delay: d, yieldF: t.yieldF || 1, leadRole: t.leadRole || null, secondRole: t.secondRole || null, secondRoles: t.secondRoles || null, lead: lr ? lr.name : null, second: srs[0] || null, seconds: srs, support: t.support || 0, supportRoles: t.supportRoles || null, supports: supNames, outside: !!t.outside, bonusMul: bm };
+    /* 【2022 续作】换角回款削减：前作女主不在籍时重点/留空 → 回款系数×0.6（用户口径） */
+    const seqYield = recast ? 0.6 : 1;
+    const rec = { pid: pid, title: t.title, cost: t.cost, baseCost: t.baseCost || t.cost, srcEra: t.srcEra || st.era, delay: d, yieldF: (t.yieldF || 1) * seqYield, leadRole: t.leadRole || null, secondRole: t.secondRole || null, secondRoles: t.secondRoles || null, lead: lr ? lr.name : null, second: srs[0] || null, seconds: srs, support: t.support || 0, supportRoles: t.supportRoles || null, supports: supNames, outside: !!t.outside, bonusMul: bm, sequelOf: t.sequelOf || null, recast: recast, autoCast: autoCast };
     taken.push(rec);
     st.flags["filmTaken" + st.era] = taken;
     st.decisions["filmInv" + st.era] = taken.length;
@@ -13145,6 +13463,8 @@ const Game = {
       : " 热度+2）。影视部拉到了外部联合投资，项目如期开机。")
       + (d ? "\n（" + t.srcEra + " 年度项目延后 " + d + " 年立项：投资按延后优惠 " + t.cost + " 万〔原价 " + t.baseCost + " 万〕，回款将缩水；项目公布已久才开机，舆论质疑公司执行力——热度-" + 3 * d + " 士气-" + 3 * d + "。）" : "")
       + (bm > 1 ? "\n（联合公安部金盾影视：点将加成×" + bm + "；回款系数×" + (t.yieldF || 1) + "——投资小、回款薄，但履历分量重。）" : "")
+      + (autoCast && lr ? "\n（续作女主自动点将前作主角「" + lr.name + "」——原班人马，照常结算。）" : "")
+      + (recast ? "\n（前作主角已不在籍——本作换角立项：回款×0.6。）" : "")
       + (acted.length ? "\n参演登记：" + acted.join("；") + "。" : "")
       + "\n\n（明年 8 月回款结算——主演人气越高，回款越厚；今年已投 " + taken.length + " 部。）";
     this.addLog(st, st.month, "影视投资：《" + t.title + "》（" + (t.outside ? "外戏·免投资" : "-" + t.cost + " 万") + "，行动点-1）", "gold");
@@ -13184,9 +13504,12 @@ const Game = {
   },
 
   /* 硬性要求年末清算（12月月末调用，先于年度评分；每 era 只跑一次）。
+     【用户口径批次修订】覆盖至 2023：2023 线年末也清算总选前三剧目硬性要求；
+     2024 影视寒冬特则豁免（未完成承诺不惩罚——filmTemplates2024 注释口径）；
+     2025+ 年度影视部停用/无投资，不覆盖。
      返回 vn 页数组（有内容时由调用方推进为剧情页）。 */
   filmReqCheck(st) {
-    if (!(st.era >= "2016" && st.era <= "2022")) return [];
+    if (!(st.era >= "2016" && st.era <= "2023")) return [];
     this.filmNormalizeTaken(st);   // 旧档：id 误存归一为姓名
     if (st.flags["filmReq" + st.era]) return [];
     st.flags["filmReq" + st.era] = true;
@@ -14035,6 +14358,12 @@ const Game = {
       if (st.branch27.open) score += st.branch27.openMonth <= 11 ? 20 : 14;
       else if (st.branch27.stage >= 2) score += 10;
       else if (st.branch27.stage >= 1) score += 5;
+    }
+    // ②' 剧场去向（10；仅 2026 危楼抉择档 d.theater26 存在时计分——快速通道档不计）
+    if (st.decisions.theater26 && st.theater27) {
+      if (st.theater27.done) score += 10;
+      else if (st.theater27.stage >= 2) score += 6;
+      else if (st.theater27.stage >= 1) score += 3;
     }
     // ③ 总选举（15）
     if (st.geDone) {

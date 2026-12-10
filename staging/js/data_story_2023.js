@@ -1134,7 +1134,12 @@ STORY.cgt23DirectorPick = {
 STORY.cgt23SquadPick = {
   id: "cgt23SquadPick",
   title: "CGT48 · 分队",
-  gate: st => !!(st.flags.cgt23Open && st.decisions.cgt23Dir && !st.decisions.cgt23Squad),
+  /* 【2026-XX 修复】gate 追加「有自主招募在册成员」——2024 线开幕早于首批入册时
+     （如 1~2 月开幕、二期生 3 月才入册）池为空，点将窗无可用对象；空池不再注入，
+     首批成员入册的次月起再注入（monthStart/endMonth 惰性 gate 跨月重注入），
+     保证 CGT48 初期成员在成立后必有一次分队窗可完成。 */
+  gate: st => !!(st.flags.cgt23Open && st.decisions.cgt23Dir && !st.decisions.cgt23Squad
+    && Game.cgt23Recruits(st).length > 0),
   pages: st => {
     const isPlayer = st.decisions.cgt23Dir === "player";
     return [
