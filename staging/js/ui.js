@@ -758,6 +758,18 @@ const UI = {
       });
       return;
     }
+    if (this._pickedEra === "2026") {
+      /* 【2026 快速通道·存档直读（用户口径 2026-XX）】2026 归入快速通道菜单但为直接开局
+         年份（无补选组，不伪造前史）——仍经补选窗承载「读取前一年（2025 年末）存档开局」
+         入口（loadFastFromSave → carryTo2026 全量继承决策旗标/数值/成员卡）；
+         确认按钮=全新盘面直接开局（建卡与序章照常执行）。 */
+      const era26 = this._pickedEra;
+      this.showFastTrackChoices(era26, name, () => {
+        Game.newGame(name, null, era26);
+        this.showPrologue();
+      });
+      return;
+    }
     Game.newGame(name, null, this._pickedEra);
     this.showPrologue();
   },
@@ -990,11 +1002,18 @@ const UI = {
         { v: "elim", label: "《末位淘汰机制》季度评审", d: "2024 末位处置走季度评审（开榜不处置）；2025 开榜仍按移籍 IDFT·带新人豁免延续（用户口径）" },
       ] },
     ]);
+    /* 【2026】直接开局年份（无补选组）：归入快速通道菜单但不伪造前史——补选窗仅承载
+       「读取前一年（2025 年末）存档开局」入口（用户口径）；确认按钮=全新盘面直接开局
+       （startPrologue 2026 分支，建卡与序章照常执行）。 */
+    GROUPS["2026"] = [];
     const groups = GROUPS[era] || [];
+    const hasGroups = groups.length > 0;
     const state = {};
     for (const g of groups) state[g.key] = g.def;
-    const c = this.card("快速通道 · 补选关键决策（" + era + " 年开局）",
-      "从中间年份开局将跳过此前年份的剧情——以下是影响 " + era + " 年剧情走向的关键决策，已按史实默认预选，可自行调整后开工。");
+    const c = this.card("快速通道 · " + (hasGroups ? "补选关键决策" : "开局方式") + "（" + era + " 年开局）",
+      hasGroups
+        ? "从中间年份开局将跳过此前年份的剧情——以下是影响 " + era + " 年剧情走向的关键决策，已按史实默认预选，可自行调整后开工。"
+        : era + " 为直接开局年份——可读取前一年（" + (parseInt(era, 10) - 1) + " 年末）导出的存档开局，继承决策旗标、数值与成员卡（跳过补选）；或以全新盘面直接进入序章。");
     c.appendChild(this.el("div", "fast-warn",
       "⚠ 使用快速通道可能导致花名册错乱、未知 bug 增加等情况——推荐玩家从头开始经营。"));
     /* 【快速通道·存档直读（用户口径 2026-XX）】不模拟的替代开局：直接读取前一年年末
@@ -1022,7 +1041,7 @@ const UI = {
     };
     c.appendChild(btnSave);
     const wrap = this.el("div", "");
-    wrap.appendChild(this.el("div", "ft-group-title", "—— 或继续下方补选，模拟开局 ——"));
+    if (hasGroups) wrap.appendChild(this.el("div", "ft-group-title", "—— 或继续下方补选，模拟开局 ——"));
     for (const g of groups) {
       const title = this.el("div", "ft-group-title", g.title);
       wrap.appendChild(title);
@@ -1040,7 +1059,8 @@ const UI = {
       wrap.appendChild(box);
     }
     c.appendChild(wrap);
-    const confirm = this.el("button", "btn btn-primary modal-close", "确认补选，进入 " + era + " 序章 →");
+    const confirm = this.el("button", "btn btn-primary modal-close",
+      hasGroups ? "确认补选，进入 " + era + " 序章 →" : "全新盘面，进入 " + era + " 序章 →");
     confirm.onclick = () => {
       this.closeModal();
       onDone(state);

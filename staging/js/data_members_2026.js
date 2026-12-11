@@ -171,6 +171,11 @@ const DATA2026 = {
     { id: "b_zhuyining",  name: "朱一柠", team: "branch", branchTeam: "BEJ48", branchLabel: "BEJ48 TeamB" },
     { id: "b_wuruisha",   name: "吴睿莎", team: "branch", branchTeam: "BEJ48", branchLabel: "BEJ48 TeamB" },
     { id: "b_wangsiwen",  name: "王思文", team: "branch", branchTeam: "BEJ48", branchLabel: "BEJ48 TeamB" },
+    /* 【2026-XX 补挂建卡（用户口径）】李梓源（BEJ48 十七期生 2025-10-05 入团）：
+       同批王思文/张雅童/朱语凝均在册，此卡为初始名册建卡遗漏——按用户口径
+       「2025.10 入 BEJ48 预备生」补挂，两形态规范走纯番号（分团预备生）卡面；
+       joining2025 已有其条目（同批 4 人），不重复挂载入团表 */
+    { id: "b_liziyuan",   name: "李梓源", team: "branch", branchTeam: "BEJ48", branchLabel: "BEJ48", gen: "BEJ48 十七期生（2025-10 入团·预备生）", note: "2025-10-05 入团（BEJ48 十七期生·预备生）" },
     { id: "b_wangzhiyi",  name: "王祉依", team: "branch", branchTeam: "BEJ48", branchLabel: "BEJ48 TeamB" },
     { id: "b_chenyi",     name: "陈艺",   team: "branch", branchTeam: "BEJ48", branchLabel: "BEJ48 TeamB" },
     { id: "e_zhuhongrong", name: "朱虹蓉", team: "branch", branchTeam: "BEJ48", branchLabel: "BEJ48 TeamE", gen: "E队队长" },
@@ -419,6 +424,76 @@ const DATA2026 = {
     { month: 10, name: "吴妮珊",   team: "PREP", gen: "二十五期生", join: "2026-10" },
     { month: 10, name: "周司燚",   team: "PREP", gen: "二十五期生", join: "2026-10" },
     { month: 10, name: "朱迅",     team: "PREP", gen: "二十五期生", join: "2026-10" },
+  ],
+
+  /* ---------------- 2026 年史实离团（引擎按月生效，同 2021~2025 离团表格式） ----------------
+     【按用户口径挂载（2026-XX 对话批次，月份精度）】全年 46 人：通用离团 39 直落 left +
+     名册精简 7（note 含「成员精简」→ layoff21 机制：动态分配+补偿拍板，同 2021~2025
+     口径；2026 年内特则全部由玩家拍板）。
+     【2026 线接线说明】monthStart ② 离团链 era 2026 分支原为空（注释称退出走末位
+     淘汰）——本表挂载后改为读取 DATA2026.leaving2026；末位淘汰事件与史实离团并存
+     （末位淘汰由玩家裁决，史实离团按月直落，两者互不干扰）。
+     【CGT48 条目不限定 branchTeam】CGT48 出身成员（张羽多/邱刘佳/雷相菊/黄逸/袁艺洁/
+     梅思华/申雨鑫/吴曦芮/梁雲朝等）的建卡路线分叉（重建线=CGT48 卡 / 解散线=GNZ48
+     转挂卡），按名匹配即可命中，不写死 branchTeam；表内 note 的分团括注仅供展示，
+     不参与命中限定（同名双卡风险：2026 全年名单查无重名，安全）。
+     【年内入团即离团】李想（GNZ48 二十期生 2 月入 8 月离）/ 吴曦芮（CGT48 六期生
+     5 月入 9 月离）/ 刘卓尔（BEJ48 十九期生 9 月入 11 月离）/ 梁雲朝（CGT48 七期生
+     9 月入 11 月离）——monthStart ① 建卡在②离团前同月时序安全；fast 通道同月先入后离。
+     【已补挂·李梓源】2026.4 名册精简口径含李梓源——此前 2026 初始名册查无此卡
+     （同批 BEJ48 十七期生王思文/张雅童/朱语凝均在册，属建卡遗漏）；已按用户口径
+     补挂建卡（BEJ48 十七期生 2025-10-05 入团·BEJ48 预备生，见 DATA2026.members
+     b_liziyuan 卡），2026.4 精简离团正常命中。 */
+  leaving2026: [
+    /* —— 通用离团（39 人，直落 left） —— */
+    { month: 2,  name: "陈诗莹", date: "2026-02", type: "离团", story: false, note: "通用离团（GNZ48）" },
+    { month: 2,  name: "罗婕桢", date: "2026-02", type: "离团", story: false, note: "通用离团（CKG48）" },
+    { month: 2,  name: "张羽多", date: "2026-02", type: "离团", story: false, note: "通用离团（CGT48）" },
+    { month: 2,  name: "徐钰清", date: "2026-02", type: "离团", story: false, note: "通用离团（CGT48）" },
+    { month: 3,  name: "陈艺",   date: "2026-03", type: "离团", story: false, note: "通用离团（BEJ48）" },
+    { month: 3,  name: "邱刘佳", date: "2026-03", type: "离团", story: false, note: "通用离团（CGT48）" },
+    { month: 3,  name: "梁乔",   date: "2026-03", type: "离团", story: false, note: "通用离团（GNZ48）" },
+    { month: 3,  name: "梁娇",   date: "2026-03", type: "离团", story: false, note: "通用离团（GNZ48）" },
+    { month: 3,  name: "付美善", date: "2026-03", type: "离团", story: false, note: "通用离团（CKG48）" },
+    { month: 3,  name: "卓思佳", date: "2026-03", type: "离团", story: false, note: "通用离团（CKG48）" },
+    { month: 3,  name: "孙语姗", date: "2026-03", type: "离团", story: false, note: "通用离团（BEJ48 一期）" },
+    { month: 3,  name: "马明萱", date: "2026-03", type: "离团", story: false, note: "通用离团（BEJ48）" },
+    { month: 4,  name: "王思奕", date: "2026-04", type: "离团", story: false, note: "通用离团（BEJ48）" },
+    { month: 4,  name: "孔渊",   date: "2026-04", type: "离团", story: false, note: "通用离团（GNZ48）" },
+    { month: 4,  name: "林恩同", date: "2026-04", type: "离团", story: false, note: "通用离团（GNZ48）" },
+    { month: 4,  name: "陈韵佳", date: "2026-04", type: "离团", story: false, note: "通用离团（CKG48）" },
+    { month: 5,  name: "陈雨孜", date: "2026-05", type: "离团", story: false, note: "通用离团（十二期生）" },
+    { month: 5,  name: "王祉依", date: "2026-05", type: "离团", story: false, note: "通用离团（BEJ48）" },
+    { month: 5,  name: "郑照暄", date: "2026-05", type: "离团", story: false, note: "通用离团（BEJ48 TeamB 队长）" },
+    { month: 5,  name: "徐沁楠", date: "2026-05", type: "离团", story: false, note: "通用离团（CKG48）" },
+    { month: 5,  name: "吴睿莎", date: "2026-05", type: "离团", story: false, note: "通用离团（BEJ48）" },
+    { month: 6,  name: "卢天惠", date: "2026-06", type: "离团", story: false, note: "通用离团（SHY48 一期）" },
+    { month: 7,  name: "雷相菊", date: "2026-07", type: "离团", story: false, note: "通用离团（CGT48）" },
+    { month: 7,  name: "黄逸",   date: "2026-07", type: "离团", story: false, note: "通用离团（CGT48）" },
+    { month: 7,  name: "王思予", date: "2026-07", type: "离团", story: false, note: "通用离团（CKG48）" },
+    { month: 7,  name: "郝茹馨", date: "2026-07", type: "离团", story: false, note: "通用离团（CKG48）" },
+    { month: 7,  name: "刘欣媛", date: "2026-07", type: "离团", story: false, note: "通用离团（GNZ48）" },
+    { month: 8,  name: "朱一柠", date: "2026-08", type: "离团", story: false, note: "通用离团（BEJ48）" },
+    { month: 8,  name: "叶舒淇", date: "2026-08", type: "离团", story: false, note: "通用离团（GNZ48）" },
+    { month: 8,  name: "徐楚雯", date: "2026-08", type: "离团", story: false, note: "通用离团（GNZ48）" },
+    { month: 8,  name: "袁艺洁", date: "2026-08", type: "离团", story: false, note: "通用离团（CGT48）" },
+    { month: 8,  name: "梅思华", date: "2026-08", type: "离团", story: false, note: "通用离团（CGT48）" },
+    { month: 8,  name: "申雨鑫", date: "2026-08", type: "离团", story: false, note: "通用离团（CGT48）" },
+    { month: 9,  name: "金宛莹", date: "2026-09", type: "离团", story: false, note: "通用离团（BEJ48）" },
+    { month: 9,  name: "包楹",   date: "2026-09", type: "离团", story: false, note: "通用离团（BEJ48）" },
+    { month: 9,  name: "杨添淩", date: "2026-09", type: "离团", story: false, note: "通用离团（CKG48）" },
+    { month: 9,  name: "单子涵", date: "2026-09", type: "离团", story: false, note: "通用离团（BEJ48）" },
+    { month: 10, name: "朱文露", date: "2026-10", type: "离团", story: false, note: "通用离团（CKG48）" },
+    { month: 11, name: "雷瑞妍", date: "2026-11", type: "离团", story: false, note: "通用离团（GNZ48）" },
+    /* —— 名册精简（7 人，note 含「成员精简」→ layoff21 机制：动态分配+补偿拍板；
+        李想/吴曦芮/刘卓尔/梁雲朝为年内入团即离团） —— */
+    { month: 4,  name: "李梓源", date: "2026-04", type: "离团", story: false, note: "成员精简（BEJ48 十七期生·2025-10 入团预备生）" },
+    { month: 5,  name: "王思文", date: "2026-05", type: "离团", story: false, note: "成员精简（BEJ48）" },
+    { month: 8,  name: "李想",   date: "2026-08", type: "离团", story: false, note: "成员精简（GNZ48 二十期生·年内入团）" },
+    { month: 9,  name: "张雅童", date: "2026-09", type: "离团", story: false, note: "成员精简（BEJ48）" },
+    { month: 9,  name: "吴曦芮", date: "2026-09", type: "离团", story: false, note: "成员精简（CGT48 六期生·年内入团）" },
+    { month: 11, name: "刘卓尔", date: "2026-11", type: "离团", story: false, note: "成员精简（BEJ48 十九期生·年内入团）" },
+    { month: 11, name: "梁雲朝", date: "2026-11", type: "离团", story: false, note: "成员精简（CGT48 七期生·年内入团）" },
   ],
 
   /* ---------------- 2027 年人员变动（2027「大河新篇」线） ----------------

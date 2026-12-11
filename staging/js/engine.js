@@ -558,6 +558,9 @@ const Game = {
     /* 2026 一次性旗标不带入 2027 的判定流（保留在 history/decisions 中可回收） */
     delete st.flags.p23Promoted;
     delete st.flags.cgtPromoted;
+    /* 2026 年内名册精简拍板待办不带入 2027（layoff21 机制跨年清位，同 carryTo2026 口径） */
+    delete st.flags.layoff21Choice;
+    delete st.flags.layoff21Names;
     this.st = st;
     this.inheritRel(src, st);   // 【v0.13.0】磨合度/成员关系跨年继承
     this.addLog(st, 1, "2026 年的答卷交卷，2027「大河新篇」开卷：成员卡已按年末实况登记，全团初始实力均值 " + pwrBase + "。", "main");
@@ -1144,7 +1147,8 @@ const Game = {
       st.flags.jjyWin = false; st.flags.jjyResolved = true;
     }
 
-    /* 全年人员变动快进（二十四期生 5 月入队；2026 退出走末位淘汰，此处按未执行处理） */
+    /* 全年人员变动快进（二十四期生 5 月入队；史实离团按 leaving2026 快进落地，
+       成员精简条目快速通道直接离团不走拍板——同 2021~2025 口径） */
     this.fastSimJoinLeave(st, "2026");
 
     /* 第十三届总决选（2026-07）：杨冰怡连霸（2025 史实第一 + 本届第一）→ 升入荣誉殿堂 */
@@ -1763,6 +1767,8 @@ const Game = {
                                                        // 名单精简复用 layoff21 机制，同 2021/2022 口径）
       : era === "2024" ? (DATA.leaving2024 || [])   // 【2024】史实离团表（上半年批已按用户口径挂载；成员精简条目
                                                        // 快速通道直接落地，不走 layoff21 拍板，同 2021/2022/2023 口径）
+      : era === "2026" ? (DATA2026.leaving2026 || [])   // 【2026】史实离团表挂载（按用户口径 2026-XX 批次；成员精简条目
+                                                       // 快速通道直接落地，不走 layoff21 拍板，同 2021~2024 口径——同源陷阱③）
       : [];
     for (let month = 1; month <= 12; month++) {
       for (const j of joinSrc) {
@@ -1810,6 +1816,10 @@ const Game = {
           }
         }
       }
+      /* 【2026】CGT48 六/七期生按批次月收口（不能像旧版那样只在 12 月统一收口——
+         否则年内入团即离团条目〔吴曦芮 9 月离/梁雲朝 11 月离〕在收口前已被跳过，
+         fast 2027 档永久漏离团；monthStart 实跑同口径为①末收口，同源陷阱③同步） */
+      if (era === "2026") this.mountCgt26Join(st, month);
       for (const lv of leaveSrc) {
         if (lv.month !== month) continue;
         const m0 = st.members.find(x => x.name === lv.name);
@@ -1835,8 +1845,8 @@ const Game = {
         }
       }
     }
-    /* 【2023/2026】CGT48 新期生年末收口（成立后建卡/解散或未成转挂 GNZ48；
-       fast 通道按 12 月口径收口） */
+    /* 【2023/2026】CGT48 新期生年末收口兑底（成立后建卡/解散或未成转挂 GNZ48；
+        幂等——2026 已按月收口，此处仅兑底保障重建未成线的年末委培转挂） */
     if (era === "2023") this.mountCgt23Join(st, 12);
     if (era === "2026") this.mountCgt26Join(st, 12);
   },
@@ -9144,8 +9154,11 @@ const Game = {
         by[t].push(m.name);
       }
     }
+    /* 【2026-XX 修 BUG】此处不得因 remain>16 提前 blocked 返回——成员卡已按本批去向
+       改写完毕，提前返回会跳过批次计数/syncTeams/落盘（点将窗批次号永远停在「第 1 批」，
+       且改写不入存档）。分批提拔的本意就是超 16 人时继续下一批，故批次照常登记，
+       超员信息走正常结算文案提示（done=false 分支自带「继续提拔」提示）。 */
     const remain = this.cgt48Remain(st).length;
-    if (remain > 16) return { text: "CGT48 最终只能留至多 16 人——本批处理后仍留 " + remain + " 人，请继续提拔或落位。", tone: "blocked" };
     st.cgt.promoteBatches = (st.cgt.promoteBatches || 0) + 1;
     st.cgt.promoted = (st.cgt.promoted || 0) + by.prep.length + by.gnz.length + by.bej.length + by.ckg.length;
     st.cgt.idftFall = (st.cgt.idftFall || 0) + by.idft.length;
@@ -9172,7 +9185,10 @@ const Game = {
      let n = 0;
      for (const j of (DATA2026.joining2026 || [])) {
        if (!j.branchTeam || j.branchTeam !== "CGT48") continue;
-       if (open || closed) { if (j.month > cur) continue; }   // 按批次月落地（重启后批次月未到不提前）
+       /* 【2026-XX 修 BUG】absorbed（撤编留旗）档新期生同样按批次月入册——原门
+          open||closed 漏了 absorbed，留旗档拖到 12 月才挂（年内入团即离团条目
+          〔吴曦芮 9 月离/梁雲朝 11 月离〕在收口前已被跳过，永久漏离团） */
+       if (open || closed || absorbed) { if (j.month > cur) continue; }   // 按批次月落地（重启后/留旗档批次月未到不提前）
        else if (cur !== 12) continue;                         // 重建未成：年末（12月）委培转挂
        if (st.members.some(x => x.name === j.name && x.branchTeam === tgt)) continue;   // 幂等去重
        st.members.push({
@@ -9478,9 +9494,11 @@ const Game = {
       if (news25.length) st.flags.yx25Pending = (st.flags.yx25Pending || []).concat(news25);
     }
 
-    // ② 离团/移籍生效（2016/2017/2018/2019/2020/2021/2022/2023/2027 线；2026 线的人员退出走末位淘汰事件）
+    // ② 离团/移籍生效（2016~2026/2027 线；2026 线史实离团表已挂载，末位淘汰事件与史实离团并存）
     //    移籍分团（type 以「移籍」开头）→ status='branch'；兼任（type 以「兼任」开头）→ 保留在籍仅备注
-    const leaveSrc = st.era === "2026" ? []
+    const leaveSrc = st.era === "2026" ? (DATA2026.leaving2026 || [])   // 【2026】史实离团表挂载（按用户口径 2026-XX 批次，月份精度）：
+                                                                        // 通用离团 39 直落 + 名册精简 7 走 layoff21 机制（动态分配+拍板）
+                                                                        // （原链为空表：此前注释称 2026 退出走末位淘汰——史实离团挂载后两者并存）
       : st.era === "2027" ? (DATA2026.leaving2027 || [])
       : st.era === "2023" ? (DATA.leaving2023 || [])   // 【2023】史实离团表挂载（按用户口径，月份精度）：
                                                        // 名单精简同 2021/2022 线 layoff21 机制（动态分配+拍板），通用离团直接落地
@@ -9524,10 +9542,10 @@ const Game = {
         st.flags.layoff17Names = (st.flags.layoff17Names || []).concat(lv.name);
         continue;
       }
-      /* 【2021/2022/2023/2024】成员精简（用户口径，同 2020 线设计，多月份散点；2023 名单精简
-         与 2024 名册精简同口径复用 layoff21 机制）：不走通用离团，先登记待裁名单，
+      /* 【2021/2022/2023/2024/2026】成员精简（用户口径，同 2020 线设计，多月份散点；2023 名单精简
+         / 2024·2026 名册精简同口径复用 layoff21 机制）：不走通用离团，先登记待裁名单，
          离团表循环结束后按成员卡现状动态分配落地（见下方 layoff21 分配块）。 */
-      if ((st.era === "2021" || st.era === "2022" || st.era === "2023" || st.era === "2024") && (lv.note || "").indexOf("成员精简") >= 0) {
+      if ((st.era === "2021" || st.era === "2022" || st.era === "2023" || st.era === "2024" || st.era === "2026") && (lv.note || "").indexOf("成员精简") >= 0) {
         st.flags.layoff21Names = (st.flags.layoff21Names || []).concat(lv.name);
         continue;
       }
@@ -9625,12 +9643,12 @@ const Game = {
       if (choice.length) st.flags.layoff17Choice = (st.flags.layoff17Choice || []).concat(choice);
     }
 
-    /* 【2021/2022/2023/2024】成员精简落地·动态分配（用户口径，同 2020 线设计）：逐人查卡判定归属——
+    /* 【2021/2022/2023/2024/2026】成员精简落地·动态分配（用户口径，同 2020 线设计）：逐人查卡判定归属——
        本部成员（active，含 PREP）或玩家兼任分团（concur17）成员 → layoff21Choice，
        由玩家拍板是否支付补偿（主线行动「layoff21」→ UI layoff21Pick 拍板窗；
        2024 行动名「名册精简补偿拍板」，见 listActionsCore acts24）；
        未兼任分团成员 → 默认自动支付 15 万/人（同 2020 口径）。 */
-    if ((st.era === "2021" || st.era === "2022" || st.era === "2023" || st.era === "2024") && (st.flags.layoff21Names || []).length) {
+    if ((st.era === "2021" || st.era === "2022" || st.era === "2023" || st.era === "2024" || st.era === "2026") && (st.flags.layoff21Names || []).length) {
       const pend = st.flags.layoff21Names;
       st.flags.layoff21Names = [];
       const concur = st.flags.concur17 || {};
@@ -9809,6 +9827,7 @@ const Game = {
           { id: "duty", name: "替叶盛值班", desc: "接手一轮成员事务：叶盛负担-15" },
           { id: "show", name: "剧场公演", desc: "稳定票仓：资金↑ 热度↑ 士气↓" },
           { id: "business", name: "商务合作", desc: "接代言与商演：资金↑↑ 热度↓ 叶盛负担↑" },
+          { id: "layoff21", main: true, name: "名册精简补偿拍板", desc: "待拍板：" + (st.flags.layoff21Choice || []).join("、") + "（支付 15 万/人 / 不支付）" },
           { id: "train", name: "全团特训", desc: "提升训练度（影响公演收入）：花费15万" },
           { id: "promo", name: "宣传造势", desc: "投放物料与线下活动：热度+10（花费20万）" },
         ];
@@ -9844,6 +9863,7 @@ const Game = {
           { id: "duty", name: "替叶盛值班", desc: "接手一轮成员事务：叶盛负担-15" },
           { id: "show", name: "剧场公演", desc: "稳定票仓：资金↑ 热度↑ 士气↓" },
           { id: "business", name: "商务合作", desc: "接代言与商演：资金↑↑ 热度↓ 叶盛负担↑" },
+          { id: "layoff21", main: true, name: "名册精简补偿拍板", desc: "待拍板：" + (st.flags.layoff21Choice || []).join("、") + "（支付 15 万/人 / 不支付）" },
           { id: "train", name: "全团特训", desc: "提升训练度（影响公演收入）：花费15万" },
           { id: "promo", name: "宣传造势", desc: "投放物料与线下活动：热度+10（花费20万）" },
         ]);
@@ -9863,6 +9883,7 @@ const Game = {
         { id: "duty", name: "替叶盛值班", desc: "接手一轮成员事务：叶盛负担-15" },
         { id: "show", name: "剧场公演", desc: "稳定票仓：资金↑ 热度↑ 士气↓" },
         { id: "business", name: "商务合作", desc: "接代言与商演：资金↑↑ 热度↓ 叶盛负担↑" },
+        { id: "layoff21", main: true, name: "名册精简补偿拍板", desc: "待拍板：" + (st.flags.layoff21Choice || []).join("、") + "（支付 15 万/人 / 不支付）" },
         { id: "train", name: "全团特训", desc: "提升训练度（影响公演收入）：花费15万" },
         { id: "promo", name: "宣传造势", desc: "投放物料与线下活动：热度+10（花费20万）" },
       ];
@@ -13923,13 +13944,51 @@ const Game = {
        选磨合度最高的队伍（全榜队伍只能出现一次）；
      · 加成：前三参演成员人气+4（队伍参演则全队+2）；4~5名略低（+2 / 队伍+1）；
        共演成员相互关系提升（前三+3 / 其余+2；队伍参演则全队两两+1~2）。 */
+  /* 【2027】金曲大赏随机榜单（用户口径 2026-XX 批次）：正常召开（未被取消）时，
+     榜单从历年（2016~2026）金曲榜单中随机抽取 10 首曲目（同名去重；保留各曲
+     人数口径/史实名单/队伍参演类型，由生成规则按当年实况补位/点人），随机排定
+     1~10 名（rank1 挂「年度金曲」tag）；外加 1 首荣耀队歌——曲目从历年荣耀队歌
+     中随机抽取（gen "team"，参演队伍由生成规则按磨合度择优，不写死年份队伍）。
+     取消线（rtCancelled）走年末总结会，不进 resolveGoldSongs。 */
+  goldList2027(st) {
+    const gs = DATA.goldSongs;
+    const pool = [], anthems = [];
+    const seenSong = {}, seenAnthem = {};
+    for (const y in gs) {
+      for (const e of gs[y].list) {
+        if (e.last || e.tag === "年度荣耀队歌") {
+          if (!seenAnthem[e.song]) { seenAnthem[e.song] = true; anthems.push(e); }
+          continue;
+        }
+        if (!seenSong[e.song]) { seenSong[e.song] = true; pool.push(e); }
+      }
+    }
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = this.rnd(0, i);
+      const t = pool[i]; pool[i] = pool[j]; pool[j] = t;
+    }
+    const list = pool.slice(0, 10).map((e, i) => ({
+      rank: i + 1, song: e.song, from: e.from || "",
+      fixed: e.fixed, names: e.names, team: e.team, teamKey: e.teamKey, gen: e.gen,
+      tag: i === 0 ? "年度金曲" : "",
+    }));
+    if (anthems.length) {
+      const a = anthems[this.rnd(0, anthems.length - 1)];
+      list.push({ rank: 11, song: a.song, from: "", gen: "team", tag: "年度荣耀队歌", last: true });
+    }
+    return { list };
+  },
+
   goldCastText(cast) {
     if (!cast) return "";
     return cast.team ? cast.team : (cast.names || []).join("、");
   },
 
   resolveGoldSongs(st) {
-    const data = (typeof DATA !== "undefined" && DATA.goldSongs) ? DATA.goldSongs[st.era] : null;
+    let data = (typeof DATA !== "undefined" && DATA.goldSongs) ? DATA.goldSongs[st.era] : null;
+    /* 【2027】不挂本线史实表：正常召开时由 goldList2027 从历年曲目随机生成
+       （用户口径：随机 10 首 + 1 首荣耀队歌）；取消线不进本函数（年末总结会）。 */
+    if (!data && st.era === "2027") data = this.goldList2027(st);
     if (!data || !data.list) return null;
     const used = {};        // 成员名 → 已参加曲数（至多2）
     const usedTeams = {};   // 队伍只能出现一次

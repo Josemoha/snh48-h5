@@ -2002,6 +2002,17 @@ const DATA = {
        本年起规则更新（用户口径）：当年离团成员可参加当年金曲大赏（不参加下一年
        金曲）——引擎以 carryTo 上年末快照 roster<era-1> 在籍为基准判定，
        详见 resolveGoldSongs。
+     · 2026 按用户口径挂载（2026-XX 批次）：本年不设荣耀队歌；评审机制已撤除
+       （resolveRT 2026 无评分分支）但榜单照常公布。前三锁史实名单
+       （《夏之回忆》朱怡欣、柏欣妤 / 《Silent Harmony(无声默契)》由淼、周湘 /
+       《WHO IS YOUR GIRL》刘星雨、陈淑钰、王艺霖、唐果、宋筱璐、李咏薇、付美善）；
+       4~10 名仅歌名与人数口径（4/6/7/10 名各 7 人、5/8/9 名各 5 人），
+       参演成员按人气生成。
+     · 2027 按用户口径（2026-XX 批次）：不再挂本线史实表——金曲大赏正常召开时
+       榜单从历年（2016~2026）曲目中随机抽取 10 首（同名去重，保留各曲人数口径/
+       史实名单/队伍参演类型）随机排定 1~10 名，外加 1 首荣耀队歌（曲目从历年
+       荣耀队歌中随机抽取，参演队伍按磨合度规则生成）——见 engine.goldList2027；
+       被陶莺取消（rtCancelled）则走年末总结会、无榜单。
      字段：fixed=锁史实名单；names=参演成员（史实）；team/teamKey=史实为队伍参演；
      gen=生成名次的参演人数（数字）或 "team"（队伍参演）。 */
   goldSongs: {
@@ -2153,6 +2164,22 @@ const DATA = {
         { rank: 3,  song: "月下舞者(dance on the moon)", from: "", fixed: true, names: ["刘力菲", "张琼予"] },
         { rank: 2,  song: "Starlight (星光)",        from: "", fixed: true, names: ["杨冰怡", "段艺璇"] },
         { rank: 1,  song: "First Love(初恋)",        from: "", fixed: true, names: ["朱怡欣", "柏欣妤"], tag: "年度金曲" },
+      ],
+    },
+    "2026": {   // 按用户口径挂载（2026-XX 批次）：本年不设荣耀队歌；评审机制撤除
+                //（resolveRT 2026 无评分分支）但榜单照常公布；前三锁史实，
+                // 4~10 名为人数口径（4/6/7/10 名各 7 人、5/8/9 名各 5 人）
+      list: [
+        { rank: 10, song: "星空下的约定",                 from: "", gen: 7 },
+        { rank: 9,  song: "无序之舞(Bad Dance)",         from: "", gen: 5 },
+        { rank: 8,  song: "I'm not your girl",           from: "", gen: 5 },
+        { rank: 7,  song: "Lollipop(棒棒糖)",            from: "", gen: 7 },
+        { rank: 6,  song: "Moonlight",                   from: "", gen: 7 },
+        { rank: 5,  song: "AfterParty",                  from: "", gen: 5 },
+        { rank: 4,  song: "CHINA TOWN-唐人街",           from: "", gen: 7 },
+        { rank: 3,  song: "WHO IS YOUR GIRL",            from: "", fixed: true, names: ["刘星雨", "陈淑钰", "王艺霖", "唐果", "宋筱璐", "李咏薇", "付美善"] },
+        { rank: 2,  song: "Silent Harmony(无声默契)",    from: "", fixed: true, names: ["由淼", "周湘"] },
+        { rank: 1,  song: "夏之回忆",                    from: "", fixed: true, names: ["朱怡欣", "柏欣妤"], tag: "年度金曲" },
       ],
     },
   },
