@@ -450,7 +450,7 @@ STORY.monthly21 = {
       gate: st => st.decisions.sports21 === "go" && Game.sports21Teams(st).length > 0,
       pages: st => {
         const rank = Game.sports21Teams(st);
-        const board = rank.slice(0, 5).map((r, i) => (i + 1) + ". " + (r.team === "PREP" ? "预备生" : r.team.length <= 3 ? "Team " + r.team : r.team) + "（磨合 " + r.chem + "）").join("　");
+        const board = rank.slice(0, 5).map((r, i) => (i + 1) + ". " + Game.chemLabel(r.team) + "（磨合 " + r.chem + "）").join("　");
         return [
           { nar: true, t: "五月中旬，体育中心。入场式上各队举着队旗绕场一周，看台上灯牌连成了海——这是疫情之后，全团第一次在同一片场地上分成六个颜色呐喊。" },
           { s: "马跃", cls: "", t: "（拿着议程表）总监，赛程一天：拔河、迎面接力、定点投篮，最后一项是全队合唱打分。赛前状态我盯着呢：" + board + "。磨合度就是战斗力——哪队平时最齐，哪队今天就最稳。" },
@@ -458,20 +458,20 @@ STORY.monthly21 = {
         ];
       },
       choices: [
-        { label: "「发令——开赛！」", hint: st => { const w = Game.sports21Teams(st)[0]; return "胜利队伍=" + (w ? (w.team === "PREP" ? "预备生" : w.team) : "——") + "（磨合度最高）：全队人气+" + (STORY.SPORTS21_REWARD_POP || 4) + "；士气+3 热度+5"; },
+        { label: "「发令——开赛！」", hint: st => { const w = Game.sports21Teams(st)[0]; return "胜利队伍=" + (w ? Game.chemLabel(w.team) : "——") + "（磨合度最高）：全队人气+" + (STORY.SPORTS21_REWARD_POP || 4) + "；士气+3 热度+5"; },
           tag: "sports21", value: "done",
           effect: st => {
             const rank = Game.sports21Teams(st);
             const win = rank[0];
             if (!win) return "（场上无可用队伍，运动会取消。）";
             const rp = STORY.SPORTS21_REWARD_POP || 4;
-            const roster = Game.teamRoster(st, win.team);
+            const roster = Game.chemRoster(st, win.team);   // 【分团队伍页】胜利队伍按磨合度键取名册
             for (const m of roster) m.pop = Math.min(100, (m.pop || 0) + rp);
             st.chem[win.team] = Math.min(100, (st.chem[win.team] != null ? st.chem[win.team] : win.chem) + 2);
             st.morale = Math.min(100, st.morale + 3);
             st.heat = Math.min(100, st.heat + 5);
-            const label = win.team === "PREP" ? "预备生" : win.team.length <= 3 ? "Team " + win.team : win.team;
-            const board = rank.slice(0, 3).map((r, i) => (i + 1) + ". " + (r.team === "PREP" ? "预备生" : r.team.length <= 3 ? "Team " + r.team : r.team) + "（磨合 " + r.chem + "）").join("　");
+            const label = Game.chemLabel(win.team);
+            const board = rank.slice(0, 3).map((r, i) => (i + 1) + ". " + Game.chemLabel(r.team) + "（磨合 " + r.chem + "）").join("　");
             return label + " 的旗子最后留在了记分牌最上面——拔河赢了，接力也赢了，合唱打分同样最高。颁奖台上，" + label + " 的孩子们把奖牌挂成一排；别的队围过来道贺，有几个人的眼神已经烧起来了。\n\n（决策已登记：sports21=done。胜利=" + label + "（磨合度 " + win.chem + "），全队人气+" + rp + "；磨合度+2；士气+3 热度+5。前三：" + board + "。）";
           } },
       ],

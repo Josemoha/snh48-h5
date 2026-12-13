@@ -877,8 +877,7 @@ STORY.monthly19 = {
               x.pop = Math.min(100, x.pop + 2);
             }
             Game.syncTeams(st);
-            if (st.chem["BEJ48"] == null) { st.chem["BEJ48"] = Game.calcChem(st, "BEJ48"); }
-            st.chem["BEJ48"] = Math.min(100, st.chem["BEJ48"] + 6);
+            Game.chemBumpBranch(st, "BEJ48", 6);   // 【分团队伍页】磨合度按页分算：分团口径加减逐一落到各队伍页键
             st.heat = Math.min(100, st.heat + 3);
             st.morale = Math.min(100, st.morale + 3);
             /* 【判定】她若在 2018 小分队（HO2/BlueV），重心移分团后小分队解散 */

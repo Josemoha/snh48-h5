@@ -4765,11 +4765,9 @@ const Game = {
      得分 = 磨合度×2 + 人气总和×0.25 + 羁绊总和×0.25 + MC总和×0.2（四舍五入）。 */
   hx24TeamFactors(st, key) {
     const roster = this.stageRoster(st, key);
-    /* 磨合度沿用队伍键（建制分团队按分团基准计，与 syncTeams 口径一致） */
-    const p = this.stageKeyBranch(key);
-    const chemKey = p ? p.branch : key;
-    if (st.chem[chemKey] == null) { st.chem[chemKey] = this.calcChem(st, chemKey); st.chemStable[chemKey] = st.chemStable[chemKey] || 0; }
-    const chem = st.chem[chemKey];
+    /* 【分团队伍页·用户口径】磨合度键与 syncTeams 同源（建制分团按复合键分算，key 即复合键） */
+    if (st.chem[key] == null) { st.chem[key] = this.calcChem(st, key); st.chemStable[key] = st.chemStable[key] || 0; }
+    const chem = st.chem[key];
     const pop = roster.reduce((s, m) => s + (m.pop || 0), 0);
     const bond = roster.reduce((s, m) => s + (m.bond || 0), 0);
     const mc = roster.reduce((s, m) => s + ((m.skills && m.skills.mc) || 0), 0);
@@ -6606,7 +6604,9 @@ const Game = {
   /* ========================================================================
      成员关系 & 队伍磨合度系统（v0.13.0 · 全线通用）
      --------------------------------------------------------------------------
-     【队伍磨合度】st.chem（key = 本部队名 / "PREP" / 分团名）+ st.chemStable（稳定月数）：
+     【队伍磨合度】st.chem（key = 本部队名 / "PREP" / 分团名（纯番号预备生页）/ 
+       "分团-队" 复合键（建制分团队伍页）——【分团队伍页·用户口径】建制分团与纯番号
+       预备生层分开计算磨合度，与成员看板分团页签同源（chemKeyOf））+ st.chemStable（稳定月数）：
        · 初始值由队伍成员的【人气·实力均匀度】决定——成员越接近，初始磨合越高；
        · 队伍连续三个月未发生人员变动（退团除外）后，每月磨合度 +1（稳定加成）；
        · 任何人员变动（预备生升格 / 移籍 / 组阁 / 新人入队 / 暂休与归队等）都会
@@ -6719,6 +6719,66 @@ const Game = {
     const p = this.stageKeyBranch(key);
     if (p) return p.branch + " Team " + p.sub;
     return (key || "").length <= 3 ? "Team " + key : key;
+  },
+
+  /* 【分团队伍页·用户口径】磨合度队伍键：与 stageTeamOf 同源——本部 = 队名 / "PREP"；
+     建制分团成员 = "分团-队" 复合键（如 "BEJ48-B"）；纯番号分团成员 = 分团名（预备生/保旗层）。
+     成员看板分团页签（分团队伍页 / 纯番号预备生队伍页）与 st.chem 按此键同源分算。 */
+  chemKeyOf(m) {
+    return this.stageTeamOf(m);
+  },
+
+  /* 磨合度名册：复合键 → 该分团队伍成员；分团纯番号键 → 该分团未分队成员（预备生/保旗）；
+     其余（本部队伍 / PREP）同 teamRoster。 */
+  chemRoster(st, key) {
+    const p = this.stageKeyBranch(key);
+    if (p) return st.members.filter(m => m.status === "branch" && m.branchTeam === p.branch && this.branchStageSubOf(m) === p.sub);
+    if (this.BRANCH_STAGE_TEAMS[key]) return st.members.filter(m => m.status === "branch" && m.branchTeam === key && !this.branchStageSubOf(m));
+    return st.members.filter(m => this.teamKeyOf(m) === key);
+  },
+
+  /* 磨合度队伍键显示名：复合键 → "BEJ48 TeamB"（两形态卡面）；分团纯番号键 → "BEJ48（预备生）"；
+     本部短键 → "Team SII"；PREP → 预备生。 */
+  chemLabel(key) {
+    if (key === "PREP") return "预备生";
+    const p = this.stageKeyBranch(key);
+    if (p) return p.branch + " Team" + p.sub;
+    if (this.BRANCH_STAGE_TEAMS[key]) return key + "（预备生）";
+    return (key || "").length <= 3 ? "Team " + key : key;
+  },
+
+  /* 分团整体磨合度（跨页引用用）：取该分团各队伍页（建制复合键 + 纯番号页）现值最高者；
+     无在册分团成员返回 null。 */
+  branchChem(st, branch) {
+    st = st || this.st;
+    this.syncTeams(st);
+    let best = null;
+    for (const m of st.members) {
+      if (m.status !== "branch" || m.branchTeam !== branch) continue;
+      const k = this.chemKeyOf(m);
+      if (!k) continue;
+      if (st.chem[k] == null) { st.chem[k] = this.calcChem(st, k); st.chemStable[k] = st.chemStable[k] || 0; }
+      if (best == null || st.chem[k] > best) best = st.chem[k];
+    }
+    return best;
+  },
+
+  /* 分团整体磨合度增减（剧情按分团口径加减时用）：逐一落到该分团各队伍页键。
+     返回实际落地的页数（无在册成员为 0）。 */
+  chemBumpBranch(st, branch, delta) {
+    st = st || this.st;
+    this.syncTeams(st);
+    const keys = new Set();
+    for (const m of st.members) {
+      if (m.status !== "branch" || m.branchTeam !== branch) continue;
+      const k = this.chemKeyOf(m);
+      if (k) keys.add(k);
+    }
+    for (const k of keys) {
+      if (st.chem[k] == null) { st.chem[k] = this.calcChem(st, k); st.chemStable[k] = st.chemStable[k] || 0; }
+      st.chem[k] = Math.max(0, Math.min(100, st.chem[k] + delta));
+    }
+    return keys.size;
   },
 
   /* 站位兼任判定（含分团兼任展开）：成员兼任目标是该站位键本身，或建制分团的分团键（
@@ -7055,7 +7115,7 @@ const Game = {
   /* 磨合度初始值：成员人气/实力越均匀（离散度越低），初始磨合越高。
      无实力系统的年代线（2026）只按人气均匀度计（2016 起已装载，用户口径 2026-XX）。 */
   calcChem(st, key) {
-    const list = this.teamRoster(st, key);
+    const list = this.chemRoster(st, key);   // 【分团队伍页】按磨合度键取名册（建制分团复合键/纯番号页）
     if (list.length < 2) return 60;
     const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
     const mad = a => mean(a.map(v => Math.abs(v - mean(a))));
@@ -7086,14 +7146,15 @@ const Game = {
   sports21Teams(st) {
     st = st || this.st;
     this.syncTeams(st);
+    /* 【分团队伍页·用户口径】参赛队伍键按磨合度键分算（建制分团按队参赛） */
     const keys = [...new Set(st.members
       .filter(m => m.status === "active" || m.status === "branch")
-      .map(m => this.teamKeyOf(m))
+      .map(m => this.chemKeyOf(m))
       .filter(k => k && k !== "HALL"))];
     return keys.map(k => ({
       team: k,
       chem: st.chem[k] != null ? st.chem[k] : this.calcChem(st, k),
-      n: this.teamRoster(st, k).length,
+      n: this.chemRoster(st, k).length,
     })).sort((a, b) => b.chem - a.chem || (a.team < b.team ? -1 : 1));
   },
 
@@ -7129,9 +7190,10 @@ const Game = {
     if (!st.chemStable) st.chemStable = {};
     if (!st.chemFp) st.chemFp = {};
     const keys = new Set();
-    for (const m of st.members) { const k = this.teamKeyOf(m); if (k) keys.add(k); }
+    /* 【分团队伍页·用户口径】磨合度键按 chemKeyOf（建制分团复合键 / 纯番号分团键）分算 */
+    for (const m of st.members) { const k = this.chemKeyOf(m); if (k) keys.add(k); }
     for (const k of keys) {
-      const fp = this.teamRoster(st, k).map(m => m.id).sort().join(",");
+      const fp = this.chemRoster(st, k).map(m => m.id).sort().join(",");
       const old = st.chemFp[k];
       if (old === fp) continue;
       st.chemFp[k] = fp;
@@ -9119,6 +9181,8 @@ const Game = {
      可移动到分团或本部）；CGT48 最终只能留至多 16 人（留旗预备生）；未提拔又不在
      最终 16 人中的 → 落位 IDFT（停薪至重新升格，重新升格通道=总选入榜 ge20Idft 拍板）。
      留任 = 本批未点将成员（留在 CGT48 旗下）；CGT48 在册 ≤16 时主线四自动达成。
+     【UI 流程·用户口径】点选窗批次点将，当 CGT48 留籍人数（在册-已点选）≤16 人时
+     自动停止点选、弹出本批去向分配窗（也可「本批到此为止」提前进入）。
      applyCgtPromote26(assign) 由 UI showCgtPromote26Picker 确认回调（同源陷阱①：
      assign 即落地，无 decisions 卫兵冲突）。 */
   cgt48Remain(st) {
@@ -10711,7 +10775,7 @@ const Game = {
         if (this.omicronLock22(st)) return { text: "政策红线：停演令期间线下聚众活动不能进行（3~6月）。", tone: "blocked" };
         if (!payload || !payload.team) return { text: "", tone: "pickTeamBld" };
         const tbKey = payload.team;
-        const tbRoster = this.teamRoster(st, tbKey);
+        const tbRoster = this.chemRoster(st, tbKey);   // 【分团队伍页】按磨合度键取名册（建制分团复合键可团建）
         if (!tbRoster.length) return { text: "该队伍当前没有在册成员。", tone: "blocked" };
         if (st.money < 15) return { text: "资金不足（队伍团建需15万）。", tone: "blocked" };
         st.money -= 15;
@@ -10724,22 +10788,22 @@ const Game = {
           const mates = tbList.filter(x => x.id !== m.id);
           if (mates.length) this.relAdd(st, m.id, mates[this.rnd(0, mates.length - 1)].id, 1);
         }
-        res = { text: tbKey + " 团建圆满结束——磨合度+6（现 " + st.chem[tbKey] + "），队内气氛明显升温（士气+2）。", tone: "good" };
+        res = { text: this.chemLabel(tbKey) + " 团建圆满结束——磨合度+6（现 " + st.chem[tbKey] + "），队内气氛明显升温（士气+2）。", tone: "good" };
         break;
       }
       case "dqTrain": {
         /* 【全线通用·成员属性系统 v2】培训成员守则：先弹队伍选择窗（早退不耗AP），选定后落地 */
         if (!payload || !payload.team) return { text: "", tone: "dqTeamPick" };
         const dqKey = payload.team;
-        const dqRoster = this.teamRoster(st, dqKey).filter(m => !m.hall && (m.status === "active" || m.status === "branch") && m.dq != null);
+        const dqRoster = this.chemRoster(st, dqKey).filter(m => !m.hall && (m.status === "active" || m.status === "branch") && m.dq != null);   // 【分团队伍页】按磨合度键取名册
         if (!dqRoster.length) return { text: "该队伍当前没有可培训的在册成员。", tone: "blocked" };
         if (st.money < 15) return { text: "资金不足（培训成员守则需15万）。", tone: "blocked" };
         st.money -= 15;
         let lowered = 0;
         for (const m of dqRoster) { const d0 = m.dq; m.dq = Math.max(0, m.dq - 20); lowered += d0 - m.dq; }
         st.morale = this.clamp(st.morale + 1, 0, 100);
-        this.addLog(st, st.month, "成员守则培训：" + dqKey + " 全队参训，失格值合计 -" + lowered + "。", "good");
-        res = { text: dqKey + " 成员守则培训结束——守则考试全队通过（全队失格值-20，合计 -" + lowered + "；士气+1）。", tone: "good" };
+        this.addLog(st, st.month, "成员守则培训：" + this.chemLabel(dqKey) + " 全队参训，失格值合计 -" + lowered + "。", "good");
+        res = { text: this.chemLabel(dqKey) + " 成员守则培训结束——守则考试全队通过（全队失格值-20，合计 -" + lowered + "；士气+1）。", tone: "good" };
         break;
       }
       case "branch": {
@@ -14020,11 +14084,12 @@ const Game = {
       const cands = [];
       for (const t of ["SII", "NII", "HII", "X", "XII", "FT"])
         if (!usedTeams[t] && st.members.some(m => m.status === "active" && m.team === t)) cands.push(t);
+      /* 【分团队伍页·用户口径】分团整体磨合度 = 各队伍页（建制复合键 + 纯番号页）最高值（branchChem） */
       for (const t of BR_TEAMS)
-        if (!usedTeams[t] && st.chem[t] != null && st.members.some(m => m.status === "branch" && m.branchTeam === t)) cands.push(t);
+        if (!usedTeams[t] && this.branchChem(st, t) != null && st.members.some(m => m.status === "branch" && m.branchTeam === t)) cands.push(t);
       let best = null, bestC = -1;
       for (const t of cands) {
-        const c = st.chem[t] != null ? st.chem[t] : 0;
+        const c = this.branchChem(st, t) != null ? this.branchChem(st, t) : 0;
         if (c > bestC) { bestC = c; best = t; }
       }
       return best;

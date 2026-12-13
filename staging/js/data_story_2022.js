@@ -652,7 +652,7 @@ STORY.monthly22 = {
               m.note = (m.note ? m.note + "；" : "") + "2022-07 直播攻击队友（多犯）：下放预备生，总监诫勉谈话；当年内不得参与升格评定";
             }
             Game.syncTeams(st);   // 先同步队伍指纹/磨合（人员变动重算），随后直减避免被覆盖
-            const tk = m ? Game.teamKeyOf(m) : null;
+            const tk = m ? Game.chemKeyOf(m) : null;   // 【分团队伍页】磨合度键与 syncTeams 同源（建制分团复合键/纯番号页）
             if (tk) {
               if (st.chem[tk] == null) { st.chem[tk] = Game.calcChem(st, tk); st.chemStable[tk] = st.chemStable[tk] || 0; }
               st.chem[tk] = Math.max(0, st.chem[tk] - 3);
@@ -665,7 +665,7 @@ STORY.monthly22 = {
           tag: "xsj22", value: "fire",
           effect: st => {
             const m = st.members.find(x => x.name === "熊素君" && (x.status === "active" || x.status === "branch"));
-            const tk = m ? Game.teamKeyOf(m) : null;   // 置 left 前捕获队伍 key（left 卡 teamKeyOf 为 null）
+            const tk = m ? Game.chemKeyOf(m) : null;   // 置 left 前捕获磨合度键（left 卡 chemKeyOf 为 null）；【分团队伍页】建制分团按复合键命中
             if (m) { m.status = "left"; m.note = (m.note ? m.note + "；" : "") + "2022-07 直播攻击队友（多犯），解除合约离团"; }
             const hitTail = Game.violationDqHit(st, "熊素君");   // 违规事件·同队失格值连带（离团后调用，保留分团归属）
             Game.dqCalmMark(st, "熊素君");   // 违规离团 → 原队伍其后 2 个月失格值不自然增长

@@ -4666,8 +4666,9 @@ const UI = {
   showHx24Picker() {
     const st = Game.st;
     const win = st.hx24 && st.hx24.winner;
+    /* 获胜队伍键为站位键（建制分团为复合键）：候选按 stageTeamOf 匹配（teamKeyOf 永不返回复合键） */
     const pool = st.members
-      .filter(m => (m.status === "active" || m.status === "branch") && !m.hall && Game.teamKeyOf(m) === win)
+      .filter(m => (m.status === "active" || m.status === "branch") && !m.hall && Game.stageTeamOf(m) === win)
       .sort((a, b) => (b.pop || 0) - (a.pop || 0));
     this.showMultiPick({
       title: "猎星少女 · 从获胜队伍（" + win + "）点将 " + (STORY.HX24_SEATS || 5) + " 人首发",
@@ -5056,8 +5057,10 @@ const UI = {
   },
 
   /* 【2026 主线四】提拔CGT48有用之人·批次窗（撤编留旗路线，低点击量：
-     批次点将提拔成员 → 去向分配默认「落位 IDFT」，只需点需提拔/留任的成员）；
-     落地在 engine.applyCgtPromote26（CGT48 最终留至多 16 人，未提拔又不在 16 人中→IDFT）。 */
+     批次点将提拔成员 →【用户口径】当 CGT48 留籍人数（在册-已点）≤16 人时自动停止
+     点选、弹出本批去向分配（默认「落位 IDFT」，只需点需提拔的成员；也可「本批到此为止」
+     提前进入）；落地在 engine.applyCgtPromote26（CGT48 最终留至多 16 人，
+     未提拔又不在 16 人中→IDFT）。 */
   showCgtPromote26Picker() {
     const st = Game.st;
     const cgtM = Game.cgt48Remain(st);
@@ -5069,12 +5072,17 @@ const UI = {
       if (pool.length === 0) { assignStep(); return; }
       this.showMultiPick({
         title: "提拔CGT48有用之人 · 第 " + ((st.cgt.promoteBatches || 0) + 1) + " 批点将",
-        sub: "点选本批提拔成员（可空批直接进入去向分配）——去向：本部预备生／各分团预备生（可移动到分团或本部）；未点选的成员留在 CGT48（最终 16 人候选）。CGT48 当前留旗 " + remain + "/16",
+        sub: "点选本批提拔成员——当 CGT48 留籍人数 ≤16 人时自动停止点选并进入去向分配；也可提前点「本批到此为止」。未点选的成员留在 CGT48（最终 16 人候选）。CGT48 当前留旗 " + remain + "/16，留籍 " + (remain - picked.length) + " 人",
         pool: pool,
         confirmLabel: "本批点将完成 →",
         alt: { label: "「本批到此为止 →」", sub: "进入本批成员的去向分配", fn: () => assignStep() },
         cardInfo: m => (m.gen || "") + " · 人气" + (m.pop || 0),
-        onConfirm: ids => { ids.forEach(id => { usedIds[id] = true; const m = st.members.find(x => x.id === id); if (m) picked.push(m); }); pickStep(); },
+        onConfirm: ids => {
+          ids.forEach(id => { usedIds[id] = true; const m = st.members.find(x => x.id === id); if (m) picked.push(m); });
+          /* 【用户口径】点选后 CGT48 留籍人数（在册-已点选）≤16 → 停止点选，弹去向分配 */
+          if (cgtM.length - picked.length <= 16) { assignStep(); return; }
+          pickStep();
+        },
       });
     };
     const assignStep = () => {
@@ -5417,20 +5425,21 @@ const UI = {
     this.modal(c);
   },
 
-  /* 【v0.13.1】队伍团建（全线通用）：选择要团建的队伍（本部各队/预备生/各分团） */
+  /* 【v0.13.1】队伍团建（全线通用）：选择要团建的队伍（本部各队/预备生/分团队伍页/纯番号预备生队伍页） */
   showTeamBldPicker() {
     const st = Game.st;
     Game.syncTeams(st);
-    const keys = [...new Set(st.members.map(m => Game.teamKeyOf(m)).filter(Boolean))];
+    /* 【分团队伍页·用户口径】队伍键按磨合度键（chemKeyOf）分算，与成员看板页签同源 */
+    const keys = [...new Set(st.members.map(m => Game.chemKeyOf(m)).filter(Boolean))];
     const c = this.card("队伍团建 · 选择队伍",
       "聚餐、剧本杀还是密室逃脱？让她们自己投票决定——你只管买单。\n（耗资 15 万：磨合度 +6 · 士气 +2 · 队友关系小幅升温）");
     const grid = this.el("div", "pick-grid");
     for (const k of keys) {
-      const n = Game.teamRoster(st, k).length;
+      const n = Game.chemRoster(st, k).length;
       const chem = st.chem[k] != null ? st.chem[k] : Game.calcChem(st, k);
       const low = chem < Game.REL_CHEM_LOW;
       const b = this.el("button", "pick-btn", "");
-      const label = k === "PREP" ? "预备生" : (k.length <= 3 ? "Team " + k : k);
+      const label = Game.chemLabel(k);
       b.innerHTML = label + '<span class="pb-team">磨合度 ' + chem + (low ? " ⚠" : "") + " · " + n + " 人</span>";
       b.onclick = () => {
         this.closeModal();
@@ -5451,17 +5460,18 @@ const UI = {
      全队失格值-20，耗资15万；低点击量规范：单选一队一键确认，无逐人操作） */
   showDqRulePicker() {
     const st = Game.st;
+    /* 【分团队伍页·用户口径】队伍键按磨合度键（chemKeyOf）分算，与成员看板页签同源 */
     const keys = [...new Set(st.members
       .filter(m => (m.status === "active" || m.status === "branch") && !m.hall && m.dq != null)
-      .map(m => Game.teamKeyOf(m)).filter(Boolean))];
+      .map(m => Game.chemKeyOf(m)).filter(Boolean))];
     const c = this.card("培训成员守则 · 选择队伍",
       "守则宣讲、案例警示、随堂测验——把规矩重新刻进心里。\n（耗资 15 万：全队失格值 -20 · 士气 +1）");
     const grid = this.el("div", "pick-grid");
     for (const k of keys) {
-      const roster = Game.teamRoster(st, k).filter(m => !m.hall && m.dq != null);
+      const roster = Game.chemRoster(st, k).filter(m => !m.hall && m.dq != null);
       const maxDq = roster.length ? Math.max(...roster.map(m => m.dq || 0)) : 0;
       const b = this.el("button", "pick-btn", "");
-      const label = k === "PREP" ? "预备生" : (k.length <= 3 ? "Team " + k : k);
+      const label = Game.chemLabel(k);
       b.innerHTML = label + '<span class="pb-team">' + roster.length + " 人 · 全队最高失格值 " + maxDq + (maxDq >= Game.DQ_LINE ? " ⚠" : "") + "</span>";
       b.onclick = () => {
         this.closeModal();
@@ -6433,6 +6443,30 @@ const UI = {
 
   /* ---------------- 成员页 ---------------- */
 
+  /* 【分团队伍页·用户口径】分团页签拆分：把 teams 中的分团页签（键 = 分团名）替换为——
+     ① 分团队伍页：建制队复合键 "分团-队"（如 "BEJ48-B"），标签 "BEJ48 TeamB"（两形态规范）；
+     ② 纯番号预备生队伍页：分团键（如 "BEJ48"），标签 "BEJ48（预备生）"（预备生/保旗/无编制层）。
+     建制队页按在册成员动态生成（未分队页签不占位）；分团无任何在册成员时保留纯番号页
+     （兼容分团未官宣/未开业时期展示），磨合度按页分算（engine chemKeyOf 同源）。 */
+  expandBranchTabs(teams) {
+    const st = Game.st;
+    const out = [];
+    for (const [k, label] of teams) {
+      if (!Game.BRANCH_STAGE_TEAMS[k]) { out.push([k, label]); continue; }
+      const subs = [];
+      let pure = false;
+      for (const m of st.members) {
+        if (m.status !== "branch" || m.branchTeam !== k) continue;
+        const s = Game.branchStageSubOf(m);
+        if (s) { if (subs.indexOf(s) < 0) subs.push(s); }
+        else pure = true;
+      }
+      for (const s of subs) out.push([k + "-" + s, k + " Team" + s]);
+      if (pure || !subs.length) out.push([k, k + "（预备生）"]);
+    }
+    return out;
+  },
+
   renderMembers() {
     const st = Game.st;
     const filter = this.$("team-filter");
@@ -6484,6 +6518,10 @@ const UI = {
       teams = [["all", "全部"], ["SII", "SII"], ["NII", "NII"], ["HII", "HII"], ["X", "X"], ["XII", "XII"],
                ["BEJ48", "BEJ48"], ["GNZ48", "GNZ48"], ["HALL", "荣誉殿堂"], ["film", "影视部"], ["rest", "暂休"], ["left", "已离团"]];
     }
+    /* 【分团队伍页·用户口径】分团页签拆分：建制队伍页（复合键 "分团-队"，如 BEJ48-B）
+       + 纯番号预备生队伍页（分团键，如 BEJ48——分团预备生/保旗/无队伍编制层）；
+       磨合度按页分算（engine syncTeams chemKeyOf 同源），页签按在册成员动态生成 */
+    teams = this.expandBranchTabs(teams);
     for (const [k, label] of teams) {
       const chip = this.el("button", "tf-chip" + (this._memberFilter === k ? " on" : ""), label);
       chip.onclick = () => { this._memberFilter = k; this.renderMembers(); };
@@ -6493,10 +6531,15 @@ const UI = {
     list.innerHTML = "";
     let members = st.members.slice();
     const isBranchTab = ["BEJ48", "GNZ48", "CKG48", "SHY48", "CGT48", "WHN48", "TEB48"].includes(this._memberFilter);
+    const brPage = Game.stageKeyBranch(this._memberFilter);   // 分团队伍页复合键（如 "BEJ48-B"）
     /* 「全部」= 全部在册（active + 暂休）；已离团、IDFT、分团另有独立页签 */
     if (this._memberFilter === "all") members = members.filter(m => m.status === "active" || m.status === "rest" || m.status === "staff");
+    else if (brPage)
+      /* 分团队伍页：该分团该建制队的在册分团成员 */
+      members = members.filter(m => m.status === "branch" && m.branchTeam === brPage.branch && Game.branchStageSubOf(m) === brPage.sub);
     else if (isBranchTab)
-      members = members.filter(m => m.status === "branch" && m.branchTeam === this._memberFilter);
+      /* 纯番号预备生队伍页：该分团未分队层（分团预备生/保旗/无队伍编制） */
+      members = members.filter(m => m.status === "branch" && m.branchTeam === this._memberFilter && !Game.branchStageSubOf(m));
     else if (this._memberFilter === "rest") members = members.filter(m => m.status === "rest");
     else if (this._memberFilter === "honorGrad") members = members.filter(m => m.honorGrad);   // 荣誉毕业生（2020 一期生毕业分类）
     else if (this._memberFilter === "siba") members = members.filter(m => m.siba);             // 丝芭传媒（续约成功/转岗分类）
