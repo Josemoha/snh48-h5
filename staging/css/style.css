@@ -426,6 +426,12 @@ body {
 
 /* 成员页 */
 .team-filter { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 12px; }
+/* 【成员看板二级分页】一级分组（全部/本部/分团/特殊页）+ 二级队伍页签 */
+.tf-l1 { min-width: 52px; }
+.tf-l2 { font-size: 12px; padding: 4px 11px; opacity: .92; }
+.tf-l2.on { opacity: 1; }
+.team-subfilter { margin: -6px 0 12px 4px; }
+.team-subfilter[hidden] { display: none; }
 .tf-chip {
   padding: 5px 13px;
   border-radius: 999px;
@@ -806,3 +812,66 @@ body {
   color: #f4f6ff;
 }
 .call-choices .vn-choice:hover { background: rgba(244, 246, 255, 0.16); }
+
+/* ==================== 口袋48巡查小游戏（2026-12-17 新系统） ====================
+   「替叶盛值班」小游戏窗：mode 依据互动平台是否升级（flags.pf25Done）切换两套界面——
+   m-pocket = 口袋48 界面（灰底贴纸墙/浅紫气泡/紫顶栏），m-senhe = 塞纳河48 界面
+   （简洁浅色底/白气泡/蓝顶栏；用户口径 2026-12-17：参考图对调，简洁款为塞纳河48）。
+   只显示成员发言；成员头像暂以表情符号虚构占位。红底徽章 = 归属队伍表示。 */
+.p48 { border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+.p48-head {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 12px; font-weight: 700;
+}
+.p48-room { flex: 1; text-align: center; font-size: 14px; letter-spacing: 1px; }
+.p48-back, .p48-more { opacity: 0.7; width: 20px; font-size: 16px; }
+.p48-tabs { display: flex; gap: 6px; padding: 8px 10px 0; }
+.p48-tab {
+  flex: 1; border: none; cursor: pointer; font-size: 12px;
+  padding: 5px 4px; border-radius: 8px; opacity: 0.75;
+}
+.p48-tab-on { opacity: 1; font-weight: 700; }
+.p48-list { max-height: 52vh; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+.p48-msg { display: flex; gap: 8px; cursor: pointer; padding: 4px; border-radius: 10px; }
+.p48-msg.sel { outline: 2px dashed #ff5f7a; background: rgba(255, 95, 122, 0.08); }
+.p48-ava {
+  width: 34px; height: 34px; border-radius: 50%;
+  background: #ffe3ef; display: flex; align-items: center; justify-content: center;
+  font-size: 18px; flex: none;
+}
+.p48-main { flex: 1; min-width: 0; }
+.p48-namerow { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.p48-name { font-size: 13px; font-weight: 700; }
+/* 红底徽章：归属队伍（IDFT/分队/纯番号；用户口径 2026-12-17 由 K 改为队伍表示） */
+.p48-k { background: #ff4d4f; color: #fff; font-size: 10px; padding: 0 4px; border-radius: 3px; flex: none; }
+.p48-fangzhu { background: #2f9bff; color: #fff; font-size: 10px; padding: 0 4px; border-radius: 3px; flex: none; }
+.p48-id { font-size: 10px; color: #999; margin-top: 1px; }
+.p48-bubble {
+  margin-top: 3px; padding: 7px 10px; border-radius: 8px;
+  font-size: 13px; line-height: 1.45; word-break: break-all;
+}
+/* 口袋48 界面（互动平台未升级）：灰底贴纸墙/浅紫气泡/紫顶栏 */
+.m-pocket .p48-head { background: linear-gradient(135deg, #7f6fe0, #a58ff0); color: #fff; }
+.m-pocket .p48-tabs { background: #9aa0ad; padding-bottom: 6px; }
+.m-pocket .p48-tab { background: rgba(255, 255, 255, 0.32); color: #3a3450; }
+.m-pocket .p48-tab-on { background: #e9e3ff; color: #4a3f7a; }
+.m-pocket .p48-list {
+  background:
+    repeating-radial-gradient(circle at 14px 16px, rgba(255, 255, 255, 0.06) 0 7px, transparent 7px 30px),
+    #9aa0ad;
+}
+.m-pocket .p48-bubble {
+  background: #e9e3ff; color: #4a3f7a;
+  border: 1.5px solid #cdbffb; border-radius: 10px;
+}
+.m-pocket .p48-name { color: #6f5bd6; }
+.m-pocket .p48-ava { background: rgba(255, 255, 255, 0.55); }
+.m-pocket .p48-id { color: rgba(40, 30, 80, 0.55); }
+/* 塞纳河48 界面（互动平台升级后：flags.pf25Done）：简洁浅色/白气泡/蓝顶栏 */
+.m-senhe .p48-head { background: linear-gradient(135deg, #4f8ef7, #6fb1ff); color: #fff; }
+.m-senhe .p48-tabs { background: #f3f6fc; padding-bottom: 6px; }
+.m-senhe .p48-tab { background: rgba(79, 142, 247, 0.14); color: #4a6fb5; }
+.m-senhe .p48-tab-on { background: #4f8ef7; color: #fff; }
+.m-senhe .p48-list { background: #f3f6fc; }
+.m-senhe .p48-bubble { background: #fff; color: #333; box-shadow: 0 1px 2px rgba(60, 90, 160, 0.12); }
+.m-senhe .p48-name { color: #4f8ef7; }

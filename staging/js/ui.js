@@ -151,8 +151,10 @@ const UI = {
     const c = this.card("月末结算 · " + Game.dateLabel(), "剧场的灯每晚都亮着，账本也是");
     const d = step.detail || {};
     const rows = [
-      ["经营收入（公演/商务/分团）", "+" + step.income + " 万", "sr-plus"],
+      /* 【口袋48直播·新系统】经营收入与直播收益分列展示（income 已含直播收益，此处拆行） */
+      ["经营收入（公演/商务/分团）", "+" + (step.income - (d.live || 0)) + " 万", "sr-plus"],
     ];
+    if (d.live > 0) rows.push(["口袋48直播收益（" + d.liveCount + " 人）", "+" + d.live + " 万", "sr-plus"]);
     /* 经济系统 v2：支出分项展示（工资随人头变动） */
     if (d.salary != null) {
       rows.push(["本部工资（" + d.hqCount + " 人 × 0.5 万，暂休不计）", "-" + d.salary + " 万", "sr-minus"]);
@@ -424,6 +426,11 @@ const UI = {
             if (ch.pickMode === "pickGrad25") {
               this.closeModal();
               this.showGrad25Picker(finish);   // 【2025·4月】毕业安置八人逐人拍板窗（同 grad24 口径）
+              return;
+            }
+            if (ch.pickMode === "pickGrad30") {
+              this.closeModal();
+              this.showGrad30Picker(finish);   // 【全线通用·30岁毕业安置】年满三十仍在籍成员逐人拍板窗
               return;
             }
             if (ch.pickMode === "pickTrio24") {
@@ -1478,6 +1485,7 @@ const UI = {
   enterGame(isNew) {
     this.showScreen("screen-game");
     this._memberFilter = "all";
+    this._memberGroup = "all";   // 二级分页（用户口径 2026-12-19）：进档重置一级分组
     /* monthStart 有幂等保护：新开局/推进到新月/中途读档三种进入方式都安全 */
     const steps = Game.monthStart();
     this.playSteps(steps, () => this.renderGame());
@@ -2549,6 +2557,11 @@ const UI = {
     if (res.tone === "actTrainPick") { this.showActTrainPicker(); return; }
     if (res.tone === "yx25pick") { this.showYx25Picker(); return; }
     if (res.tone === "yx25upPick") { this.showYx25UpPicker(); return; }
+    /* 【口袋48巡查小游戏（用户口径 2026-12-17）】替叶盛值班：弹成员房间巡查窗 */
+    if (res.tone === "pocket48") { this.showPocket48Duty(res.game); return; }
+    /* 【口袋48·IDFT 代役升格渠道（用户口径 2026-12-17）】代役拍板窗 / 代役升格安排窗 */
+    if (res.tone === "idftDeputyPick") { this.showIdftDeputyPicker(); return; }
+    if (res.tone === "idftDeputyUpPick") { this.showIdftDeputyUpPicker(); return; }
     /* 【全线通用】公演站位调整：先弹队伍选择窗，选队后进入站位编辑窗 */
     if (res.tone === "stageTeamPick") { this.showStageTeamPicker(); return; }
     if (res.tone === "stageEdit") { this.showStageEditor(res.team); return; }
@@ -2607,6 +2620,8 @@ const UI = {
     /* 【2024】毕业安置四人逐人拍板窗（仅本部或兼任其所在分团者）；落地在 Game.applyGrad24 */
     if (res.tone === "pickGrad24") { this.showGrad24Picker(); return; }
     if (res.tone === "pickGrad25") { this.showGrad25Picker(); return; }
+    /* 【全线通用·30岁毕业安置】年满三十仍在籍成员逐人拍板窗；落地在 Game.applyGrad30 */
+    if (res.tone === "pickGrad30") { this.showGrad30Picker(); return; }
     /* 【2024 主线一】董事会组建·推荐窗（多选 3 人）；落地在 Game.applyBoard24 */
     if (res.tone === "board24pick") { this.showBoard24Picker(); return; }   // 董事会推荐窗（名额随兼任/当年放弃日方扶持独立运营变动）
     /* 【2024 主线二】猎星少女·点将窗（多选 5 人）；落地在 Game.applyHx24 */
@@ -3212,89 +3227,62 @@ const UI = {
   showReorg20Picker() {
     const st = Game.st;
     const KEPT = Game.keptBranchFlags20(st);
-    const flagNote = team => {
-      if (st.decisions.mengbo20 === team) return "✔ 旗号已保留（孟波个人出资）——可留任 16 人挂分团名";
-      if (st.decisions.self20Flag === "keep" && st.decisions.branchPost === team) return "✔ 旗号已保留（你自费保留）——可留任 16 人挂分团名";
-      return "✘ 旗号未保留——队伍解散，成员上调本部或移入 IDFT";
-    };
     const headTeams = Game.headTeams(st);
     const curCnt = {};
     headTeams.forEach(t => { curCnt[t] = st.members.filter(m => m.status === "active" && m.team === t && !m.hall).length; });
-
-    /* 阶段②：本部定队（默认 IDFT，未决定自动落 IDFT） */
-    const stageHead = stayIds => {
-      const pool = st.members.filter(m => m.status === "branch"
-        && (m.branchTeam === "SHY48" || m.branchTeam === "CKG48") && !stayIds.has(m.id));
-      if (!pool.length) {   // 全员留任 → 直接落地
+    const pool = st.members.filter(m => m.status === "branch" && (m.branchTeam === "SHY48" || m.branchTeam === "CKG48"));
+    if (!pool.length) {
+      const res = Game.applyReorg20({});
+      this.renderGame();
+      if (res.vn) this.playScene(res.vn, () => this.toast(res.text));
+      else this.toast(res.text);
+      return;
+    }
+    /* 【用户口径 2026-12-19】单窗默认去向制（低点击量规范）：SHY/CKG 原成员可
+       上调本部 / 留任·调入任一存续分团（Game.reorg20BranchTargets 同源清单：
+       BEJ48/GNZ48/TEB48 无上限；保旗 SHY/CKG 各≤16 人，引擎 applyReorg20 校验）——
+       不再拆「留任拍板 → 本部定队」两阶段窗 */
+    const BR20 = Game.reorg20BranchTargets(st);
+    const flagDesc = KEPT.length
+      ? "旗号状态：" + KEPT.map(t => t + " 已保旗（" + (st.decisions.mengbo20 === t ? "孟波个人出资" : "你自费保留") + "）").join("、")
+        + "——可留任/转入，各团至多 16 人；其余存续分团（BEJ48/GNZ48" + (BR20.indexOf("TEB48") >= 0 ? "/TEB48" : "") + "）亦可调往（无上限，羁绊-6）"
+      : "旗号状态：SHY48/CKG48 两旗均已解散——成员上调本部、调往存续分团（BEJ48/GNZ48"
+        + (BR20.indexOf("TEB48") >= 0 ? "/TEB48" : "") + "）或移入 IDFT";
+    const teamOpts = headTeams.map(t => ({
+      key: t, cls: "on-" + t.toLowerCase(),
+      label: "上调 Team " + t + "（空 " + Math.max(0, 23 - curCnt[t]) + " 位）",
+    }));
+    for (const t of BR20) teamOpts.push({
+      key: t, cls: "on-prep",
+      label: KEPT.indexOf(t) >= 0 ? "留任/转入 " + t + "（保旗·至多 16 人）" : "调往 " + t + "（分团）",
+    });
+    teamOpts.push({ key: "idft", label: "移籍 IDFT（默认）", cls: "" });
+    const initial = {};
+    for (const m of pool) initial[m.id] = "idft";   // 预填 IDFT：可直接确认，只点想改的人
+    this.showTeamAssignPicker({
+      title: "分团安置名单 · 逐人定去向",
+      sub: "点击卡片切换去向（默认全部移籍 IDFT，只点想改的人；确认后未改动的自动落 IDFT）——"
+        + "上调本部各队距满编 23 人的空位已标注，享人气羁绊红利；本部每队 13~23 人"
+        + (Game.keptXiiInRoster(st) ? "（XII 保留编制，同为去向）" : "")
+        + "；" + flagDesc,
+      pool: pool,
+      teams: teamOpts,
+      initial: initial,
+      defaultKey: "idft",
+      confirmLabel: "安置名单敲定 →",
+      cardInfo: m => m.branchTeam,
+      onConfirm: dst => {
         const assign = {};
-        for (const id of stayIds) assign[id] = "stay";
+        for (const m of pool) {
+          const v = dst[m.id];
+          assign[m.id] = (headTeams.indexOf(v) >= 0 || BR20.indexOf(v) >= 0) ? v : "idft";
+        }
         const res = Game.applyReorg20(assign);
         this.renderGame();
         if (res.vn) this.playScene(res.vn, () => this.toast(res.text));
         else this.toast(res.text);
-        return;
-      }
-      const teamOpts = headTeams.map(t => ({
-        key: t, cls: "on-" + t.toLowerCase(),
-        label: "上调 Team " + t + "（空 " + Math.max(0, 20 - curCnt[t]) + " 位）",
-      }));
-      teamOpts.push({ key: "idft", label: "移籍 IDFT（默认）", cls: "" });
-      const initial = {};
-      for (const m of pool) initial[m.id] = "idft";   // 预填 IDFT：可直接确认，只点想上调的人
-      this.showTeamAssignPicker({
-        title: "分团安置名单 · 本部定队",
-        sub: "点击卡片切换去向（默认全部移籍 IDFT，只点想上调的人；确认后未改动的自动落 IDFT）——"
-          + "各队距满编 23 人的空位已标注，上调本部享人气羁绊红利；本部每队 13~23 人"
-          + (Game.keptXiiInRoster(st) ? "（XII 保留编制，同为去向）" : ""),
-        pool: pool,
-        teams: teamOpts,
-        initial: initial,
-        confirmLabel: "安置名单敲定 →",
-        cardInfo: m => m.branchTeam,
-        onConfirm: dst => {
-          const assign = {};
-          for (const m of pool) assign[m.id] = (dst[m.id] && headTeams.indexOf(dst[m.id]) >= 0) ? dst[m.id] : "idft";
-          for (const id of stayIds) assign[id] = "stay";
-          const res = Game.applyReorg20(assign);
-          this.renderGame();
-          if (res.vn) this.playScene(res.vn, () => this.toast(res.text));
-          else this.toast(res.text);
-        },
-      });
-    };
-
-    /* 阶段①（有保旗时）：先勾选留任旗号成员（≤16人） */
-    const keptTeam = KEPT.find(t => st.members.some(m => m.status === "branch" && m.branchTeam === t));
-    if (keptTeam) {
-      const targets = st.members.filter(m => m.status === "branch" && m.branchTeam === keptTeam);
-      const stayIds = new Set();
-      const c = this.card("分团安置名单 · " + keptTeam + " 留任拍板",
-        "「" + keptTeam + "」先勾选留任旗号的成员（至多 16 人；未勾选者进入下一步本部定队）——旗号状态：" + flagNote(keptTeam));
-      const counter = this.el("p", "modal-text", "");
-      const grid = this.el("div", "pick-grid");
-      const btn = this.el("button", "btn btn-primary modal-close", "留任名单敲定 → 本部定队");
-      const refresh = () => {
-        counter.textContent = "留任 " + stayIds.size + " / 16 人（该团共 " + targets.length + " 人）";
-        btn.disabled = stayIds.size > 16;
-      };
-      for (const m of targets) {
-        const b = this.el("button", "pick-btn", "");
-        const paint = () => {
-          b.classList.toggle("on", stayIds.has(m.id));
-          b.innerHTML = m.name + '<span class="pb-team">' + (stayIds.has(m.id) ? "✔ 留任旗号" : "未勾选 → 本部定队") + "</span>";
-        };
-        b.onclick = () => {
-          if (stayIds.has(m.id)) stayIds.delete(m.id); else stayIds.add(m.id);
-          paint(); refresh();
-        };
-        paint();
-        grid.appendChild(b);
-      }
-      refresh();
-      btn.onclick = () => { this.closeModal(); stageHead(stayIds); };
-      c.appendChild(counter); c.appendChild(grid); c.appendChild(btn);
-      this.modal(c);   // 不给关闭按钮——必须完成安置
-    } else stageHead(new Set());
+      },
+    });
   },
 
   /* 【通用·总选主持人（用户口径 2026-XX）】点将窗：必到池（续约毕业 siba / 转岗工作人员 /
@@ -3925,6 +3913,162 @@ const UI = {
       confirmLabel: "升格安排确认 →",
       onConfirm: dst => {
         const res = Game.doAction("yx25up", dst);
+        this.renderGame();
+        if (res && res.text) this.toast(res.text);
+      },
+    });
+  },
+
+  /* ==================== 口袋48巡查小游戏（用户口径 2026-12-17） ==================== */
+
+  /* 成员头像占位（暂虚构：按 id 稳定哈希取表情符号；待用户提供头像素材后替换） */
+  p48Ava(id) {
+    const EMO = ["🐱", "🐰", "🐻", "🦊", "🐼", "🐹", "🦁", "🐯", "🐨", "🐷", "🐸", "🐵", "🐧", "🦄", "🐝", "🌸", "🍓", "🌟", "🍬", "🎀", "🐳", "🦋", "🌻", "🐳"];
+    const s = String(id || "");
+    let h = 0;
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    return EMO[h % EMO.length];
+  },
+
+  /* 成员红底队伍徽章（用户口径 2026-12-17：原 K 徽章改为归属队伍表示）：
+     IDFT → "IDFT"；分团建制分队 → "Team+分队番号"；分团纯番号（预备生/保旗层）→
+     分团番号；本部纯番号队 → 队伍番号；预备生 → "预备生"。殿堂成员不使用口袋48
+     （不发言、无徽章）。 */
+  p48TeamBadge(m) {
+    if (!m || m.hall || m.team === "HALL") return "";
+    if (m.status === "idft") return "IDFT";
+    const k = Game.chemKeyOf(m);
+    if (!k) return "";
+    const p = Game.stageKeyBranch(k);
+    if (p) return "Team" + p.sub;                  // 分团建制分队（如 BEJ48 TeamB）
+    if (Game.BRANCH_STAGE_TEAMS[k]) return k;      // 分团纯番号（如 BEJ48）
+    return k === "PREP" ? "预备生" : k;            // 本部纯番号（SII/NII/HII/X…）
+  },
+
+  /* 口袋48巡查窗（替叶盛值班小游戏）：mode=pocket 口袋48 界面（互动平台未升级，
+     贴纸墙深灰风格）/ senhe 塞纳河48 界面（flags.pf25Done 升级后，简洁浅色风格）。
+     多房间（用户口径 2026-12-17）：页签切换 3 间成员房间，每间话题一致、只含关系
+     较好成员的发言；房间名「XXX的房间」、ID 显示真名、红底徽章按动态归属显示队伍。
+     点击发言标记/取消，提交巡查报告（可空提交，低点击量）。
+     判定落地 Game.resolveDuty48（经 doAction 耗 1 行动点）。 */
+  showPocket48Duty(game) {
+    const st = Game.st;
+    const marked = {};
+    let nMarked = 0;
+    let cur = 0;
+    const c = this.card(game.mode === "senhe" ? "塞纳河48 · 房间巡查" : "口袋48 · 房间巡查",
+      "替叶盛值班小游戏：巡查成员房间发言，找出其中不适宜的发言（点击标记，再点取消），提交巡查报告交给叶盛");
+    const phone = this.el("div", "p48 m-" + (game.mode === "senhe" ? "senhe" : "pocket"));
+    const head = this.el("div", "p48-head", "");
+    head.appendChild(this.el("span", "p48-back", "‹"));
+    const roomTitle = this.el("span", "p48-room", "");
+    head.appendChild(roomTitle);
+    head.appendChild(this.el("span", "p48-more", "⋯"));
+    phone.appendChild(head);
+    const tabs = this.el("div", "p48-tabs", "");
+    const tabBtns = game.rooms.map((room, i) => {
+      const b = this.el("button", "p48-tab", room.name);
+      b.onclick = () => { cur = i; renderRoom(); };
+      tabs.appendChild(b);
+      return b;
+    });
+    phone.appendChild(tabs);
+    const list = this.el("div", "p48-list", "");
+    const counter = this.el("p", "modal-text", "已标记 0 条（不适宜发言共 1~2 条）");
+    const renderRoom = () => {
+      const room = game.rooms[cur];
+      roomTitle.textContent = room.name + "的房间";
+      tabBtns.forEach((b, i) => b.classList.toggle("p48-tab-on", i === cur));
+      list.innerHTML = "";
+      for (const msg of room.msgs) {
+        const m = st.members.find(x => x.id === msg.mid);
+        const item = this.el("div", "p48-msg" + (marked[msg.id] ? " sel" : ""));
+        item.appendChild(this.el("span", "p48-ava", this.p48Ava(msg.mid)));
+        const main = this.el("div", "p48-main");
+        const nameRow = this.el("div", "p48-namerow");
+        nameRow.appendChild(this.el("span", "p48-name", m ? m.name : "？？？"));
+        const badge = this.p48TeamBadge(m);   // 红底徽章：归属队伍（IDFT/分队/纯番号）
+        if (badge) nameRow.appendChild(this.el("span", "p48-k", badge));
+        if (msg.mid === room.ownerId) nameRow.appendChild(this.el("span", "p48-fangzhu", "房主"));
+        main.appendChild(nameRow);
+        main.appendChild(this.el("div", "p48-id", "ID：" + (m ? m.name : "？？？")));
+        main.appendChild(this.el("div", "p48-bubble", msg.text));
+        item.appendChild(main);
+        item.onclick = () => {
+          marked[msg.id] = !marked[msg.id];
+          nMarked += marked[msg.id] ? 1 : -1;
+          item.classList.toggle("sel", !!marked[msg.id]);
+          counter.textContent = "已标记 " + nMarked + " 条（不适宜发言共 1~2 条）";
+        };
+        list.appendChild(item);
+      }
+    };
+    renderRoom();
+    phone.appendChild(list);
+    c.appendChild(phone);
+    c.appendChild(counter);
+    const btn = this.el("button", "btn btn-primary modal-close", "提交巡查报告 →");
+    btn.onclick = () => {
+      const found = Object.keys(marked).filter(k => marked[k]);
+      this.closeModal();
+      const res = Game.doAction("duty", { found: found });
+      this.renderGame();
+      if (res && res.text) this.toast(res.text);
+    };
+    c.appendChild(btn);
+    this.modal(c);
+  },
+
+  /* 【口袋48·代役拍板窗（用户口径 2026-12-17）】直播收益达标的 IDFT 成员逐人选代役队伍
+     （默认不代役，低点击量：只点需代役的成员）。落地 Game.applyIdftDeputy（不耗 AP）。 */
+  showIdftDeputyPicker() {
+    const st = Game.st;
+    const rec = st.decisions.idftDeputy || [];
+    const pool = Game.idftDeputyPool(st).filter(m => !rec.some(r => r.id === m.id));
+    const teams = [{ key: "none", label: "不代役（留 IDFT）", cls: "" }];
+    for (const k of Game.idftDeputyTargets(st)) {
+      const n = Game.stageRoster(st, k).length;
+      teams.push({ key: k, label: "代役 " + Game.stageTeamLabel(k) + "（现 " + n + " 人）", cls: "" });
+    }
+    this.showTeamAssignPicker({
+      title: "口袋48 · 代役拍板",
+      sub: "直播收益达基准线且无升格禁令的 IDFT 成员可代役其他队伍（和兼任同理：不调动、保留 IDFT 在籍；入代役队伍公演站位名单——有公演站位的月份才计入代役月数，满 3 个月可安排升格）：默认不代役，只需点击需代役的成员",
+      pool: pool,
+      teams: teams,
+      defaultKey: "none",
+      cardInfo: m => "月直播收益 " + (Math.round(Game.memberLiveOf(m, Game.st) * 100) / 100).toFixed(2) + " 万",
+      confirmLabel: "代役名单敲定 →",
+      onConfirm: dst => {
+        const res = Game.applyIdftDeputy(dst);
+        this.renderGame();
+        this.toast(res.text);
+      },
+    });
+  },
+
+  /* 【口袋48·代役升格窗（用户口径 2026-12-17）】代役满 3 个月逐人二选（默认继续代役，
+     低点击量）。落地 Game.doAction("idftDeputyUp", dst)（全留任不耗 AP）。 */
+  showIdftDeputyUpPicker() {
+    const st = Game.st;
+    const pool = Game.idftDeputyUpPool(st);
+    const rec = st.decisions.idftDeputy || [];
+    const teams = [
+      { key: "stay", label: "继续代役", cls: "" },
+      { key: "up", label: "升入代役队伍", cls: "" },
+    ];
+    this.showTeamAssignPicker({
+      title: "口袋48 · 代役升格安排",
+      sub: "代役满 3 个月（有公演站位才计月）的 IDFT 成员逐人二选（默认继续代役，只需点击需升格的成员）：升入代役队伍（本部队直落 / 分团按建制队落位；现编+本批超 23 人留任代役）",
+      pool: pool,
+      teams: teams,
+      defaultKey: "stay",
+      cardInfo: m => {
+        const r = rec.find(x => x.id === m.id);
+        return "代役 " + (r ? Game.stageTeamLabel(r.team) : "?") + " · " + (r ? r.months : "?") + " 个月 · 月直播收益 " + (Math.round(Game.memberLiveOf(m, Game.st) * 100) / 100).toFixed(2) + " 万";
+      },
+      confirmLabel: "升格安排确认 →",
+      onConfirm: dst => {
+        const res = Game.doAction("idftDeputyUp", dst);
         this.renderGame();
         if (res && res.text) this.toast(res.text);
       },
@@ -5008,6 +5152,37 @@ const UI = {
     });
   },
 
+  /* 【全线通用·30岁毕业安置（用户口径 2026-12-18）】年满三十仍在籍成员逐人拍板窗
+     （同 grad24 口径：默认全员续约低点击；分团未兼任者默认荣誉毕业生不在本窗）——
+     落地在 engine.applyGrad30（拍板不耗行动点） */
+  showGrad30Picker(onDone) {
+    const st = Game.st;
+    const targets = Game.g30Pool(st);
+    const teams = [
+      { key: "renew", label: "说服续约", cls: "" },
+      { key: "film",  label: "影视约续约（需演技≥" + Game.ACT_FILM_MIN + "）", cls: "" },
+      { key: "grad",  label: "合约期满毕业", cls: "" },
+      { key: "staff", label: "转为工作人员", cls: "" },
+    ];
+    const autoNames = Game.g30AutoList(st);
+    this.showTeamAssignPicker({
+      title: "毕业安置（年满三十） · 逐人拍板",
+      sub: "以下成员已年满三十、仍在籍——按公司章程开启毕业安置：默认全员续约（成功进「丝芭传媒」分类）；只需点击需变更的成员：影视约续约（需演技≥" + Game.ACT_FILM_MIN + "，基础概率+5%，成功转入影视部）/ 毕业 / 转岗。"
+        + (autoNames.length ? "\n（" + autoNames.join("、") + " 在分团而未兼任——按章程默认荣誉毕业生，不在本窗。）" : ""),
+      pool: targets,
+      teams: teams,
+      defaultKey: "renew",
+      cardInfo: m => "年满三十 · " + Game.ageLabel(st, m) + " · " + (m.status === "branch" ? (m.branchTeam || m.team) + " · " : m.status === "idft" ? "IDFT · " : m.status === "rest" ? "暂休 · " : "") + (m.skills ? "演技" + m.skills.ac + " · " : "") + m.team,
+      confirmLabel: "合约名单敲定 →",
+      onConfirm: dst => {
+        const res = Game.applyGrad30(dst);   // 同 grad24 口径：拍板不耗行动点
+        this.renderGame();
+        this.toast(res.text);
+        if (onDone) onDone();
+      },
+    });
+  },
+
   /* 【2025 主线一】影视部停用·成员安置窗（保留合约/体面分开，默认预填保留，低点击量）：
      池 = m.film 在册签约艺人（含分团/暂休）；保留成功率按出身与参演经历（引擎校验）；
      落地在 engine.applyFilm25 */
@@ -5689,7 +5864,7 @@ const UI = {
   },
 
   /* 【2018 主线①】组阁编制会（两阶段）：逐人定队 → 队长队副任命 → 引擎落笔（Game.applyReorg18）。
-     规则：每队下限13 / 上限20（主力16+替补4，按人气自动划档）；FT 随组阁成立；
+     规则：每队下限13 / 上限23（前16主力·其余替补，按人气自动划档）；FT 随组阁成立；
      编入预备生 ≤16 人（本部成员羁绊-4；分团成员上调预备生视为上调、享红利）；
      落编者移籍分团（BEJ→GNZ→SHY→CKG 轮替，羁绊-8）；分团上调候选享「上调红利」。
      onDone：月末链回调（编制会经 3 月末事件 pickMode 转交时传入，落地后恢复链推进）。 */
@@ -5738,7 +5913,7 @@ const UI = {
       const parts = TEAMS.map(t => {
         const n = byTeam[t].length;
         const sub = Math.max(0, n - 16);
-        const out = n < 13 || n > 20;
+        const out = n < 13 || n > 23;   // 【用户口径 2026-12-03 队伍规格 13~23】不得回退 20 上限
         if (out) bad = true;
         return "Team " + t + " " + n + " 人" + (out ? "⚠" : "✔") + (n > 16 ? "（主力16·替补" + sub + "）" : "");
       });
@@ -5996,7 +6171,7 @@ const UI = {
       const parts = TEAMS.map(t => {
         const n = byTeam[t].length;
         const sub = Math.max(0, n - 16);
-        const out = n < 13 || n > 20;
+        const out = n < 13 || n > 23;   // 【用户口径 2026-12-03 队伍规格 13~23】不得回退 20 上限
         if (out) bad = true;
         return "Team " + t + " " + n + " 人" + (out ? "⚠" : "✔") + (n > 16 ? "（主力16·替补" + sub + "）" : "");
       });
@@ -6470,63 +6645,69 @@ const UI = {
   renderMembers() {
     const st = Game.st;
     const filter = this.$("team-filter");
+    const subWrap = this.$("team-subfilter");
     filter.innerHTML = "";
-    /* 标签页按 era 组装：2016 = 五队 + 分团两页；2017 = 五队+预备生+四分团；2026 = 本部队 + 三分团 */
-    let teams;
-    if (st.era === "2026") {
-      teams = [["all", "全部"]];
-      for (const t of DATA2026.teams) teams.push([t.id, t.short]);
-      /* 【修复（用户口径 2026-12-03）】保留 XII 编制的继承存档：XII 视同正常本部队伍展示
-         （keptXiiInRoster 有在册成员才入列，解散线不加）——此前漏标签导致 XII 成员卡无法查看 */
-      if (Game.keptXiiInRoster(st).length) teams.push(["XII", "XII"]);
-      teams.push(["HALL", "荣誉殿堂"], ["film", "影视部"]);   // v0.14.9 分类拆分：殿堂=总选连霸（hallIdol）/ 影视部=事件转影视（film）
-      for (const b of DATA2026.branches) teams.push([b.id, b.id]);
-      teams.push(["rest", "暂休"], ["honorGrad", "荣誉毕业生"], ["siba", "丝芭传媒"], ["left", "已离团"]);
-    } else if (st.era === "2027") {
-      teams = [["all", "全部"]];
-      for (const t of DATA2026.teams) teams.push([t.id, t.short]);
-      if (Game.keptXiiInRoster(st).length) teams.push(["XII", "XII"]);   // 2027 同 2026：XII 存续随行展示
-      teams.push(["HALL", "荣誉殿堂"], ["film", "影视部"]);   // v0.14.9 分类拆分
-      for (const b of DATA2026.branches) teams.push([b.id, b.id]);
-      teams.push(["WHN48", "WHN48"], ["rest", "暂休"], ["honorGrad", "荣誉毕业生"], ["siba", "丝芭传媒"], ["left", "已离团"]);
-    } else if (st.era === "2017") {
-      teams = [["all", "全部"], ["SII", "SII"], ["NII", "NII"], ["HII", "HII"], ["X", "X"], ["XII", "XII"], ["PREP", "预备生"],
-               ["BEJ48", "BEJ48"], ["GNZ48", "GNZ48"], ["SHY48", "SHY48"], ["CKG48", "CKG48"], ["HALL", "荣誉殿堂"], ["film", "影视部"], ["rest", "暂休"], ["left", "已离团"]];
-    } else if (st.era === "2018" || st.era === "2019" || st.era === "2020" || st.era === "2021" || st.era === "2022" || st.era === "2023") {
-      teams = [["all", "全部"], ["SII", "SII"], ["NII", "NII"], ["HII", "HII"], ["X", "X"], ["XII", "XII"], ["PREP", "预备生"],
-               ["BEJ48", "BEJ48"], ["GNZ48", "GNZ48"], ["SHY48", "SHY48"], ["CKG48", "CKG48"], ["HALL", "荣誉殿堂"], ["film", "影视部"], ["rest", "暂休"], ["idft", "IDFT"], ["staff", "工作人员"], ["honorGrad", "荣誉毕业生"], ["siba", "丝芭传媒"], ["left", "已离团"]];
-      if (st.flags.ftFormed) teams.splice(6, 0, ["FT", "FT"]);   // 组阁：Team FT 成立后入列
-      /* 2019/2020：分团停运后标签页按在册成员动态裁剪；TEB48 开业后入列。
-         【修复】原表达式 (m.branchTeam === k || m.note || "").indexOf(k) 存在
-         优先级错误：branchTeam 命中时括号值为 true，true.indexOf 直接抛
-         TypeError——只要有 SHY48/CKG48 成员在册（2019 保旗线 / 2020 keep 线，
-         含快速通道与正常游玩），成员页与整个主界面渲染即中断（日志页随之中断）。 */
-      if (st.era === "2019" || st.era === "2020") {
-        teams = teams.filter(([k]) =>
-          !(k === "SHY48" || k === "CKG48") || st.members.some(m =>
-            ((m.status === "branch" || m.status === "idft" || m.status === "active" || m.status === "rest")
-              && (m.branchTeam === k || String(m.note || "").indexOf(k) >= 0))
-            || (k === "SHY48" && m.team === "SHY48") || (k === "CKG48" && m.team === "CKG48")));
-        if (st.flags.teb19Open && st.members.some(m => m.branchTeam === "TEB48" || m.team === "TEB48")) teams.splice(teams.findIndex(([k]) => k === "HALL"), 0, ["TEB48", "TEB48"]);
-      }
-      /* 【2023】CGT48 标签页：一/二期生入册后（成立线建 CGT48 卡；未成立线转 GNZ48 委培，
-         委培卡挂在 GNZ48 页签）有 CGT48 卡在册时入列 */
-      if (st.era === "2023" && st.members.some(m => m.branchTeam === "CGT48")) teams.splice(teams.findIndex(([k]) => k === "HALL"), 0, ["CGT48", "CGT48"]);
-    } else {
-      /* 2016：本部四队+XII+两分团；【影视部签约艺人（用户口径 2026-XX）】开档即带 →
-         补挂 荣誉殿堂/影视部 两个标签页（film=true 归影视部分类） */
-      teams = [["all", "全部"], ["SII", "SII"], ["NII", "NII"], ["HII", "HII"], ["X", "X"], ["XII", "XII"],
-               ["BEJ48", "BEJ48"], ["GNZ48", "GNZ48"], ["HALL", "荣誉殿堂"], ["film", "影视部"], ["rest", "暂休"], ["left", "已离团"]];
-    }
-    /* 【分团队伍页·用户口径】分团页签拆分：建制队伍页（复合键 "分团-队"，如 BEJ48-B）
-       + 纯番号预备生队伍页（分团键，如 BEJ48——分团预备生/保旗/无队伍编制层）；
-       磨合度按页分算（engine syncTeams chemKeyOf 同源），页签按在册成员动态生成 */
-    teams = this.expandBranchTabs(teams);
-    for (const [k, label] of teams) {
-      const chip = this.el("button", "tf-chip" + (this._memberFilter === k ? " on" : ""), label);
-      chip.onclick = () => { this._memberFilter = k; this.renderMembers(); };
+    subWrap.innerHTML = "";
+    /* ======================================================================
+       【成员看板二级分页（用户口径 2026-12-19）】不再按年代线硬拼扁平页签
+       （此前 2016/2024/2025 混用同一份清单、各线口径不一致且分团页签过挤）。
+       一级分组：全部 / 本部 / 各分团（动态）/ 特殊状态页（动态），全部按成员在册
+       动态派生——分团存续（成员卡任意状态命中 branchTeam/team 即显示）、特殊页
+       （非空才显示）随年代线自动增减；本部队伍由 headTeams/在册成员动态拼装
+       （XII 保留/解散、FT 组建/裁撤自动进出）。
+       二级页签：本部组 = 本部各队 + 预备生；分团组 = expandBranchTabs 拆分
+       （建制队复合键 "分团-队" + 纯番号预备生页，磨合度按页分算 chemKeyOf 同源）。
+       特殊页（殿堂/影视部/IDFT/暂休/荣誉毕业生/丝芭传媒/工作人员/已离团）为
+       一级直入页（无二级）。 */
+    const has = fn => st.members.some(fn);
+    const HQ_KEYS = ["SII", "NII", "HII", "X", "XII", "FT"];
+    const hq = HQ_KEYS.filter(t => has(m => m.status === "active" && m.team === t));
+    if (has(m => m.status === "active" && m.team === "PREP")) hq.push("PREP");
+    const BR_CAND = ["BEJ48", "GNZ48", "SHY48", "CKG48", "TEB48", "CGT48", "WHN48"];
+    const brShown = BR_CAND.filter(b => has(m => m.branchTeam === b || m.team === b));
+    const SP = [
+      ["HALL", "荣誉殿堂", m => m.hallIdol],
+      ["film", "影视部", m => m.film],
+      ["idft", "IDFT", m => m.status === "idft"],
+      ["rest", "暂休", m => m.status === "rest"],
+      ["honorGrad", "荣誉毕业生", m => m.honorGrad],
+      ["siba", "丝芭传媒", m => m.siba],
+      ["staff", "工作人员", m => m.status === "staff"],
+      ["left", "已离团", m => m.status === "left"],
+    ];
+    const spShown = SP.filter(([k, , fn]) => has(fn));
+    /* 一级分组清单（第三元 = 直入筛选键：null 表示该组需二级选择） */
+    const groups = [["all", "全部", "all"]];
+    if (hq.length) groups.push(["__HQ__", "本部", null]);
+    for (const b of brShown) groups.push([b, b, null]);
+    for (const [k, label] of spShown) groups.push([k, label, k]);
+    /* 跨年/分团解散后失效的分组自动回落（存档兼容）；组内失效页在二级段兜底 */
+    if (!groups.some(g => g[0] === this._memberGroup)) { this._memberGroup = "all"; this._memberFilter = "all"; }
+    for (const [k, label] of groups) {
+      const chip = this.el("button", "tf-chip tf-l1" + (this._memberGroup === k ? " on" : ""), label);
+      chip.onclick = () => {
+        this._memberGroup = k;
+        if (this._memberGroup === "__HQ__") this._memberFilter = hq[0];
+        else if (brShown.indexOf(this._memberGroup) >= 0) this._memberFilter = this.expandBranchTabs([[this._memberGroup, this._memberGroup]])[0][0];
+        else this._memberFilter = k;   // 全部 / 特殊页直入
+        this.renderMembers();
+      };
       filter.appendChild(chip);
     }
+    /* 二级页签（本部/分团组）：列出该组可选页 */
+    if (this._memberGroup === "__HQ__" || brShown.indexOf(this._memberGroup) >= 0) {
+      const subs = this._memberGroup === "__HQ__"
+        ? hq.map(t => [t, t === "PREP" ? "预备生" : t])
+        : this.expandBranchTabs([[this._memberGroup, this._memberGroup]]);
+      /* 失效兜底：当前筛选键不在该组可选页内（跨年裁撤等）→ 选第一页 */
+      if (!subs.some(([k]) => k === this._memberFilter)) this._memberFilter = subs[0][0];
+      for (const [k, label] of subs) {
+        const chip = this.el("button", "tf-chip tf-l2" + (this._memberFilter === k ? " on" : ""), label);
+        chip.onclick = () => { this._memberFilter = k; this.renderMembers(); };
+        subWrap.appendChild(chip);
+      }
+      subWrap.hidden = false;
+    } else subWrap.hidden = true;
     const list = this.$("member-list");
     list.innerHTML = "";
     let members = st.members.slice();
@@ -6555,8 +6736,7 @@ const UI = {
     if (st.chem && st.chem[this._memberFilter] != null) {
       const chem = st.chem[this._memberFilter];
       const stable = st.chemStable[this._memberFilter] || 0;
-      const hit = teams.find(([k]) => k === this._memberFilter);
-      const label = hit ? hit[1] : this._memberFilter;
+      const label = Game.chemLabel(this._memberFilter) || this._memberFilter;
       const low = chem < Game.REL_CHEM_LOW;
       const chemNote = stable >= 3
         ? "稳定运营 · 连续 " + stable + " 个月无人员变动，每月磨合 +1"
@@ -6683,8 +6863,14 @@ const UI = {
     c.appendChild(row("所属", statusText));
     if (sub) c.appendChild(row("小分队", sub));
     if (m.join) c.appendChild(row("入团", m.join));
+    /* 【年龄系统（用户口径 2026-12-18）】精确到月；出生年月未考据者不显示（待用户回填） */
+    if (Game.birthOf(m)) c.appendChild(row("年龄", Game.ageLabel(Game.st, m)));
     if (m.honorGrad) c.appendChild(row("分类", "荣誉毕业生"));
     if (m.siba) c.appendChild(row("分类", "丝芭传媒"));
+    /* 【口袋48直播·新系统】月直播收益（在册 active/branch/idft 成员按人气折算） */
+    if (m.status === "active" || m.status === "branch" || m.status === "idft") {
+      c.appendChild(row("月直播收益", (Math.round(Game.memberLiveOf(m, Game.st) * 100) / 100).toFixed(2) + " 万" + (m.status === "idft" ? "（IDFT 直播时长加成）" : "")));
+    }
     /* 属性条（人气/羁绊/实力） */
     const bar = (label, v, color) => {
       const b = this.el("div", "mc-bar-label", [this.el("span", "", label), this.el("span", "", v)]);

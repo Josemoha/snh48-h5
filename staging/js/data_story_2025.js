@@ -732,6 +732,38 @@ STORY.monthly25 = {
       ],
     },
     {
+      /* 【2025·12月（用户口径 2026-12-19 深夜批次）】沈馨私密翻牌风波（无门控——
+         两位当事人在册即触发，幂等 !decisions.sxzxy25）：微博某粉丝爆出沈馨与其的
+         翻牌回复（翻牌本身私密、仅被回复粉丝可见），回复中沈馨公开表示与同期成员
+         曾昕妍存在矛盾（曾昕妍违规带女友进入生活中心，不少同期对她有意见）。
+         风波爆发即两人互相关系下降（sxzxy25Settle 内 relAdd -15）。
+         三选一走 Game.sxzxy25Settle（tag/value 由 UI 登记、effect 只结算——同源陷阱①）：
+         ①先封禁两人口袋48（liveBan）内部调查后再决定行动；
+         ②杜绝隐患解约两人（违约金合计 SXZXY_PENALTY，Agent 拟定可调）；
+         ③解决源头开除曾昕妍 + 对沈馨惩罚（停发工资 3 个月 + 升格禁令一年）。
+         非来电开场，不走来电模拟。 */
+      id: "m12_25_sxzxy",
+      title: "12月 · 翻牌风波",
+      gate: st => !st.decisions.sxzxy25
+        && !!st.members.find(x => x.name === "沈馨" && (x.status === "active" || x.status === "branch" || x.status === "idft"))
+        && !!st.members.find(x => x.name === "曾昕妍" && (x.status === "active" || x.status === "branch" || x.status === "idft")),
+      pages: st => [
+        { nar: true, t: "深夜的微博，某粉丝贴出一张截图——是他与沈馨的翻牌对话。翻牌本该是私密的，只有被回复的粉丝自己可见；可截图里，沈馨的回复把同期的是非说得一清二楚：她与曾昕妍早有矛盾——曾昕妍违规带女友进过生活中心，「不少同期都对她有意见」。" },
+        { s: "陶莺", cls: "speaker-tao", t: "（把平板立在桌上）截图半小时转了两千次。这事如果属实，两个人都踩了红线——翻牌里谈公司内部纪律是泄露，带外人进生活中心是违规。而且，二十三期内部还有多少我们不知道的隐患，没人说得准。总监，怎么处理？" },
+      ],
+      choices: [
+        { label: "「先封禁两人的口袋48——内部调查后再决定行动。」", hint: "两人口袋48封禁（直播收益停发·巡查不再出现）；热度-2",
+          tag: "sxzxy25", value: "ban",
+          effect: st => Game.sxzxy25Settle(st, "ban") },
+        { label: "「杜绝隐患——解约两人。」", hint: "资金-20（违约金合计·Agent 拟定可调）；两人离团；士气-2",
+          tag: "sxzxy25", value: "out-both",
+          effect: st => Game.sxzxy25Settle(st, "out-both") },
+        { label: "「解决源头：开除曾昕妍；对沈馨惩罚——停发工资、升格禁令。」", hint: "曾昕妍开除离团；沈馨停发工资 3 个月+升格禁令一年（至 2026-11）；热度-2",
+          tag: "sxzxy25", value: "fire-zxy",
+          effect: st => Game.sxzxy25Settle(st, "fire-zxy") },
+      ],
+    },
+    {
       id: "m12_25_year",
       title: "12月 · 年末",
       pages: st => [
