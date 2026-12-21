@@ -615,6 +615,14 @@ body {
 .vn-speaker.speaker-du { background: linear-gradient(135deg, #4ade80, #15803d); }
 
 /* 成员选择器 */
+.pick-search { margin-bottom: 8px; }
+.pick-search input {
+  width: 100%; box-sizing: border-box; padding: 7px 12px;
+  border: 1px solid rgba(255, 110, 152, 0.35); border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06); color: inherit;
+  font-size: 13px; outline: none;
+}
+.pick-search input:focus { border-color: var(--pink); }
 .pick-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
 .pick-btn {
   border-radius: 10px;

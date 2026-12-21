@@ -11537,11 +11537,11 @@ const Game = {
     /* 【全线通用·单人是分能力特训补挂（用户口径 2026-12-03）】唱功/舞蹈/MC 三项一对一特训
        原仅 2017/2018/2019/2027 年代线内联挂载——2020 缺挂导致黄婷婷承诺线（htt19=promise，
        兑现需特训她≥3次）无法完成，其余年代线亦未挂。此处统一补挂，核心块已挂者按 id 去重
-       不重复。目标成员：本部在籍 + 玩家兼任分团（flags.concur17）在籍成员。 */
+       不重复。目标成员：本部/分团在籍成员（用户口径 2026-12-21：不再限兼任）。 */
     for (const ct of [["coachVo", "唱功"], ["coachDa", "舞蹈"], ["coachMc", "MC"]]) {
       if (!acts.some(a => a.id === ct[0])) {
         acts.push({ id: ct[0], main: true, name: ct[1] + "特训",
-          desc: "一对一特训：目标成员" + ct[1] + "+6 羁绊+4（耗资20万；可选玩家兼任分团成员）",
+          desc: "一对一特训：目标成员" + ct[1] + "+6 羁绊+4（耗资20万；可选本部/分团在籍成员）",
           disabled: st.money < 20, disabledTip: st.money < 20 ? "资金不足（需≥20万）" : "" });
       }
     }
@@ -12192,14 +12192,13 @@ const Game = {
       case "coachVo": case "coachDa": case "coachMc": {
         /* 【用户口径 2026-XX】成员特训拆三项（唱功/舞蹈/MC）：指定技能+6（封顶90），
            羁绊+4；有技能体系者 syncPwr 重算聚合实力（四维均值），无技能体系的异常旧档兑底直加 pwr。
-           【用户口径 2026-12-03】可选玩家兼任分团（flags.concur17）在籍成员——分团在籍卡
+           【用户口径 2026-12-21】可选分团成员含全部分团在籍（不再限玩家兼任）——分团在籍卡
            有技能体系走 skills，无技能体系走 pwr 兑底；两者皆无（2026 简卡）仅羁绊+4。
            【用户口径批次·演技特训守卫】学艺中学生不能同时进行其他特训（一对一指导占用）。 */
         const m = st.members.find(x => x.id === payload.memberId);
         if (st.flags.actTrain && st.flags.actTrain.student === (m && m.name))
           return { text: m.name + " 正在演技特训中（" + st.flags.actTrain.mentor + " 一对一指导，剩余 " + st.flags.actTrain.left + " 个月）——不能同时进行其他特训。", tone: "blocked" };
-        const mConcur = m && m.status === "branch" && !!(st.flags.concur17 && st.flags.concur17[m.branchTeam]);
-        if (!m || (m.status !== "active" && !mConcur)) return null;
+        if (!m || (m.status !== "active" && m.status !== "branch")) return null;
         st.money = Math.max(0, st.money - 20);
         const sk = id === "coachVo" ? "vo" : id === "coachDa" ? "da" : "mc";
         const SKN = { vo: "唱功", da: "舞蹈", mc: "MC" };

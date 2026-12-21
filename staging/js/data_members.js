@@ -377,7 +377,7 @@ const DATA = {
     "赵翊民": "1997-08",
     "陈雅钰": "1996-10",
     "陈逸菲": "1996-06",
-    "大李娜": "1996-05",
+    "李尚颐": "1996-05",
     "单习文": "1997-01",
     "房蕾": "1997-07",
     "葛司琪": "1997-09",
@@ -460,7 +460,7 @@ const DATA = {
     "何阳青青": "1997-07",
     "金鑫": "2000-09",
     "李宗颐": "1996-09",
-    "小李娜": "1997-09",
+    "李娜": "1997-09",
     "杨鑫": "1998-11",
     "周洁艺": "1998-10",
     "毕瑞珊": "2003-01",
@@ -1106,7 +1106,7 @@ const DATA = {
     { month: 10, name: "赵翊民", team: "GNZ48", gen: "GNZ48一期生", join: "2016-10", branchTeam: "GNZ48", branchLabel: "GNZ48" },
     { month: 10, name: "陈逸菲", team: "BEJ48", gen: "BEJ48一期生", join: "2016-10", branchTeam: "BEJ48", branchLabel: "BEJ48" },
     { month: 10, name: "吴月黎", team: "BEJ48", gen: "BEJ48一期生", join: "2016-10", branchTeam: "BEJ48", branchLabel: "BEJ48" },
-    { month: 10, name: "大李娜", team: "BEJ48", gen: "BEJ48一期生", join: "2016-10", branchTeam: "BEJ48", branchLabel: "BEJ48" },
+    { month: 10, name: "李尚颐", team: "BEJ48", gen: "BEJ48一期生", join: "2016-10", branchTeam: "BEJ48", branchLabel: "BEJ48" },
     { month: 10, name: "杨一帆", team: "BEJ48", gen: "BEJ48一期生", join: "2016-10", branchTeam: "BEJ48", branchLabel: "BEJ48" },
     { month: 10, name: "陈雅钰", team: "BEJ48", gen: "BEJ48一期生", join: "2016-10", branchTeam: "BEJ48", branchLabel: "BEJ48" },
     { month: 10, name: "房蕾",   team: "BEJ48", gen: "BEJ48一期生", join: "2016-10", branchTeam: "BEJ48", branchLabel: "BEJ48" },
@@ -1232,7 +1232,7 @@ const DATA = {
           2017.1 时点为预备生，未升格（具体升格档案后续按需调研） */
        { name: "陈逸菲", branchLabel: "BEJ48", gen: "BEJ48一期生" },
        { name: "吴月黎", branchLabel: "BEJ48", gen: "BEJ48一期生" },
-       { name: "大李娜", branchLabel: "BEJ48", gen: "BEJ48一期生" },
+       { name: "李尚颐", branchLabel: "BEJ48", gen: "BEJ48一期生" },
        { name: "杨一帆", branchLabel: "BEJ48", gen: "BEJ48一期生" },
        { name: "陈雅钰", branchLabel: "BEJ48", gen: "BEJ48一期生" },
        { name: "房蕾",   branchLabel: "BEJ48", gen: "BEJ48一期生" },
@@ -1358,7 +1358,7 @@ const DATA = {
        SHY48 二期生 12 人 / 05-30 BEJ48 二期生沈小爱 / 10-01 GNZ48 三期生 13 人 /
        10-14 SHY48 三期生 4 人 / 10-27 CKG48 一期生 33 人（开业名册建卡，邓倩（刘弋菡）同一人）/
        11-10 BEJ48 三期生金鑫 / 11-11 SHY48 三期生 3 人 / 11-23 GNZ48 四期生 6 人 /
-       11-25 BEJ48 三期生李宗颐、小李娜 / 11-26 BEJ48 三期生何阳青青；
+       11-25 BEJ48 三期生李宗颐、李娜 / 11-26 BEJ48 三期生何阳青青；
        八期生：04-28 五人 / 05-28 金莹玥 / 06-07 林歆源 / 09-06 许嘉怡（贺苏堃同批，不建卡）/
        09-08 三人 / 09-10 葛佳慧。
      史实：八期生 2017 年分批入团，游戏内建卡 12 人 + 马凡（既有口径保留，未在本批口径中）。
@@ -1406,13 +1406,13 @@ const DATA = {
     { month: 10, name: "司珀琳", branchTeam: "SHY48", gen: "SHY48三期生", join: "2017-10-14", note: "SHY48三期生" },   // 用户口径 2026-10-24 补挂（日期按 2026-XX 对话批次更正；SHY48 已开业时建卡）
     { month: 11, name: "徐佳音", branchTeam: "GNZ48", gen: "GNZ48四期生", join: "2017-11-23", note: "GNZ48四期生" },   // 用户口径 2026-10-24 补挂（日期按 2026-XX 对话批次更正）
     /* 【分团补挂（用户口径 2026-XX，2021 离团批次配套）】SHY48三期生唐霖（2017-11-11 入）、
-       BEJ48三期生小李娜（2017-11-25 入；报名名李娜，与同队一期生「大李娜」区分，卡名从大小前缀惯例）——同上口径建分团预备生简卡。
+       BEJ48三期生李娜（2017-11-25 入，报名名李娜）——【史实·用户口径 2026-12-21】她入团后，同队一期生李娜为区分自行改名李尚颐；卡名按正名（李娜/李尚颐），不再用大小前缀。同上口径建分团预备生简卡。
        （CKG48一期生刘弋菡原在本表补挂——邓倩（刘弋菡）系同一人（用户口径 2026-XX 对话批次），
        改由 CKG48 开业名册建卡，本表补挂条目撤销。） */
     { month: 4,  name: "刘一菲", branchTeam: "BEJ48", gen: "BEJ48二期生", join: "2017-04-20", note: "BEJ48二期生" },   // 用户口径 2026-XX 补挂（日期按 2026-XX 对话批次更正）
     { month: 4,  name: "金锣赛", branchTeam: "BEJ48", gen: "BEJ48二期生", join: "2017-04-20", note: "BEJ48二期生" },   // 同上更正
     { month: 11, name: "唐霖",   branchTeam: "SHY48", gen: "SHY48三期生", join: "2017-11-11", note: "SHY48三期生" },   // 用户口径 2026-XX 补挂（日期按 2026-XX 对话批次更正）
-    { month: 11, name: "小李娜", branchTeam: "BEJ48", gen: "BEJ48三期生", join: "2017-11-25", note: "BEJ48三期生；报名名李娜（与大李娜区分）" },   // 用户口径 2026-XX 补挂（日期按 2026-XX 对话批次更正）
+    { month: 11, name: "李娜", branchTeam: "BEJ48", gen: "BEJ48三期生", join: "2017-11-25", note: "BEJ48三期生（报名名李娜；一期生李娜为与她区分、自行改名李尚颐）" },   // 用户口径 2026-XX 补挂（日期按 2026-XX 对话批次更正）
     /* 【分团补挂（用户口径 2026-XX，2022 离团批次配套）】GNZ48二期生赖俊亦/谢艾琳（2017-04-29 入）、
        GNZ48三期生梁婉琳（2017-10-01 入）——GNZ48 年初在册，按月建分团预备生简卡。 */
     { month: 4,  name: "赖俊亦", branchTeam: "GNZ48", gen: "GNZ48二期生", join: "2017-04-29", note: "GNZ48二期生" },   // 用户口径 2026-XX 补挂（日期按 2026-XX 对话批次更正）
@@ -1426,7 +1426,7 @@ const DATA = {
        · GNZ48 三期生 2017-10-01 批（13 人口径，既有梁婉琳）；
        · SHY48 三期生 2017-10-14 / 11-11 批（既有司珀琳/唐霖）；
        · GNZ48 四期生 2017-11-23 批（既有徐佳音）；
-       · BEJ48 三期生 2017-11-10 / 11-25 / 11-26 批（既有小李娜；金鑫/李宗颐/何阳青青同批补挂）。
+       · BEJ48 三期生 2017-11-10 / 11-25 / 11-26 批（既有李娜；金鑫/李宗颐/何阳青青同批补挂）。
        八期生贺苏堃（2017-09-06 批）按既有口径不建卡；CKG48 一期生 33 人由开业名册建卡。 */
     // —— BEJ48 二期生 2017-04-20 批补挂 ——
     { month: 4, name: "黄子璇", branchTeam: "BEJ48", gen: "BEJ48二期生", join: "2017-04-20", note: "BEJ48二期生" },   // 用户口径 2026-XX 对话批次补挂
@@ -1975,7 +1975,7 @@ const DATA = {
        成员进 layoff21Choice 由玩家拍板是否支付补偿（15 万/人，同 2020 口径），
        未兼任分团成员自动支付。详见 engine.applyLayoff21。
      ②通用离团：type="离团" 直接落地（left）。
-     【无卡跳过】原无卡 6 人已按用户口径补挂建卡（刘一菲/金锣赛/唐霖/小李娜[报名名李娜]：
+     【无卡跳过】原无卡 6 人已按用户口径补挂建卡（刘一菲/金锣赛/唐霖/李娜[报名名李娜]：
      joining2017 补挂——邓倩（刘弋菡）系同一人（用户口径 2026-XX 对话批次），刘弋菡改由
      CKG48 一期生开业名册建卡；刘丽千 joining2019 补挂），离团正常落地；
      分团未开业（SHY/CKG 未点开）或旧档未及建卡者仍自动跳过。
@@ -2005,7 +2005,7 @@ const DATA = {
     { month: 3,  name: "邹冰清", date: "2021-03", type: "离团", story: false, note: "通用离团（CKG48二期生）" },
     { month: 3,  name: "王梦竹", date: "2021-03", type: "离团", story: false, note: "通用离团" },
     { month: 4,  name: "李泓瑶", date: "2021-04", type: "离团", story: false, note: "通用离团（BEJ48一期生）" },
-    { month: 4,  name: "小李娜", date: "2021-04", type: "离团", story: false, note: "通用离团（BEJ48三期生；报名名李娜）" },
+    { month: 4,  name: "李娜", date: "2021-04", type: "离团", story: false, note: "通用离团（BEJ48三期生；报名名李娜）" },
     { month: 4,  name: "李星羽", date: "2021-04", type: "离团", story: false, note: "通用离团（九期生）" },
     { month: 4,  name: "唐霖",   date: "2021-04", type: "离团", story: false, note: "通用离团" },
     { month: 4,  name: "熊心瑶", date: "2021-04", type: "离团", story: false, note: "通用离团（GNZ48六期生）" },

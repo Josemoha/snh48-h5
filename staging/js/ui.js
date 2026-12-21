@@ -2732,6 +2732,7 @@ const UI = {
     };
     for (const m of cfg.pool) {
       const b = this.el("button", "pick-btn", "");
+      b.dataset.name = m.name;
       b.innerHTML = m.name + '<span class="pb-team">' + cfg.cardInfo(m) + "</span>";
       b.onclick = () => {
         if (picked.has(m.id)) { picked.delete(m.id); b.classList.remove("on"); }
@@ -2748,6 +2749,7 @@ const UI = {
     };
     c.appendChild(counter);
     c.appendChild(grid);
+    c.insertBefore(this.pickSearchBox(grid), grid);   // 候选人多：姓名搜索框（规范见 AGENTS.md 点将窗节）
     c.appendChild(confirmBtn);
     /* 可选的「提前结束」按钮（cfg.alt = { label, sub, fn }，如最佳拍档钦点不点满 5 组） */
     if (cfg.alt) {
@@ -3171,6 +3173,7 @@ const UI = {
     };
     for (const m of targets) {
       const b = this.el("button", "pick-btn", "");
+      b.dataset.name = m.name;
       const paint = () => {
         TEAMS.forEach(t => { if (t.cls) b.classList.remove(t.cls); });   // 空 cls 直接 remove 会抛 SyntaxError（2020 安置/一期生窗点击无反应的根因）
         const cur = dst[m.id];
@@ -3206,8 +3209,26 @@ const UI = {
     };
     c.appendChild(counter);
     c.appendChild(grid);
+    c.insertBefore(this.pickSearchBox(grid), grid);   // 候选人多：姓名搜索框（规范见 AGENTS.md 点将窗节）
     c.appendChild(confirmBtn);
     this.modal(c);   // 不给关闭按钮——必须完成分配
+  },
+
+  /* ==================== 点将窗姓名搜索框（用户口径 2026-12-21，规范见 AGENTS.md 点将窗节） ====================
+     候选人数多的点将窗（逐人分配/多选点将/成员选择）统一在候选网格上方挂搜索框：
+     实时按姓名过滤 .pick-btn（dataset.name），只影响显示不影响已选状态与确认校验。 */
+  pickSearchBox(grid) {
+    const wrap = this.el("div", "pick-search");
+    const inp = document.createElement("input");
+    inp.type = "text";
+    inp.placeholder = "🔍 输入姓名筛选候选成员…";
+    inp.oninput = () => {
+      const q = (inp.value || "").trim().toLowerCase();
+      for (const b of grid.querySelectorAll(".pick-btn"))
+        b.style.display = !q || ((b.dataset.name || b.textContent || "").toLowerCase().indexOf(q) >= 0) ? "" : "none";
+    };
+    wrap.appendChild(inp);
+    return wrap;
   },
 
   /* ==================== 生活中心宿舍管理窗（用户口径 2026-12-20，全线通用） ====================
@@ -5614,8 +5635,9 @@ const UI = {
     });
   },
 
-  /* 【2016~2023 通用·演技特训（用户口径批次）】两步选人窗：学生（本部/兼任分团在籍，
-     影视部卡除外）→ 导师（影视部成员卡，按演技降序；演技越高收获越高）。
+  /* 【2016~2023 通用·演技特训（用户口径批次）】两步选人窗：学生（本部/分团在籍，
+     影视部卡除外；用户口径 2026-12-21 含全部分团不再限兼任）→ 导师（影视部成员卡，
+     按演技降序；演技越高收获越高）。
      落地 Game.doAction('actTrain',{studentId, mentorName})：资金-40 行动点-1，
      flags.actTrain 登记（6 个月，可跨年；monthStart 月末推进，期满结算）。 */
   showActTrainPicker() {
@@ -5623,7 +5645,7 @@ const UI = {
     const atStu = st.flags.actTrain ? st.flags.actTrain.student : null;
     const mentors = Game.filmMentorPool(st);
     const pool = Game.activeMembers(st)
-      .concat(st.members.filter(m => m.status === "branch" && st.flags.concur17 && st.flags.concur17[m.branchTeam]))
+      .concat(st.members.filter(m => m.status === "branch"))
       .filter(m => !m.film && (!atStu || m.name !== atStu))
       .sort((a, b) => (a.skills ? a.skills.ac : 0) - (b.skills ? b.skills.ac : 0));   // 演技升序：优先补短板
     this.showMultiPick({
@@ -5665,12 +5687,12 @@ const UI = {
     const SK = { coachVo: ["vo", "唱功"], coachDa: ["da", "舞蹈"], coachMc: ["mc", "MC"] };
     const key = SK[skillId] ? SK[skillId][0] : "vo", skName = SK[skillId] ? SK[skillId][1] : "唱功";
     const val = m => m.skills ? m.skills[key] : (m.pwr || 0);
-    /* 【用户口径 2026-12-03】可选本部在籍 + 玩家兼任分团（flags.concur17）在籍成员；
+    /* 【用户口径 2026-12-21】可选本部/分团在籍成员（含全部分团，不再限玩家兼任）；
        【用户口径批次·演技特训守卫】学艺中学生排除（一对一指导占用，不能同时其他特训） */
     const stC = Game.st;
     const atStuUi = stC.flags.actTrain ? stC.flags.actTrain.student : null;
     const pool = Game.activeMembers(stC)
-      .concat(stC.members.filter(m => m.status === "branch" && stC.flags.concur17 && stC.flags.concur17[m.branchTeam]))
+      .concat(stC.members.filter(m => m.status === "branch"))
       .filter(m => !atStuUi || m.name !== atStuUi)
       .slice().sort((a, b) => val(a) - val(b));
     const c = this.card(skName + "特训 · 选择成员", "选择一名成员进行一对一" + skName + "特训（" + skName + "+6 羁绊+4 资金-20万" + "）"
@@ -5678,6 +5700,7 @@ const UI = {
     const grid = this.el("div", "pick-grid");
     for (const m of pool) {
       const b = this.el("button", "pick-btn", "");
+      b.dataset.name = m.name;
       b.innerHTML = m.name + '<span class="pb-team">' + (m.status === "branch" ? (m.branchLabel || m.team) : m.team) + " · "
         + (m.skills ? "唱功" + m.skills.vo + " 舞蹈" + m.skills.da + " MC" + m.skills.mc : "实力" + (m.pwr || 0))
         + " · 羁绊" + m.bond + "</span>";
@@ -5691,6 +5714,7 @@ const UI = {
       grid.appendChild(b);
     }
     c.appendChild(grid);
+    c.insertBefore(this.pickSearchBox(grid), grid);   // 候选人多：姓名搜索框（规范见 AGENTS.md 点将窗节）
     const cancel = this.el("button", "btn btn-ghost modal-close", "先不练了（不消耗行动）");
     cancel.onclick = () => this.closeModal();
     c.appendChild(cancel);
