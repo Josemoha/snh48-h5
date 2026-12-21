@@ -875,3 +875,33 @@ body {
 .m-senhe .p48-list { background: #f3f6fc; }
 .m-senhe .p48-bubble { background: #fff; color: #333; box-shadow: 0 1px 2px rgba(60, 90, 160, 0.12); }
 .m-senhe .p48-name { color: #4f8ef7; }
+
+/* ==================== 生活中心宿舍（用户口径 2026-12-20） ==================== */
+.dorm-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.dorm-tab {
+  border: 1.5px solid #cfd8e6; background: #f3f6fc; color: #5a6b85;
+  border-radius: 8px; padding: 5px 12px; cursor: pointer; font-size: 13px;
+}
+.dorm-tab-on { background: #4f8ef7; border-color: #4f8ef7; color: #fff; }
+.dorm-stdrow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.dorm-lab { font-size: 13px; color: #7a86a0; margin-right: 2px; }
+.dorm-std {
+  border: 1.5px solid #cfd8e6; background: #f3f6fc; color: #5a6b85;
+  border-radius: 8px; padding: 4px 10px; cursor: pointer; font-size: 13px;
+}
+.dorm-std-on { background: #7a5cd6; border-color: #7a5cd6; color: #fff; }
+.dorm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-bottom: 8px; max-height: 46vh; overflow-y: auto; padding: 2px; }
+.dorm-room { border: 1.5px solid #dbe3ef; border-radius: 10px; padding: 8px; background: #fbfcfe; }
+.dorm-room-over { border-color: #e07b7b; background: #fdf3f3; }
+.dorm-room-head { font-size: 12px; color: #7a86a0; margin-bottom: 6px; cursor: pointer; }
+.dorm-room-head:hover { color: #4f8ef7; }
+.dorm-chip {
+  display: inline-block; margin: 2px 3px 2px 0; padding: 3px 8px; font-size: 12px;
+  border: 1.5px solid #cfd8e6; background: #fff; color: #45506b;
+  border-radius: 999px; cursor: pointer;
+}
+.dorm-chip:hover { border-color: #4f8ef7; }
+.dorm-chip-sel { background: #ffe9b8; border-color: #d9a13c; color: #8a5a00; font-weight: 600; }
+.dorm-pool { margin: 8px 0; padding: 8px; border: 1.5px dashed #cfd8e6; border-radius: 10px; background: #f8fafd; }
+.dorm-tools { margin: 6px 0; }
+.dorm-btnrow { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }

@@ -67,7 +67,7 @@
    旗标（st.flags）：film25Done / pf25Done / hk25Done /
      sss25Meet（谢珊珊开除并开会 → 11月会议事件钩子）/
      yx25On（游学扩展存续）/ yx25Pending（待拍板兼任名单）/ yx25Ended（游学终止）/
-     filmPaused25（口径记录：影视部停用）/ grad25Done（毕业安置八人完成——同 grad24 口径仅本部或兼任其所在分团可拍板，否则默认荣誉毕业生）/ aigc24Done（跨年携带·平台更新叙事钩子）/
+     filmPaused25（口径记录：影视部停用）/ grad25Done（毕业安置八人完成——同 grad24 口径，2026-12-21 删兼任门槛全员可拍板）/ aigc24Done（跨年携带·平台更新叙事钩子）/
      hx24Done/mv22Done/virt23Done/cgt23Open/aw9Shop21Done（跨年携带，月收入）。
    主线状态对象：st.film25 {done} / st.pf25 {stage, done} / st.hk25 {stage, done}。
    ========================================================================== */
@@ -184,7 +184,7 @@ STORY.yx25Agree = st => {
     && !rec.some(a => a.name === m.name)).map(m => m.name);
   st.flags.yx25Pending = pend;
   Game.addLog(st, st.month, "游学计划扩展到全团：兼任范围放开至所有分团，待拍板 " + pend.length + " 人；游学升格渠道启用（满 6 个月可升格）。", "main");
-  return "你在扩展方案上签了字。「偶像游学计划」从北京试点转为全团机制：本部预备生可以兼任任何一家分团，跟着各家的正式公演历练；游学满六个月的，还多了一条升格的路——要么升回本部队伍，要么直接升格进兼任分团的队伍。去留升沉，都由你逐人拍板。\n\n（决策已登记：yx25=go。游学计划存续：待拍板兼任去向 " + pend.length + " 人；北京试点成员的兼任记录已并入新名册、游学时长照算。）";
+  return "你在扩展方案上签了字。「偶像游学计划」从北京试点转为全团机制：本部预备生可以兼任任何一家分团，跟着各家的正式公演历练；游学满六个月的，还多了一条升格的路——要么升回本部队伍，要么直接升格进兼任分团的队伍。去留升沉，都由你逐人拍板。";
 };
 
 STORY.yx25Reject = st => {
@@ -196,7 +196,7 @@ STORY.yx25Reject = st => {
   }
   st.decisions.yx24Roster = [];
   Game.addLog(st, st.month, "游学计划终止（不扩展到全团）：北京试点兼任解除 " + rec.length + " 人。", "normal");
-  return "你在报告的结论页写了「不扩展」。试点跑完了一轮，成绩单不差——但预备生终究是本部的苗，全团铺开的盘子太大，今年不冒这个进。北京的兼任记录就此归档，孩子们回归本部预备生的日常。\n\n（决策已登记：yx25=no。游学计划终止：北京试点兼任 " + rec.length + " 人解除；本年不再开放游学兼任与升格渠道。）";
+  return "你在报告的结论页写了「不扩展」。试点跑完了一轮，成绩单不差——但预备生终究是本部的苗，全团铺开的盘子太大，今年不冒这个进。北京的兼任记录就此归档，孩子们回归本部预备生的日常。";
 };
 
 /* ========================================================================
@@ -302,30 +302,20 @@ STORY.monthly25 = {
       /* 【2025·4月（用户口径 2026-12-03 批次）】毕业安置八人（同 2024·10 grad24 口径）：
          段艺璇/曾艾佳/刘力菲/卢静/张笑盈/沈小爱 年满 30 岁合约到期；
          唐莉佳 接近 30 岁、培养到位；张幼柠 培养到位。
-         拍板权限：仅「成员在本部」或「玩家兼任其所在分团」时逐人拍板（pickGrad25）；
-         分团在籍且未兼任该分团者默认荣誉毕业生（落地时自动处理，页面动态提示）。
-         事件文本不写死队籍，按成员卡实况动态分档列名。
+         拍板权限（用户口径 2026-12-21）：删除兼任门槛——全员逐人拍板（pickGrad25），
+         分团在籍不再默认荣誉毕业生。
          合同到期事项非违纪不挂失格值。 */
       id: "m4_25_grad8",
       title: "4月 · 合约将满",
       gate: st => !st.flags.grad25Done && Game.grad25PoolAll(st).length > 0,
-      pages: st => {
-        const auto = Game.grad25AutoList(st);
-        const pages = [
-          { nar: true, t: "四月的月度会上，叶盛把一摞合同摆在桌上——段艺璇、曾艾佳、刘力菲、卢静、张笑盈、沈小爱、唐莉佳、张幼柠，八份。" },
-          { s: "叶盛", cls: "speaker-yesheng", t: "总监，六个人的合同今年到期——段艺璇、曾艾佳、刘力菲、卢静、张笑盈、沈小爱，都年满三十了。唐莉佳快三十，培养早就到位；张幼柠也是培养到位的一批。老章程：续约、影视约、毕业、转岗。" },
-        ];
-        if (auto.length)
-          pages.push({ nar: true, t: "（" + auto.map(m => m.name).join("、") + " 在分团在籍，而你未兼任其所在分团——按公司章程，默认以荣誉毕业生安置。）" });
-        return pages;
-      },
+      pages: st => [
+        { nar: true, t: "四月的月度会上，叶盛把一摞合同摆在桌上——段艺璇、曾艾佳、刘力菲、卢静、张笑盈、沈小爱、唐莉佳、张幼柠，八份。" },
+        { s: "叶盛", cls: "speaker-yesheng", t: "总监，六个人的合同今年到期——段艺璇、曾艾佳、刘力菲、卢静、张笑盈、沈小爱，都年满三十了。唐莉佳快三十，培养早就到位；张幼柠也是培养到位的一批。老章程：续约、影视约、毕业、转岗。" },
+      ],
       choices: [
-        { label: "「把名册拿来——一个一个来。」", hint: "开启毕业安置：逐人拍板去向（默认全员续约，只需点需变更的成员；仅本部或兼任其所在分团者可拍板）",
+        { label: "「把名册拿来——一个一个来。」", hint: "开启毕业安置：逐人拍板去向（默认全员续约，只需点需变更的成员；全部成员可拍板，含分团在籍）",
           gate: st => Game.grad25Pool(st).length > 0,
           pickMode: "pickGrad25" },
-        { label: "「按章程办——荣誉毕业生。」", hint: "默认安置：未兼任分团的成员默认荣誉毕业生",
-          gate: st => Game.grad25Pool(st).length === 0,
-          effect: st => Game.applyGrad25({}).text },
       ],
     },
   ],
@@ -371,7 +361,7 @@ STORY.monthly25 = {
             m.note = (m.note ? m.note + ";" : "") + "2025-05 学业暂休（保留队籍，学业间隙可归队）";
             st.morale = Math.min(100, st.morale + 2);
             Game.addLog(st, st.month, "梁子瑄 暂休（保留队籍·专注学业）。", "normal");
-            return "你在申请上批了「保留合约，暂休赴学」：课业期间位置永远给她留着。她愣了好几秒，躬身的时候声音都在抖：「谢谢公司……我读完书，一定回来。」\n\n有了朱涵佳和冼燊楠的先例，孩子们都知道——在这家公司，读书不是终点。\n\n（决策已登记：lzz25=rest。梁子瑄暂休留籍，士气+2。）";
+            return "你在申请上批了「保留合约，暂休赴学」：课业期间位置永远给她留着。她愣了好几秒，躬身的时候声音都在抖：「谢谢公司……我读完书，一定回来。」\n\n有了朱涵佳和冼燊楠的先例，孩子们都知道——在这家公司，读书不是终点。";
           } },
         { label: "「尊重她的选择，允许解约。」", hint: "梁子瑄协商解约离团（免收违约金）：士气-2",
           tag: "lzz25", value: "release",
@@ -382,7 +372,7 @@ STORY.monthly25 = {
             m.note = (m.note ? m.note + ";" : "") + "2025-05 学业原因协商解约离团（免收违约金）";
             st.morale = Math.max(0, st.morale - 2);
             Game.addLog(st, st.month, "梁子瑄 协商解约离团（专注学业）。", "bad");
-            return "解约协议一周后签妥。学业原因，公司免收违约金，她鞠了很长的一个躬：「谢谢这条河载过我——等我把书读完，看还有没有缘份再回来。」\n\n叶盛送她出门，回来在你办公桌前站了很久，什么都没说。\n\n（决策已登记：lzz25=release。梁子瑄已离团，士气-2。）";
+            return "解约协议一周后签妥。学业原因，公司免收违约金，她鞠了很长的一个躬：「谢谢这条河载过我——等我把书读完，看还有没有缘份再回来。」\n\n叶盛送她出门，回来在你办公桌前站了很久，什么都没说。";
           } },
       ],
     },
@@ -456,7 +446,7 @@ STORY.monthly25 = {
             st.morale = Math.min(100, st.morale + 3);
             st.heat = Math.min(100, st.heat + 2);
             Game.addLog(st, st.month, "学业暂休归队：" + back.join("、") + "（保留队籍原样恢复）。", "good");
-            return "名单贴出：" + back.join("、") + "——队籍位置原样保留，归队像回家一样自然。孩子们围着她们问学校里的事，排练房热闹了一整个下午。\n\n（名单更新：" + back.join("、") + " 归队（保留队籍原样恢复）。士气+3 热度+2。决策已登记：studyBack25。）";
+            return "名单贴出：" + back.join("、") + "——队籍位置原样保留，归队像回家一样自然。孩子们围着她们问学校里的事，排练房热闹了一整个下午。";
           } },
       ],
     },
@@ -480,12 +470,14 @@ STORY.monthly25 = {
          【同源陷阱①】登记权归选项（tag sss25），effect 不得以 decisions.sss25 作卫兵；
          会议事件 gate 读 flags.sss25Meet（旗标）而非 decisions。
          学业/私联类处理：开除不付解约金（同 jyh23 fire 口径）。数值 Agent 拟定可调：
-         士气-2 热度-3（私联+黑料双重舆情）。 */
+         士气-2 热度-3（私联+黑料双重舆情）。
+         【事件门控规范 2026-12-20】gate 去除 PREP 队籍限定（玩家升格/游学等经营行动
+         不得阻断事件触发）；violationDqHit 连带队伍键随成员当前队籍自适应。 */
       id: "m10_25_sss",
       title: "10月 · 私联与黑料",
-      violation: "私联",   // 【违规事件类型 tag】预备生池队友失格值连带（violationDqHit）；开除离团后 dqCalmMark 免涨窗
+      violation: "私联",   // 【违规事件类型 tag】队友失格值连带（violationDqHit 按当前队籍）；开除离团后 dqCalmMark 免涨窗
       gate: st => !st.decisions.sss25
-        && st.members.some(m => m.name === "谢珊珊" && m.status === "active" && m.team === "PREP" && !m.hall),
+        && st.members.some(m => m.name === "谢珊珊" && m.status !== "left" && !m.hall),
       pages: () => [
         { nar: true, t: "十月的一个深夜，一个营销号的长文帖挂上了热搜——标题只有八个字：「预备生谢珊珊 私联」。\n\n聊天记录、见面照片、转账截图，一样一样排出来。发帖的不是路人，正是那位「大粉丝」本人——合作谈崩了，他把一切都抖了出来。" },
         { s: "陶莺", cls: "speaker-tao", t: "总监，事情比热搜更大。他不光挂了私联记录，还把谢珊珊出道前的旧事一并抖了出来——几段违反公序良俗的黑料，有图有细节。评论区已经烧到我们头上了：招人之前到底做没做背调？公司现在被指责背调糊弄了事，舆情组的话术压不住这个走向。" },
@@ -496,25 +488,25 @@ STORY.monthly25 = {
         { label: "「照章开除——通告即日发出。」", hint: "仅开除：违纪解除不支付解约金；士气-2 热度-3",
           tag: "sss25", value: "fire",
           effect: st => {
-            const m = st.members.find(x => x.name === "谢珊珊" && x.status === "active" && x.team === "PREP");
+            const m = st.members.find(x => x.name === "谢珊珊" && x.status !== "left");
             if (m) { m.status = "left"; m.note = (m.note ? m.note + "；" : "") + "2025-10 私联风波·照章开除离团（违纪解除，不支付解约金）"; }
             const hitTail = Game.violationDqHit(st, "谢珊珊");   // 违规事件·预备生池失格值连带（离团后调用，teamKey=PREP）
             Game.dqCalmMark(st, "谢珊珊");   // 违规离团 → 原队伍其后 2 个月失格值不自然增长
             st.morale = Math.max(0, st.morale - 2);
             st.heat = Math.max(0, st.heat - 3);
-            return "开除通告当天挂上了官网：「谢珊珊，在团期间私联粉丝、严重违反公司纪律——经总部核准，予以开除，即日离团。」\n\n通告没有提黑料，也没有提背调。评论区骂了三天，热搜慢慢沉了下去；只是招新帖下面，从此多了一种固定的留言：「背调做了吗？」\n\n（决策已登记：sss25=fire。谢珊珊照章开除离团；不支付解约金；士气-2 热度-3。）" + (hitTail ? "\n\n" + hitTail : "");
+            return "开除通告当天挂上了官网：「谢珊珊，在团期间私联粉丝、严重违反公司纪律——经总部核准，予以开除，即日离团。」\n\n通告没有提黑料，也没有提背调。评论区骂了三天，热搜慢慢沉了下去；只是招新帖下面，从此多了一种固定的留言：「背调做了吗？」" + (hitTail ? "\n\n" + hitTail : "");
           } },
         { label: "「开除之外——本周召开招募整改会议。」", hint: "开除（同左）＋登记会议：11月召开「招募整改会议」商议后续招募形式（内容见下一事件）",
           tag: "sss25", value: "fireMeet",
           effect: st => {
-            const m = st.members.find(x => x.name === "谢珊珊" && x.status === "active" && x.team === "PREP");
+            const m = st.members.find(x => x.name === "谢珊珊" && x.status !== "left");
             if (m) { m.status = "left"; m.note = (m.note ? m.note + "；" : "") + "2025-10 私联风波·照章开除离团（违纪解除，不支付解约金）"; }
             const hitTail = Game.violationDqHit(st, "谢珊珊");   // 违规事件·预备生池失格值连带（离团后调用，teamKey=PREP）
             Game.dqCalmMark(st, "谢珊珊");   // 违规离团 → 原队伍其后 2 个月失格值不自然增长
             st.morale = Math.max(0, st.morale - 2);
             st.heat = Math.max(0, st.heat - 3);
             st.flags.sss25Meet = true;   // 会议事件钩子（11月 m11_25_sss_meet，gate 读旗标）
-            return "开除通告当天挂上了官网，同一份内部通知发到了各部门：本周五，总监办公室，招募整改会议，运营、培训、舆情三线到场。\n\n舆情组的朋友圈里流传着一句话：这次的会，不能再像上次背调那样走过场了。\n\n（决策已登记：sss25=fireMeet。谢珊珊照章开除离团；不支付解约金；士气-2 热度-3；11月将召开招募整改会议。）" + (hitTail ? "\n\n" + hitTail : "");
+            return "开除通告当天挂上了官网，同一份内部通知发到了各部门：本周五，总监办公室，招募整改会议，运营、培训、舆情三线到场。\n\n舆情组的朋友圈里流传着一句话：这次的会，不能再像上次背调那样走过场了。" + (hitTail ? "\n\n" + hitTail : "");
           } },
       ],
     },
@@ -556,7 +548,7 @@ STORY.monthly25 = {
             st.morale = Math.max(0, st.morale - 2);
             st.heat = Math.max(0, st.heat - 3);
             const tk = (m && m.branchTeam) || "分团";
-            return "开除通告当晚挂上了官网：「冯思佳，在团期间私联粉丝并违规从事团队外偶像经营活动——经总部核准，予以开除，即日离团。」\n\n那支地下男团的演出预告，第二天就从所有票务页面消失了；她的粉丝群在几小时内解散，九年攒下的应援色，散得比进团时还快。\n\n（决策已登记：fsj25=fire。冯思佳照章开除离团；不支付解约金；士气-2 热度-3。）" + (hitTail ? "\n\n" + hitTail : "");
+            return "开除通告当晚挂上了官网：「冯思佳，在团期间私联粉丝并违规从事团队外偶像经营活动——经总部核准，予以开除，即日离团。」\n\n那支地下男团的演出预告，第二天就从所有票务页面消失了；她的粉丝群在几小时内解散，九年攒下的应援色，散得比进团时还快。" + (hitTail ? "\n\n" + hitTail : "");
           } },
         { label: "「移籍 IDFT 训练生池——观察一年，期间不得升格。」", hint: "移籍 IDFT：训练生池不计薪（自动停薪）；一年内不得升格（总选入榜升格三处过滤）；羁绊-6 士气-2 热度-2",
           tag: "fsj25", value: "idft",
@@ -572,7 +564,7 @@ STORY.monthly25 = {
             }
             st.morale = Math.max(0, st.morale - 2);
             st.heat = Math.max(0, st.heat - 2);
-            return "处罚公告当晚挂上官网：「冯思佳，私联粉丝并违规从事团队外偶像经营活动——即日起移回训练生池观察，停发工资一年，一年内不得参与任何升格评定。」\n\n训练生池不计薪——工资册上少了一行名字；总选入榜升格的名单里，她的名字也会被划掉，直到明年年中。\n\n有老粉在超话里发了一条长文，只写了一句话：「九年了，这次真的只能是等待观察。」\n\n（决策已登记：fsj25=idft。冯思佳移籍 IDFT；羁绊-6；士气-2 热度-2。）" + (hitTail ? "\n\n" + hitTail : "");
+            return "处罚公告当晚挂上官网：「冯思佳，私联粉丝并违规从事团队外偶像经营活动——即日起移回训练生池观察，停发工资一年，一年内不得参与任何升格评定。」\n\n训练生池不计薪——工资册上少了一行名字；总选入榜升格的名单里，她的名字也会被划掉，直到明年年中。\n\n有老粉在超话里发了一条长文，只写了一句话：「九年了，这次真的只能是等待观察。」" + (hitTail ? "\n\n" + hitTail : "");
           } },
       ],
     },
@@ -609,7 +601,7 @@ STORY.monthly25 = {
           effect: st => {
             st.heat = Math.min(100, st.heat + 3);
             st.morale = Math.min(100, st.morale + 2);
-            return "会议纪要当天成文：下一期招募起，面试全程线上直播——面试现场不剪片，评分当场亮分，各位总监轮流坐镇，人事专员嘉瑶固定搭档主持。\n\n公告发出去的当晚，那条「背调做了吗」的热评下面，出现了一条被顶到最上面的回复：「以后不用问了——面试全程直播，镜头底下选出来的人。」\n\n（决策已登记：sss25Meet=live。直播招募面试；热度+3 士气+2。）";
+            return "会议纪要当天成文：下一期招募起，面试全程线上直播——面试现场不剪片，评分当场亮分，各位总监轮流坐镇，人事专员嘉瑶固定搭档主持。\n\n公告发出去的当晚，那条「背调做了吗」的热评下面，出现了一条被顶到最上面的回复：「以后不用问了——面试全程直播，镜头底下选出来的人。」";
           } },
       ],
     },
@@ -624,13 +616,15 @@ STORY.monthly25 = {
          【违规事件·失格值修正】直播不良言论属成员违纪：两案均调 violationDqHit
          （预备生池 teamKey=PREP，同队 dq+2）；fire 开除离团 → dqCalmMark 免涨窗；
          idft 移籍非解约/暂休，不设免涨窗。单卡无重名无需 match。
+         【事件门控规范 2026-12-20】gate/effect 去除 PREP 队籍限定（玩家升格等
+         经营行动不得阻断事件触发）；violationDqHit 连带队伍键随成员当前队籍自适应。
          【同源陷阱①】登记权归选项（tag djn25），effect 不得以 decisions.djn25 作卫兵。
          文案当时视角无穿越。 */
       id: "m11_25_djn",
       title: "11月 · 直播不良言论",
-      violation: "直播不良言论",   // 【违规事件类型 tag】预备生池队友失格值连带（violationDqHit）；开除离团后 dqCalmMark 免涨窗
+      violation: "直播不良言论",   // 【违规事件类型 tag】队友失格值连带（violationDqHit 按当前队籍）；开除离团后 dqCalmMark 免涨窗
       gate: st => !st.decisions.djn25
-        && st.members.some(m => m.name === "邓甲楠" && m.status === "active" && m.team === "PREP" && !m.hall),
+        && st.members.some(m => m.name === "邓甲楠" && m.status !== "left" && !m.hall),
       pages: () => [
         { nar: true, t: "十一月下旬的一个晚上，邓甲楠的个人直播切片被剪成了合集，在粉丝群和营销号之间传了一整夜——几段不当言论，一句比一句出格，连剪辑都没有留任何回旋的余地。" },
         { s: "叶盛", cls: "speaker-yesheng", t: "总监，艺人管理条例里她踩了不止一条——直播言行规范、公序良俗条款，两条都是红字。切片传得比官方声明还快，舆情组凌晨就在等口径了。我的建议很明确：开除。她入团才两个月，基础都没打牢，就敢在直播里说这种话——留着，只会是第二个热搜体。" },
@@ -640,19 +634,19 @@ STORY.monthly25 = {
         { label: "「照章开除——通告即日发出。」", hint: "开除离团（违纪解除·不支付解约金）：士气-2 热度-3",
           tag: "djn25", value: "fire",
           effect: st => {
-            const m = st.members.find(x => x.name === "邓甲楠" && x.status === "active" && x.team === "PREP");
+            const m = st.members.find(x => x.name === "邓甲楠" && x.status !== "left");
             if (m) { m.status = "left"; m.note = (m.note ? m.note + "；" : "") + "2025-11 直播不良言论风波·照章开除离团（违纪解除，不支付解约金）"; }
             const hitTail = Game.violationDqHit(st, "邓甲楠");   // 违规事件·预备生池失格值连带（离团后调用，teamKey=PREP）
             Game.dqCalmMark(st, "邓甲楠");   // 违规离团 → 原队伍其后 2 个月失格值不自然增长
             st.morale = Math.max(0, st.morale - 2);
             st.heat = Math.max(0, st.heat - 3);
-            return "开除通告当天挂上了官网：「邓甲楠，在直播中发表不良言论、严重违反艺人管理条例——经总部核准，予以开除，即日离团。」\n\n她的直播间被平台永久封禁；切片合集的热度撑了两天，被直播招募面试的官宣压了下去。入团两个月，离团只用了一纸通告。\n\n（决策已登记：djn25=fire。邓甲楠照章开除离团；不支付解约金；士气-2 热度-3。）" + (hitTail ? "\n\n" + hitTail : "");
+            return "开除通告当天挂上了官网：「邓甲楠，在直播中发表不良言论、严重违反艺人管理条例——经总部核准，予以开除，即日离团。」\n\n她的直播间被平台永久封禁；切片合集的热度撑了两天，被直播招募面试的官宣压了下去。入团两个月，离团只用了一纸通告。" + (hitTail ? "\n\n" + hitTail : "");
           } },
         { label: "「移籍 IDFT 训练生池——观察一年，期间不得升格。」", hint: "移籍 IDFT：训练生池不计薪（自动停薪）；一年内不得升格（总选入榜升格三处过滤）；羁绊-6 士气-2 热度-2",
           tag: "djn25", value: "idft",
           effect: st => {
             const hitTail = Game.violationDqHit(st, "邓甲楠");   // 违规事件·预备生池失格值连带（移籍前调用）
-            const m = st.members.find(x => x.name === "邓甲楠" && x.status === "active" && x.team === "PREP");
+            const m = st.members.find(x => x.name === "邓甲楠" && x.status !== "left");
             if (m) {
               m.status = "idft"; m.team = "IDFT"; m.branchTeam = null; m.branchLabel = null;
               m.captain = false; m.vice = false; delete m.sub;
@@ -662,7 +656,56 @@ STORY.monthly25 = {
             }
             st.morale = Math.max(0, st.morale - 2);
             st.heat = Math.max(0, st.heat - 2);
-            return "处罚公告当晚挂上官网：「邓甲楠，在直播中发表不良言论、严重违反艺人管理条例——即日起移回训练生池观察，停发工资一年，一年内不得参与任何升格评定。」\n\nIDFT 训练生池不计薪——从本月起，工资册上少了一行名字；总选入榜升格的名单里，这个名字也会被划掉，直到明年年底。\n\n（决策已登记：djn25=idft。邓甲楠移籍 IDFT；羁绊-6；士气-2 热度-2。）" + (hitTail ? "\n\n" + hitTail : "");
+            return "处罚公告当晚挂上官网：「邓甲楠，在直播中发表不良言论、严重违反艺人管理条例——即日起移回训练生池观察，停发工资一年，一年内不得参与任何升格评定。」\n\nIDFT 训练生池不计薪——从本月起，工资册上少了一行名字；总选入榜升格的名单里，这个名字也会被划掉，直到明年年底。" + (hitTail ? "\n\n" + hitTail : "");
+          } },
+      ],
+    },
+    {
+      /* 【2025·11月（用户口径 2026-12-21 批次）】曾昕妍（二十三期预备生，2025-09-23 入册）
+         未经报备与刘若熙一同和素人吃饭被拍到。曾昕妍解释：只是私下的朋友，恰好过生日；
+         公司无相应证据证明私联行为（对方是素人非粉丝，私联说法站不住脚）。两案拍板：
+         ①私下提醒——羁绊+4；失格值停涨半年（flags.dqHoldList，2025-11 起算含当月 6 个月
+           至 2026-04，跨年泛化同 wageWaiveList 口径；仅停自然增长，已攒 dq 仍可触发违规）；
+         ②严格管控小惩大诫——停发工资 3 个月（flags.wageWaiveList，2025-11 起算跨年泛化）
+           + 失格值停涨半年（同①口径——无实锤不累积）。
+         gate：曾昕妍在册（非离团/殿堂——事件门控规范：不限队籍，玩家升格等经营行动
+         不得阻断触发）未决策；刘若熙为同行，用户口径未提及处罚，仅文案出场。
+         【同源陷阱①】登记权归选项（tag zxyMeal25），effect 不得以 decisions.zxyMeal25 作卫兵。
+         文案当时视角无穿越。 */
+      id: "m11_25_zxy_meal",
+      title: "11月 · 未报备聚餐风波",
+      gate: st => !st.decisions.zxyMeal25
+        && st.members.some(m => m.name === "曾昕妍" && m.status !== "left" && !m.hall),
+      pages: () => [
+        { nar: true, t: "十一月中，一组饭局照片在小群里流传开来：曾昕妍和刘若熙，与一名年轻男子同桌吃饭，有说有笑——全程未经报备。照片转到舆情组手里的时候，通报的标题已经拟好了两个版本，就等你选哪个发。" },
+        { s: "叶盛", cls: "speaker-yesheng", t: "总监，规矩写在艺人管理条例第一条：外出私宴必须报备。她们两个，一个手续都没走。对方是素人不是粉丝——私联的说法站不住脚，我们手里也没有任何实锤。但「未经报备」四个字，是白纸黑字跑不掉的。" },
+        { s: "陶莺", cls: "speaker-tao", t: "曾昕妍自己倒是来得爽快：说是私下的朋友，恰好赶上过生日，一顿便饭。话挑明了说，比藏着掖着强。怎么处理，您定调子——是关起门来提醒，还是按条例小惩大诫。" },
+      ],
+      choices: [
+        { label: "「关起门来说话——私下提醒，下不为例。」", hint: "私下提醒：曾昕妍羁绊+4；失格值停涨半年（至 2026-04）",
+          tag: "zxyMeal25", value: "remind",
+          effect: st => {
+            const m = st.members.find(x => x.name === "曾昕妍" && x.status !== "left" && !x.hall);
+            if (m) {
+              m.bond = Math.min(100, (m.bond || 0) + 4);
+              if (!st.flags.dqHoldList) st.flags.dqHoldList = [];
+              st.flags.dqHoldList.push({ name: m.name, era: st.era, start: st.month, months: 6 });   // 失格值停涨半年（2025-11 起算含当月，跨年泛化；仅停自然增长）
+              m.note = (m.note ? m.note + "；" : "") + "2025-11 未报备聚餐风波：私下提醒，失格值停涨半年（至 2026-04）";
+            }
+            return "没有公告，没有通报——只有你办公室里那场二十分钟的谈话。你把条例翻到第一页推到她面前，又把没有实锤的调查结论放在旁边。\n\n「公司不冤枉你，也不会替你背。朋友可以交，饭可以吃——报备单，一张都不能少。」\n\n她走的时候鞠了一躬。第二天，报备制度学习签到表上，她的名字排在第一个。";
+          } },
+        { label: "「按条例来——小惩大诫，停薪三个月。」", hint: "严格管控：曾昕妍停发工资 3 个月；失格值停涨半年（至 2026-04）",
+          tag: "zxyMeal25", value: "punish",
+          effect: st => {
+            const m = st.members.find(x => x.name === "曾昕妍" && x.status !== "left" && !x.hall);
+            if (m) {
+              if (!st.flags.wageWaiveList) st.flags.wageWaiveList = [];
+              st.flags.wageWaiveList.push({ name: m.name, era: st.era, start: st.month, months: 3 });   // 停发工资 3 个月（2025-11 起算，跨年泛化）
+              if (!st.flags.dqHoldList) st.flags.dqHoldList = [];
+              st.flags.dqHoldList.push({ name: m.name, era: st.era, start: st.month, months: 6 });      // 失格值停涨半年（同私下提醒口径——无实锤不累积）
+              m.note = (m.note ? m.note + "；" : "") + "2025-11 未报备聚餐风波：停发工资 3 个月，失格值停涨半年（至 2026-04）";
+            }
+            return "处罚通报贴在训练室门口：曾昕妍，外出未报备，违反艺人管理条例——即日起停发工资三个月。\n\n通报末尾多了一行小字：经查，暂无证据表明存在私联行为，本次违纪考察记录封存半年，不作追加。赏罚分明四个字，写在通报和调查结论之间。\n\n刘若熙没被点名——但训练室里所有人都记住了同一件事：饭局，要报备。";
           } },
       ],
     },
@@ -705,7 +748,7 @@ STORY.monthly25 = {
             st.heat = Math.min(100, st.heat + 4); st.morale = Math.min(100, st.morale + 3);
             if (m) { m.note = (m.note ? m.note + "；" : "") + "2025《补充协议》签订（承诺更好待遇）"; if (m.status === "active") m.bond = Math.min(100, (m.bond || 0) + 2); }
             st.decisions.jzy25 = "signed-good";
-            return "待遇往上提了一档，她签得没有犹豫——笔尖落下的时候，法务长长舒了一口气。这份合约，续稳了。\n\n（签约金-30 万 热度+4 士气+3。决策已登记：jzy25=signed-good。）"; } },
+            return "待遇往上提了一档，她签得没有犹豫——笔尖落下的时候，法务长长舒了一口气。这份合约，续稳了。"; } },
         { label: "「待遇照旧——能签就签。」", hint: "75% 概率签约；成功热度+3 士气+2，未签成士气-2",
           gate: st => st.decisions.jzy24 === "bless",
           effect: st => { const m = st.members.find(x => x.name === "鞠婧祎");
@@ -713,22 +756,22 @@ STORY.monthly25 = {
               st.heat = Math.min(100, st.heat + 3); st.morale = Math.min(100, st.morale + 2);
               if (m) m.note = (m.note ? m.note + "；" : "") + "2025《补充协议》签订（待遇照旧）";
               st.decisions.jzy25 = "signed-old";
-              return "条款一字未改，她还是签了——十年的时间情分，比一纸待遇更有分量。\n\n（热度+3 士气+2。决策已登记：jzy25=signed-old。）";
+              return "条款一字未改，她还是签了——十年的时间情分，比一纸待遇更有分量。";
             }
             st.morale = Math.max(0, st.morale - 2);
             if (m) m.note = (m.note ? m.note + "；" : "") + "2025《补充协议》未签成（友好到期）";
             st.decisions.jzy25 = "failed";
-            return "她礼貌地退回了协议——「待遇就照旧吧，那就算了。」法务把文件收回抽屉，抽屉合上的声音很轻。\n\n（士气-2。决策已登记：jzy25=failed。）"; } },
+            return "她礼貌地退回了协议——「待遇就照旧吧，那就算了。」法务把文件收回抽屉，抽屉合上的声音很轻。"; } },
         { label: "「起诉鞠婧祎的合作方。」", hint: "资金-40 热度+6 士气-4",
           gate: st => st.decisions.jzy24 === "spin",
           effect: st => { st.money = Math.max(0, st.money - 40); st.heat = Math.min(100, st.heat + 6); st.morale = Math.max(0, st.morale - 4);
             st.decisions.jzy25 = "sue";
-            return "起诉函当天发出——合作方收函的消息半小时就上了热搜。话题度拉满，可排练室里安静得反常：孩子们一句都没议论，只是练得更沉默了。她们在看公司怎么对待「离开的人」。\n\n（资金-40 热度+6 士气-4。决策已登记：jzy25=sue。）"; } },
+            return "起诉函当天发出——合作方收函的消息半小时就上了热搜。话题度拉满，可排练室里安静得反常：孩子们一句都没议论，只是练得更沉默了。她们在看公司怎么对待「离开的人」。"; } },
         { label: "「冷处理。」", hint: "热度-2 士气+1",
           gate: st => st.decisions.jzy24 === "spin",
           effect: st => { st.heat = Math.max(0, st.heat - 2); st.morale = Math.min(100, st.morale + 1);
             st.decisions.jzy25 = "cool";
-            return "官微没有发声，法务没有发函——热搜烧了两天，自己凉了下去。孩子们私底下说：「公司这次挺体面的。」\n\n（热度-2 士气+1。决策已登记：jzy25=cool。）"; } },
+            return "官微没有发声，法务没有发函——热搜烧了两天，自己凉了下去。孩子们私底下说：「公司这次挺体面的。」"; } },
       ],
     },
     {
@@ -822,12 +865,12 @@ STORY.teb48Buy25 = {
         st.heat = Math.min(100, st.heat + 3);
         st.morale = Math.min(100, st.morale + 2);
         st.decisions.teb48Buy25 = "buy";
-        return "授权书签得干脆。客人收好支票，起身时留下一句：「牌子归你们了——用得好，比什么都划算。」\n\n（资金-" + price + " 万 热度+3 士气+2。决策已登记：teb48Buy25=buy。TEB48 名称使用权到手——海外布局的旗号储备。）";
+        return "授权书签得干脆。客人收好支票，起身时留下一句：「牌子归你们了——用得好，比什么都划算。」";
       } },
     { label: "「不买——这个价，牌子不值得。」", hint: "不购买名称使用权（决策登记：teb48Buy25=no；海外布局另寻旗号）",
       effect: st => {
         st.decisions.teb48Buy25 = "no";
-        return "你把意向书原样推了回去。客人并不意外，收起文件起身：「那就先聊到这里。」\n\n（决策已登记：teb48Buy25=no。台北的旗号，往后另议。）";
+        return "你把意向书原样推了回去。客人并不意外，收起文件起身：「那就先聊到这里。」";
       } },
   ],
 };

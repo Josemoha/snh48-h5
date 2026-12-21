@@ -138,7 +138,7 @@ STORY.prologue20 = {
           tag: "mengbo20", value: "SHY48",
           apply: st => {
             st.decisions.mengbo20 = "SHY48";
-            return "孟波在视频那头把合同扫描件发了过来：「投资方是没了，但 SHY48 这块牌子是我看着立起来的。队伍我养不起——旗号，我出钱保。十六个孩子，留给我；其余的，拜托总监了。」\n\n（决策已登记：mengbo20=SHY48。SHY48 解散队伍、保留旗号留任16人；其余成员由总监安置。）";
+            return "孟波在视频那头把合同扫描件发了过来：「投资方是没了，但 SHY48 这块牌子是我看着立起来的。队伍我养不起——旗号，我出钱保。十六个孩子，留给我；其余的，拜托总监了。」";
           } },
         { gate: st => st.decisions.branchPost !== "CKG48",
           label: "「接受。让 CKG48 的旗号继续飘着。」",
@@ -146,13 +146,13 @@ STORY.prologue20 = {
           tag: "mengbo20", value: "CKG48",
           apply: st => {
             st.decisions.mengbo20 = "CKG48";
-            return "孟波在视频那头把合同扫描件发了过来：「投资方是没了，但 CKG48 这块牌子是我看着立起来的。队伍我养不起——旗号，我出钱保。十六个孩子，留给我；其余的，拜托总监了。」\n\n（决策已登记：mengbo20=CKG48。CKG48 解散队伍、保留旗号留任16人；其余成员由总监安置。）";
+            return "孟波在视频那头把合同扫描件发了过来：「投资方是没了，但 CKG48 这块牌子是我看着立起来的。队伍我养不起——旗号，我出钱保。十六个孩子，留给我；其余的，拜托总监了。」";
           } },
         { label: "「对不起。今年，一块牌子都养不起。」", hint: "SHY48/CKG48 全部解散：成员由你安置（上调本部或移入 IDFT）",
           tag: "mengbo20", value: "null",
           apply: st => {
             st.decisions.mengbo20 = null;
-            return "孟波沉默了很久，最后说：「我明白。那……孩子们就拜托你了。」\n\n视频挂断后，叶盛把两份停运通知草稿放到你桌上——沈阳、重庆，两座城市的剧场灯光，会在今年春天彻底熄灭。\n\n（决策已登记：mengbo20=null。SHY48/CKG48 全部解散，成员由总监安置。）";
+            return "孟波沉默了很久，最后说：「我明白。那……孩子们就拜托你了。」\n\n视频挂断后，叶盛把两份停运通知草稿放到你桌上——沈阳、重庆，两座城市的剧场灯光，会在今年春天彻底熄灭。";
           } },
       ],
     },
@@ -171,13 +171,13 @@ STORY.prologue20 = {
             const cost = Math.round(st.money / 4);
             st.money = Math.max(0, st.money - cost);
             st.decisions.self20Flag = "keep";
-            return "你把资金的四分之一——" + cost + " 万——划进了旗号维稳专户。孟波在视频那头笑了一声：「学我？行，那你也是半个沈阳人。」\n\n（决策已登记：self20Flag=keep。资金-" + cost + "万（当前资金的1/4）；SHY48 解散队伍、保留旗号留任16人；其余成员由总监安置。）";
+            return "你把资金的四分之一——" + cost + " 万——划进了旗号维稳专户。孟波在视频那头笑了一声：「学我？行，那你也是半个沈阳人。」";
           } },
         { label: "「SHY48 就到这里吧。」", hint: "SHY48 彻底解散：成员由你安置（上调本部或移入 IDFT）",
           tag: "self20Flag", value: "null",
           apply: st => {
             st.decisions.self20Flag = null;
-            return "你在停运通知上签了字。沈阳的孩子们还不知道——但很快，安置名单会摆上你的桌面。\n\n（决策已登记：self20Flag=null。SHY48 彻底解散，成员由总监安置。）";
+            return "你在停运通知上签了字。沈阳的孩子们还不知道——但很快，安置名单会摆上你的桌面。";
           } },
       ],
     },
@@ -209,7 +209,7 @@ STORY.prologue20 = {
           tag: "deng19Media", value: "media",
           apply: st => {
             st.decisions.deng19Media = true;
-            return "人事令当天走完了流程：SHY48 总监席位随剧场停运一并撤销，邓森林调任集团新媒体部总监——当年是他点将阿吉顶上新媒体的日常，如今他自己坐回了那间办公室，成了阿吉的正牌上司。\n\n今年线上的灯比哪一年都要紧。他在交接邮件里只写了一句话：「灯灭的地方，人不能散——沈阳的账我记着，线上的灯，我来点。」\n\n（决策已登记：deng19Media=true。邓森林转任新媒体部总监，SHY48 总监席位随停运撤销。）";
+            return "人事令当天走完了流程：SHY48 总监席位随剧场停运一并撤销，邓森林调任集团新媒体部总监——当年是他点将阿吉顶上新媒体的日常，如今他自己坐回了那间办公室，成了阿吉的正牌上司。\n\n今年线上的灯比哪一年都要紧。他在交接邮件里只写了一句话：「灯灭的地方，人不能散——沈阳的账我记着，线上的灯，我来点。」";
           } },
       ],
     },
@@ -360,7 +360,7 @@ STORY.monthly20 = {
             st.heat = Math.max(0, st.heat - 4);
             Game.syncTeams(st);
             const extra = Game.dissolveSubUnit19(st, Game.memberSubUnit(st, "冯薪朵"));
-            return "你在处置单上勾了「依例执行」。声明当晚发出：冯薪朵即日起停止一切团内活动，暂休处理——后续事宜，公司保留依法追索的权利。评论区吵了一整夜，粉圈脱粉的脱粉、坚守的坚守。\n\n（决策已登记：fengLove20=standard。冯薪朵划入暂休、停止活动，保留后续诉讼可能性；士气-3 热度-4。）" + extra + (hitTail ? "\n\n" + hitTail : "");
+            return "你在处置单上勾了「依例执行」。声明当晚发出：冯薪朵即日起停止一切团内活动，暂休处理——后续事宜，公司保留依法追索的权利。评论区吵了一整夜，粉圈脱粉的脱粉、坚守的坚守。" + extra + (hitTail ? "\n\n" + hitTail : "");
           } },
         { label: "「把话说到她心坎里——再给她一次机会。」", hint: "当面恳谈：50%（羁绊≥70：75%）她同意道歉并留下（人气-20 羁绊-25，解除 BEJ48 兼任）；失败则同依例执行",
           tag: "fengLove20", value: "talk",
@@ -378,7 +378,7 @@ STORY.monthly20 = {
               }
               st.flags.fengStay20 = true;
               Game.syncTeams(st);
-              return "深夜的会议室里只剩你们两个人。你没有照着条例念，只问她：「这几年，这条河对你意味着什么？」\n\n她沉默了很久，说：「给我一份道歉声明，我来发。分团兼任的事……是我分心了，我退出来，回本部从头做起。」\n\n第二天凌晨，她的道歉声明发了出去。粉丝吵翻了天，但脱粉名单之外，也有人在评论区写：「道歉了，就看往后怎么走。」\n\n（决策已登记：fengLove20=talk。恳谈成功——冯薪朵公开道歉留队：人气-20 羁绊-25，解除 BEJ48 兼任回归本部。）" + (hitTail ? "\n\n" + hitTail : "");
+              return "深夜的会议室里只剩你们两个人。你没有照着条例念，只问她：「这几年，这条河对你意味着什么？」\n\n她沉默了很久，说：「给我一份道歉声明，我来发。分团兼任的事……是我分心了，我退出来，回本部从头做起。」\n\n第二天凌晨，她的道歉声明发了出去。粉丝吵翻了天，但脱粉名单之外，也有人在评论区写：「道歉了，就看往后怎么走。」" + (hitTail ? "\n\n" + hitTail : "");
             }
             /* 恳谈失败：她依旧选择离开——同依例执行 */
             if (m) {
@@ -391,7 +391,7 @@ STORY.monthly20 = {
             st.heat = Math.max(0, st.heat - 4);
             Game.syncTeams(st);
             const extra = Game.dissolveSubUnit19(st, Game.memberSubUnit(st, "冯薪朵"));
-            return "深夜的会议室里只剩你们两个人。你把条例推到她面前，又把一线生机留在了桌面上——她看了很久，最后把话轻轻推了回来：「对不起，这份工作……和这条河，我都担不起了。」\n\n第二天，声明照例发了出去：停止一切团内活动，暂休处理，公司保留依法追索的权利。\n\n（决策已登记：fengLove20=talk。恳谈失败——同依例执行：冯薪朵划入暂休、停止活动，保留后续诉讼可能性；士气-3 热度-4。）" + extra + (hitTail ? "\n\n" + hitTail : "");
+            return "深夜的会议室里只剩你们两个人。你把条例推到她面前，又把一线生机留在了桌面上——她看了很久，最后把话轻轻推了回来：「对不起，这份工作……和这条河，我都担不起了。」\n\n第二天，声明照例发了出去：停止一切团内活动，暂休处理，公司保留依法追索的权利。" + extra + (hitTail ? "\n\n" + hitTail : "");
           } },
       ],
     },
@@ -410,8 +410,8 @@ STORY.monthly20 = {
       /* 【2020·2月（用户口径）】熊素君直播不良言论+炫耀出格行为——已非首次违规
          （2018-02 剧场冲突/直播诋毁已在案），顶格处置。两案：①顶格处罚：停薪+
          停播半年+移籍 IDFT（一年内不能升格）+公开道歉 ②解除合约并追缴违约金。
-         gate：仅当熊素君在本部（active）或玩家兼任其所在分团（concur17）时触发
-         （若 2018-02 已 fire 则已离团自然不触发）。
+         gate：熊素君在本部或分团在册即触发（事件门控规范 2026-12-20：不限兼任；
+         若 2018-02 已 fire 则已离团自然不触发）。
          【违规事件·失格值修正】直播不良言论属成员违纪（二犯）：两案均调
          violationDqHit；fire 离团后 dqCalmMark 免涨窗；移籍 IDFT 非解约/暂休
          不设免涨窗。停薪：移籍 IDFT 后训练生池不计薪自动停发（口径即含停薪）。
@@ -424,9 +424,7 @@ STORY.monthly20 = {
       gate: st => {
         if (st.decisions.xsj20) return false;
         const m = st.members.find(x => x.name === "熊素君" && (x.status === "active" || x.status === "branch") && !x.hall);
-        if (!m) return false;
-        if (m.status === "active") return true;   // 本部在籍
-        return !!(st.flags.concur17 && st.flags.concur17[m.branchTeam || m.team]);   // 兼任其分团
+        return !!m;   // 在册即触发，不限兼任（事件门控规范 2026-12-20）
       },
       pages: st => [
         { nar: true, t: "二月的深夜，熊素君的直播间又冲上了超话——这一次不是才艺，而是连线的酗酒爆料、对队规的嘲讽，以及一段主动炫耀的出格经历。录屏在天亮前传遍了各个粉丝群。" },
@@ -448,7 +446,7 @@ STORY.monthly20 = {
             }
             st.heat = Math.min(100, st.heat + 5);
             st.morale = Math.max(0, st.morale - 3);
-            return "处罚公告当天挂出：即日调回训练生池，停薪停播半年，向全体粉丝及工作人员公开道歉。道歉视频里她哭了，但评论区没有人打算原谅第二次。\n\n训练生池不计薪——工资册上从本月起再无她的名字；总选升格名单里，她的名字也会被系统划掉，直到明年开春。\n\n（决策已登记：xsj20=punish。熊素君移籍 IDFT（停薪停播半年·一年内不能升格）；羻绊-6；热度+5 士气-3。）" + (hitTail ? "\n\n" + hitTail : "");
+            return "处罚公告当天挂出：即日调回训练生池，停薪停播半年，向全体粉丝及工作人员公开道歉。道歉视频里她哭了，但评论区没有人打算原谅第二次。\n\n训练生池不计薪——工资册上从本月起再无她的名字；总选升格名单里，她的名字也会被系统划掉，直到明年开春。" + (hitTail ? "\n\n" + hitTail : "");
           } },
         { label: "「解除合约——违约金照章追缴，这一次没有第二次。」", hint: st => "解约离团并追缴违约金 " + (STORY.XSJ20_PENALTY || 100) + " 万；热度+6 士气-3；原队伍 2 个月失格值免涨窗",
           tag: "xsj20", value: "fire",
@@ -461,7 +459,7 @@ STORY.monthly20 = {
             st.money += fee;
             st.heat = Math.min(100, st.heat + 6);
             st.morale = Math.max(0, st.morale - 3);
-            return "解约函当天发出，违约金 " + fee + " 万同步追缴入账。公告下面骂声一片——骂她的，也骂公司的：「早干什么去了。」\n\n叶盛把 2018 年那份处罚决定书打印出来，订在了这一份的前面：「档案连着看，才看得懂什么叫顶格。」\n\n（决策已登记：xsj20=fire。熊素君解除合约离团；资金+" + fee + " 万（追缴违约金）；热度+6 士气-3。）" + (hitTail ? "\n\n" + hitTail : "");
+            return "解约函当天发出，违约金 " + fee + " 万同步追缴入账。公告下面骂声一片——骂她的，也骂公司的：「早干什么去了。」\n\n叶盛把 2018 年那份处罚决定书打印出来，订在了这一份的前面：「档案连着看，才看得懂什么叫顶格。」" + (hitTail ? "\n\n" + hitTail : "");
           } },
       ],
     },
@@ -497,7 +495,7 @@ STORY.monthly20 = {
           pickMode: "unitFill20" },
         { label: "「不补了——名单留在粉心里就好。」", hint: "维持现状；热度+1",
           tag: "unitFill20", value: "skip",
-          effect: st => { st.flags.unitFill20Done = true; st.heat = Math.min(100, st.heat + 1); return "你在名册上批了「暂不补员」。残了的小分队继续挂着，粉心里那几份名单，也继续留着。（决策已登记：unitFill20=skip。热度+1。）"; } },
+          effect: st => { st.flags.unitFill20Done = true; st.heat = Math.min(100, st.heat + 1); return "你在名册上批了「暂不补员」。残了的小分队继续挂着，粉心里那几份名单，也继续留着。"; } },
       ],
     },
     /* 【2020】疫情裁撤补偿拍板：原 m3_20_layoff 事件已改为通用主线行动「layoff20」
@@ -583,7 +581,7 @@ STORY.monthly20 = {
             }
             st.morale = Math.max(0, st.morale - 2);
             const hitTail = Game.violationDqHit(st, "段艺璇");   // 违规事件·同队失格值连带
-            return "你当着众人把话说重了：「再多的委屈，也不能关机失联——擅自离场，就是不守规矩。」她红着眼圈应了下来。连夜寻找的疲惫还挂在每个人脸上，排练室里安静了好几天。\n\n（决策已登记：duanLost20=member。段艺璇 羁绊-8 人气-2；士气-2。）" + (hitTail ? "\n\n" + hitTail : "");
+            return "你当着众人把话说重了：「再多的委屈，也不能关机失联——擅自离场，就是不守规矩。」她红着眼圈应了下来。连夜寻找的疲惫还挂在每个人脸上，排练室里安静了好几天。" + (hitTail ? "\n\n" + hitTail : "");
           } },
         { label: "「错不在她。接待环节掉链子，该问责的是我们。」", hint: "斥责工作人员：段艺璇羁绊+6；士气+2 叶盛负担+3",
           tag: "duanLost20", value: "staff",
@@ -595,7 +593,7 @@ STORY.monthly20 = {
             }
             st.morale = Math.min(100, st.morale + 2);
             st.burden = Math.min(100, st.burden + 3);
-            return "你把话接了过来：「她到了上海没人接待，换成谁都会寒心。这事的错在运营，不在她。」当晚，外务接待流程连夜重排，责任人逐级追责；叶盛在核对表上签了字，又多了一件要盯的事。\n\n（决策已登记：duanLost20=staff。段艺璇 羁绊+6；士气+2 叶盛负担+3。）";
+            return "你把话接了过来：「她到了上海没人接待，换成谁都会寒心。这事的错在运营，不在她。」当晚，外务接待流程连夜重排，责任人逐级追责；叶盛在核对表上签了字，又多了一件要盯的事。";
           } },
       ],
     },
@@ -742,7 +740,7 @@ STORY.monthly20 = {
         { label: "逐人拍板——谁兼任、兼到哪队", hint: "每个分团 TOP1 都可安排：兼任不调动（保留分团在册）；兼任者人气+4 羁绊+4；也可全员不兼任",
           pickMode: "ge20branch1" },
         { label: "「都留在分团，不用兼。」", hint: "全部不作兼任；热度+1",
-          effect: st => { st.flags.ge20Branch1Done = true; st.decisions.ge20Branch1 = []; st.heat = Game.clamp(st.heat + 1, 0, 100); return "你把方案推了回去：分团的孩子，先在分团站稳。（决策已登记：全员不作兼任。热度+1。）"; } },
+          effect: st => { st.flags.ge20Branch1Done = true; st.decisions.ge20Branch1 = []; st.heat = Game.clamp(st.heat + 1, 0, 100); return "你把方案推了回去：分团的孩子，先在分团站稳。"; } },
       ],
     },
     {
@@ -790,14 +788,14 @@ STORY.monthly20 = {
     },
     {
       /* 【2020·10月事件】GNZ48 首次分团内大重组（用户口径，按用户口径挂载 2020-10）：
-         仅当玩家兼任 GNZ48 总监（2016「下一站」选 GNZ48 → concur17.GNZ48）时触发。
+         GNZ48 在册成员（对象池前提）非空即触发；不再限定玩家兼任 GNZ48 总监
+         （事件门控规范 2026-12-20——经营行动不得阻断事件，对象池前提保留）。
          分班公演收官、恢复队伍公演：Team G / Team NIII / Team Z 重新编成，
          人数限制同本部队伍（每队 13~20 人）；未编入队伍者挂 GNZ48 预备生。
          pickMode="gnzreorg20" → UI.showGnzReorg20Picker → Game.applyGnzReorg20。 */
       id: "m10_20_gnzreorg",
       title: "10月 · 广州的重新编队",
-      gate: st => !st.flags.gnzReorg20Done && !!(st.flags.concur17 && st.flags.concur17.GNZ48)
-        && st.members.some(m => m.status === "branch" && m.branchTeam === "GNZ48"),
+      gate: st => !st.flags.gnzReorg20Done && st.members.some(m => m.status === "branch" && m.branchTeam === "GNZ48"),
       pages: st => {
         const pool = st.members.filter(m => m.status === "branch" && m.branchTeam === "GNZ48");
         const g = pool.filter(m => Game.brSubOf(m) === "G").length;
@@ -814,7 +812,7 @@ STORY.monthly20 = {
         { label: "逐人拍板——三支队伍重新编成", hint: "Team G / Team NIII / Team Z 人数限制同本部队伍（每队 13~20 人）；未编入队伍者转 GNZ48 预备生；转入预备生解除队长任命",
           pickMode: "gnzreorg20" },
         { label: "「维持现编队——队伍公演照原样回来。」", hint: "不重组，仅恢复队伍公演；热度+1",
-          effect: st => { st.flags.gnzReorg20Done = true; st.heat = Game.clamp(st.heat + 1, 0, 100); return "你在方案上批了「维持现状」。广州的队伍公演照原来的编制回来——灯亮了，名单没动。（决策已登记：不作重组。热度+1。）"; } },
+          effect: st => { st.flags.gnzReorg20Done = true; st.heat = Game.clamp(st.heat + 1, 0, 100); return "你在方案上批了「维持现状」。广州的队伍公演照原来的编制回来——灯亮了，名单没动。"; } },
       ],
     },
     {
@@ -845,7 +843,7 @@ STORY.monthly20 = {
             Game.syncTeams(st);
             st.morale = Math.max(0, st.morale - 1);
             st.heat = Math.max(0, st.heat - 1);
-            return "你把出勤表和工资册并在一起看了一遍，在人事函上签了字：按合约条款安排解约，补偿按规矩给，好聚好散。工资册上从此少了一个名字——账平了，但送走一位二期生元老，群里还是安静了一晚上。\n\n（决策已登记：chenjy20=release。陈佳莹解约离团；士气-1 热度-1。）";
+            return "你把出勤表和工资册并在一起看了一遍，在人事函上签了字：按合约条款安排解约，补偿按规矩给，好聚好散。工资册上从此少了一个名字——账平了，但送走一位二期生元老，群里还是安静了一晚上。";
           } },
         { label: "「不解约——她的情况特殊，工资照发。」", hint: "维持现状：兼职出演、工资一份不少；叶盛负担+3 士气-1",
           tag: "chenjy20", value: "keep",
@@ -856,7 +854,7 @@ STORY.monthly20 = {
             }
             st.burden = Math.min(100, st.burden + 3);
             st.morale = Math.max(0, st.morale - 1);
-            return "你在工资册上批了「照发」：「她的情况特殊，这两年本来就难，公司不做卸磨杀驴的事。」叶盛应了下来——只是每月对账时，那笔账会继续躺在支出栏里，他知道，你也知道。\n\n（决策已登记：chenjy20=keep。维持现状：兼职出演、工资一份不少；叶盛负担+3 士气-1。）";
+            return "你在工资册上批了「照发」：「她的情况特殊，这两年本来就难，公司不做卸磨杀驴的事。」叶盛应了下来——只是每月对账时，那笔账会继续躺在支出栏里，他知道，你也知道。";
           } },
       ],
     },
@@ -883,7 +881,7 @@ STORY.monthly20 = {
           tag: "ranye20", value: "cast1", pickMode: "ranye20" },
         { label: "婉拒——孩子们今年的重心还在舞台上", hint: "拒绝该外务；无收益，无损失",
           tag: "ranye20", value: "no",
-          effect: st => { st.decisions.ranye20 = "no"; return "你在角色表上盖了「婉谢」的章：疫情之年，档期和心思都有限，孩子们的重心还在剧场的灯下。制片主任表示理解，约的是来日方长。\n\n（决策已登记：ranye20=no。婉拒该外务。）"; } },
+          effect: st => { st.decisions.ranye20 = "no"; return "你在角色表上盖了「婉谢」的章：疫情之年，档期和心思都有限，孩子们的重心还在剧场的灯下。制片主任表示理解，约的是来日方长。"; } },
       ],
     },
     {

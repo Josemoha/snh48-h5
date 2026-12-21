@@ -161,6 +161,12 @@ const UI = {
       if (d.top7Count > 0) rows.push(["总选TOP7分成（" + d.top7Count + " 人）", "-" + d.top7 + " 万", "sr-minus"]);
       if (d.branchCost > 0) rows.push(["分团维系·分团工资（" + d.brCount + " 人）", "-" + d.branchCost + " 万", "sr-minus"]);
       if (d.jpCost > 0) rows.push(["日本模式 · 日方授权分成", "-" + d.jpCost + " 万", "sr-minus"]);   // 【日本模式】复刻线进行中成本上浮（分手后消失）
+      /* 【生活中心宿舍（用户口径 2026-12-20）】宿舍月维护费（本部+各分团，按间计费） */
+      if (d.dormCost > 0) {
+        const dormN = ((st.flags.dorm ? st.flags.dorm.rooms.length : 0)
+          + Object.keys(st.flags.dormBr || {}).reduce((n, k) => n + st.flags.dormBr[k].rooms.length, 0));
+        rows.push(["生活中心宿舍（" + dormN + " 间）", "-" + d.dormCost + " 万", "sr-minus"]);
+      }
       rows.push(["固定运营支出", "-" + d.fixed + " 万", "sr-minus"]);
     } else {
       rows.push(["固定运营支出", "-" + step.expense + " 万", "sr-minus"]);
@@ -1498,6 +1504,17 @@ const UI = {
     this.renderMembers();
     this.renderLog();
     this.switchTab("board");
+    /* 【生活中心宿舍（用户口径 2026-12-20）】强制首设窗：本部未安排（2016-01 叙事后/
+       旧档自愈）或分团成立未安排时自动弹出（无关闭，必须完成；本部优先、分团队列
+       逐个——每完成一项 renderGame 再检 pending 弹下一项）。 */
+    if (this._dormWinOpen && this.$("modal-root").classList.contains("hidden")) this._dormWinOpen = false;   // 窗被外部关闭 → 重置卫兵
+    if (!this._dormWinOpen) {
+      const pendHQ = !st.flags.dorm && st.flags.dormPendingHQ;
+      const pendBr = (st.flags.dormPendingBr || []).find(bt =>
+        !(st.flags.dormBr || {})[bt] && st.members.some(m => m.status === "branch" && m.branchTeam === bt));
+      if (pendHQ) this.showDormWindow({ force: true, team: null });
+      else if (pendBr) this.showDormWindow({ force: true, team: pendBr });
+    }
   },
 
   renderHUD() {
@@ -2569,6 +2586,9 @@ const UI = {
     if (res.tone === "pickTeam18") { this.showSm18TeamPicker(); return; }
     /* 队伍团建（全线通用）：弹队伍选择窗，选队后落地（Game.doAction('teamBld', {team})） */
     if (res.tone === "pickTeamBld") { this.showTeamBldPicker(); return; }
+    /* 【全线通用·生活中心宿舍（用户口径 2026-12-20）】弹宿舍管理窗（先问标准再调人，
+       落地 Game.applyDormSetup；每次调动冷却 4 月由引擎校验） */
+    if (res.tone === "dormPick") { this.showDormWindow({ force: false }); return; }
     /* 【成员属性系统 v2】培训成员守则：弹队伍选择窗，选队后落地（Game.doAction('dqTrain', {team})） */
     if (res.tone === "dqTeamPick") { this.showDqRulePicker(); return; }
     /* 【2016~2021 通用·影视投资】弹项目邁选窗，选项目后点将，落地 Game.doAction('filmInvest', {pid,lead,second}) */
@@ -3190,6 +3210,143 @@ const UI = {
     this.modal(c);   // 不给关闭按钮——必须完成分配
   },
 
+  /* ==================== 生活中心宿舍管理窗（用户口径 2026-12-20，全线通用） ====================
+     强制首设（cfg.force，renderGame 检测 pending 自动弹）：本部 2016-01 / 分团成立后，
+     无关闭按钮——必须完成安排；月度行动「调整生活中心宿舍安排」（tone dormPick）进本窗。
+     交互（低点击量）：先选宿舍标准（2/4/6 人间 radio，默认当前标准；首设预填 4 人间并
+     自动均分——直接确认即完成）；点成员 chip 选中 → 点目标房间卡移动（2 次点击/次）；
+     「自动分配」一键重排。确认经 Game.applyDormSetup 落地（全员覆盖+每间≤上限校验）。 */
+  showDormWindow(cfg) {
+    const st = Game.st;
+    if (this._dormWinOpen) return;
+    this._dormWinOpen = true;
+    /* 页签集合：force 只显示待办项；manage = 本部 + 全部在册分团 */
+    const inRosterBr = [];
+    for (const m of st.members) {
+      if (m.status === "branch" && m.branchTeam && inRosterBr.indexOf(m.branchTeam) < 0) inRosterBr.push(m.branchTeam);
+    }
+    const tabs = cfg.force ? [cfg.team == null ? null : cfg.team]
+      : [null].concat(inRosterBr);
+    let curTeam = tabs[0], selId = null, std = 4, rooms = [], pool = [];
+    const c = this.card(cfg.force ? "生活中心 · 宿舍安排（必须完成）" : "生活中心 · 调整宿舍安排",
+      cfg.force ? "总监，本月之内把宿舍安排定下来——点击成员选中，再点目标房间完成移动。" : "先选宿舍标准，再调整每间成员（点击成员选中，再点目标房间移动）。");
+    const tabRow = this.el("div", "dorm-tabs");
+    const body = this.el("div", "dorm-body");
+    const nameOf = id => { const m = st.members.find(x => x.id === id); return m ? m.name : String(id); };
+    const infoOf = id => { const m = st.members.find(x => x.id === id); return m ? (m.branchLabel || m.team) + " · 人气" + (m.pop != null ? m.pop : "?") : ""; };
+    const loadPage = () => {
+      pool = Game.dormPoolOf(st, curTeam);
+      const cur = curTeam ? (st.flags.dormBr || {})[curTeam] : st.flags.dorm;
+      std = cur ? cur.std : 4;
+      selId = null;
+      autoFill();
+    };
+    function autoFill() {
+      rooms = [];
+      pool.forEach((m, i) => {
+        const ri = Math.floor(i / std);
+        (rooms[ri] = rooms[ri] || []).push(m.id);
+      });
+    }
+    const paintTabs = () => {
+      tabRow.innerHTML = "";
+      for (const t of tabs) {
+        const b = this.el("button", "dorm-tab" + (t === curTeam ? " dorm-tab-on" : ""), "");
+        b.textContent = t ? t + "生活中心" : "本部生活中心";
+        b.onclick = () => { curTeam = t; loadPage(); paintTabs(); renderPage(); };
+        tabRow.appendChild(b);
+      }
+    };
+    const refresh = () => {
+      const flat = [];
+      for (const r of rooms) for (const id of r) flat.push(id);
+      const unplaced = pool.filter(m => flat.indexOf(m.id) < 0);
+      const over = rooms.some(r => r.length > std);
+      return { unplaced: unplaced, over: over };
+    };
+    const confirmBtn = this.el("button", "btn btn-primary", cfg.force ? "确认安排（本月必须完成）" : "确认调整");
+    const btnRow = this.el("div", "dorm-btnrow");
+    if (!cfg.force) {
+      const closeBtn = this.el("button", "btn", "取消");
+      closeBtn.onclick = () => { this.closeModal(); this._dormWinOpen = false; this.renderGame(); };
+      btnRow.appendChild(closeBtn);
+    }
+    btnRow.appendChild(confirmBtn);
+    confirmBtn.onclick = () => {
+      const res = Game.applyDormSetup({ team: curTeam, std: std, rooms: rooms });
+      if (res.tone === "blocked") { this.toast(res.text); renderPage(); return; }
+      this.closeModal();
+      this._dormWinOpen = false;
+      this.renderGame();
+      this.toast(res.text);
+    };
+    const renderPage = () => {
+      body.innerHTML = "";
+      /* ① 宿舍标准（先询问是否调节标准；切换即按新标准自动均分） */
+      const stdRow = this.el("div", "dorm-stdrow");
+      stdRow.appendChild(this.el("span", "dorm-lab", "宿舍标准："));
+      for (const s of Game.DORM_STD) {
+        const b = this.el("button", "dorm-std" + (s === std ? " dorm-std-on" : ""),
+          s + " 人间（" + Game.DORM_COST[s] + " 万/间·月）");
+        b.onclick = () => { std = s; selId = null; autoFill(); renderPage(); };
+        stdRow.appendChild(b);
+      }
+      body.appendChild(stdRow);
+      /* ② 房间网格（点击卡头把选中成员移入） */
+      const counter = this.el("p", "modal-text", "");
+      const grid = this.el("div", "dorm-grid");
+      const mkChip = id => {
+        const b = this.el("button", "dorm-chip" + (selId === id ? " dorm-chip-sel" : ""), nameOf(id));
+        b.title = infoOf(id);
+        b.onclick = () => { selId = selId === id ? null : id; renderPage(); };
+        return b;
+      };
+      rooms.forEach((r, ri) => {
+        const cardR = this.el("div", "dorm-room" + (r.length > std ? " dorm-room-over" : ""));
+        const head = this.el("div", "dorm-room-head", "");
+        head.textContent = "宿舍 " + (ri + 1) + "（" + r.length + "/" + std + "）";
+        head.title = "点击将选中的成员移入此间";
+        head.onclick = () => {
+          if (selId == null) { this.toast("先点击一位成员选中，再点目标房间。"); return; }
+          const from = rooms.findIndex(x => x.indexOf(selId) >= 0);
+          if (from >= 0) rooms[from].splice(rooms[from].indexOf(selId), 1);
+          if (rooms[ri].indexOf(selId) < 0) rooms[ri].push(selId);
+          rooms = rooms.filter(x => x.length);
+          selId = null; renderPage();
+        };
+        cardR.appendChild(head);
+        for (const id of r) cardR.appendChild(mkChip(id));
+        grid.appendChild(cardR);
+      });
+      const st0 = refresh();
+      counter.textContent = (curTeam ? curTeam + "生活中心" : "本部生活中心")
+        + "：" + std + " 人间 × " + rooms.length + " 间 · 入住 " + (pool.length - st0.unplaced.length) + "/" + pool.length
+        + " · 月维护费 " + Math.round(rooms.length * (Game.DORM_COST[std] || 0) * 10) / 10 + " 万 · 同间室友每 " + (Game.DORM_REL[std] || 3) + " 月关系 +1"
+        + (st0.unplaced.length ? "　⚠ 待分配 " + st0.unplaced.map(m => m.name).join("、") : "")
+        + (st0.over ? "　⚠ 有房间超过 " + std + " 人上限" : "");
+      body.appendChild(counter);
+      body.appendChild(grid);
+      /* ③ 待分配区（跨间移动时临时出现） */
+      const poolRow = this.el("div", "dorm-pool", "");
+      poolRow.appendChild(this.el("span", "dorm-lab", "待分配（" + st0.unplaced.length + "）："));
+      for (const m of st0.unplaced) poolRow.appendChild(mkChip(m.id));
+      body.appendChild(poolRow);
+      /* ④ 工具行 + 确认行 */
+      const toolRow = this.el("div", "dorm-tools");
+      const autoBtn = this.el("button", "btn", "自动分配（按 " + std + " 人间均分）");
+      autoBtn.onclick = () => { autoFill(); selId = null; renderPage(); };
+      toolRow.appendChild(autoBtn);
+      body.appendChild(toolRow);
+      body.appendChild(btnRow);
+      confirmBtn.disabled = st0.unplaced.length > 0 || st0.over || rooms.length === 0;
+    };
+    loadPage();
+    paintTabs();
+    renderPage();
+    c.appendChild(tabRow);
+    c.appendChild(body);
+    this.modal(c);   // force 模式无关闭按钮——必须完成；_dormWinOpen 卫兵由确认/取消重置
+  },
   /* 预备生汇报公演升格窗（2018/2019）：每场公演升格 2 人（候选不足时按实际人数），
      逐人定队（FT 仅在成立后可选）；落地在 engine.promotePrepStage */
   showPrepStagePromotePicker(onDone) {
@@ -5091,9 +5248,9 @@ const UI = {
     });
   },
 
-  /* 【2024】毕业安置四人窗（同三期生口径）：仅可拍板者入窗（本部或兼任其所在分团；
-     分团在籍未兼任者不进窗、落地时默认荣誉毕业生）；默认预填续约，低点击量规范；
-     影视约需演技达标（引擎校验）；落地在 engine.applyGrad24 */
+  /* 【2024】毕业安置四人窗（同三期生口径）：全员入窗可拍板
+     （用户口径 2026-12-21 删除兼任门槛——分团在籍同样逐人拍板，不再默认荣誉毕业）；
+     默认预填续约，低点击量规范；影视约需演技达标（引擎校验）；落地在 engine.applyGrad24 */
   showGrad24Picker(onDone) {
     const st = Game.st;
     const targets = Game.grad24Pool(st);
@@ -5103,11 +5260,9 @@ const UI = {
       { key: "grad",  label: "合约期满毕业", cls: "" },
       { key: "staff", label: "转为工作人员", cls: "" },
     ];
-    const autoNames = Game.grad24AutoList(st);
     this.showTeamAssignPicker({
       title: "毕业安置 · 逐人拍板",
-      sub: "农燕萍、刘倩倩年满三十合约到期，陈楠茜、陈珂接近三十培养到位——默认全员续约（成功进「丝芭传媒」分类）；只需点击需变更的成员：影视约续约（需演技≥" + Game.ACT_FILM_MIN + "，基础概率+5%，成功转入影视部）/ 毕业 / 转岗。"
-        + (autoNames.length ? "\n（" + autoNames.join("、") + " 在分团而未兼任——按章程默认荣誉毕业生，不在本窗。）" : ""),
+      sub: "农燕萍、刘倩倩年满三十合约到期，陈楠茜、陈珂接近三十培养到位——默认全员续约（成功进「丝芭传媒」分类）；只需点击需变更的成员：影视约续约（需演技≥" + Game.ACT_FILM_MIN + "，基础概率+5%，成功转入影视部）/ 毕业 / 转岗。",
       pool: targets,
       teams: teams,
       defaultKey: "renew",
@@ -5122,8 +5277,8 @@ const UI = {
     });
   },
 
-  /* 【2025·4月】毕业安置八人逐人拍板窗（同 grad24 口径：仅本部或兼任其所在分团者；
-     分团在籍未兼任者默认荣誉毕业生）——落地在 engine.applyGrad25（拍板不耗行动点） */
+  /* 【2025·4月】毕业安置八人逐人拍板窗（同 grad24 口径：全员可拍板——
+     用户口径 2026-12-21 删除兼任门槛）——落地在 engine.applyGrad25（拍板不耗行动点） */
   showGrad25Picker(onDone) {
     const st = Game.st;
     const targets = Game.grad25Pool(st);
@@ -5133,11 +5288,9 @@ const UI = {
       { key: "grad",  label: "合约期满毕业", cls: "" },
       { key: "staff", label: "转为工作人员", cls: "" },
     ];
-    const autoNames = Game.grad25AutoList(st);
     this.showTeamAssignPicker({
       title: "毕业安置 · 逐人拍板",
-      sub: "段艺璇、曾艾佳、刘力菲、卢静、张笑盈、沈小爱年满三十合约到期，唐莉佳、张幼柠培养到位——默认全员续约（成功进「丝芭传媒」分类）；只需点击需变更的成员：影视约续约（需演技≥" + Game.ACT_FILM_MIN + "，基础概率+5%，成功转入影视部）/ 毕业 / 转岗。"
-        + (autoNames.length ? "\n（" + autoNames.join("、") + " 在分团而未兼任——按章程默认荣誉毕业生，不在本窗。）" : ""),
+      sub: "段艺璇、曾艾佳、刘力菲、卢静、张笑盈、沈小爱年满三十合约到期，唐莉佳、张幼柠培养到位——默认全员续约（成功进「丝芭传媒」分类）；只需点击需变更的成员：影视约续约（需演技≥" + Game.ACT_FILM_MIN + "，基础概率+5%，成功转入影视部）/ 毕业 / 转岗。",
       pool: targets,
       teams: teams,
       defaultKey: "renew",
@@ -5153,7 +5306,7 @@ const UI = {
   },
 
   /* 【全线通用·30岁毕业安置（用户口径 2026-12-18）】年满三十仍在籍成员逐人拍板窗
-     （同 grad24 口径：默认全员续约低点击；分团未兼任者默认荣誉毕业生不在本窗）——
+     （同 grad24 口径：默认全员续约低点击；用户口径 2026-12-21 删除兼任门槛全员可拍板）——
      落地在 engine.applyGrad30（拍板不耗行动点） */
   showGrad30Picker(onDone) {
     const st = Game.st;
@@ -5164,11 +5317,9 @@ const UI = {
       { key: "grad",  label: "合约期满毕业", cls: "" },
       { key: "staff", label: "转为工作人员", cls: "" },
     ];
-    const autoNames = Game.g30AutoList(st);
     this.showTeamAssignPicker({
       title: "毕业安置（年满三十） · 逐人拍板",
-      sub: "以下成员已年满三十、仍在籍——按公司章程开启毕业安置：默认全员续约（成功进「丝芭传媒」分类）；只需点击需变更的成员：影视约续约（需演技≥" + Game.ACT_FILM_MIN + "，基础概率+5%，成功转入影视部）/ 毕业 / 转岗。"
-        + (autoNames.length ? "\n（" + autoNames.join("、") + " 在分团而未兼任——按章程默认荣誉毕业生，不在本窗。）" : ""),
+      sub: "以下成员已年满三十、仍在籍——按公司章程开启毕业安置：默认全员续约（成功进「丝芭传媒」分类）；只需点击需变更的成员：影视约续约（需演技≥" + Game.ACT_FILM_MIN + "，基础概率+5%，成功转入影视部）/ 毕业 / 转岗。",
       pool: targets,
       teams: teams,
       defaultKey: "renew",
