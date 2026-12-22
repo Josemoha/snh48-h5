@@ -685,6 +685,15 @@ const UI = {
   showStart() {
     this.showScreen("screen-start");
     this._pickedEra = null;
+    /* 【经营模式（用户口径 2026-12-22）】开局模式切换：剧情模式（默认）/ 经营模式
+       （序章简报+事件概括+难度提升）。每次进开局界面重置为剧情模式。 */
+    this._bizMode = false;
+    const modeStory = this.$("btn-mode-story"), modeBiz = this.$("btn-mode-biz");
+    if (modeStory && modeBiz) {
+      modeStory.classList.add("selected"); modeBiz.classList.remove("selected");
+      modeStory.onclick = () => { this._bizMode = false; modeStory.classList.add("selected"); modeBiz.classList.remove("selected"); };
+      modeBiz.onclick = () => { this._bizMode = true; modeBiz.classList.add("selected"); modeStory.classList.remove("selected"); };
+    }
     this.$("btn-start-game").disabled = true;
     this.$("btn-start-game").onclick = () => this.startPrologue();
     this.$("btn-back-title").onclick = () => this.showTitle();
@@ -767,7 +776,7 @@ const UI = {
       const era = this._pickedEra;
       this.showFastTrackChoices(era, name, choices => {
         Game.newGameFast(name, era, choices);
-        this.showPrologue();
+        this.enterAfterStart();
       });
       return;
     }
@@ -779,12 +788,82 @@ const UI = {
       const era26 = this._pickedEra;
       this.showFastTrackChoices(era26, name, () => {
         Game.newGame(name, null, era26);
-        this.showPrologue();
+        this.enterAfterStart();
       });
       return;
     }
     Game.newGame(name, null, this._pickedEra);
-    this.showPrologue();
+    this.enterAfterStart();
+  },
+
+  /* 【经营模式（用户口径 2026-12-22）】开局后分流：剧情模式走完整序章；
+     经营模式先做开局初始化（资金×0.7 等特则）再走「开局简报」（序章跳过）。 */
+  enterAfterStart() {
+    if (this._bizMode) {
+      Game.applyBizInit(Game.st);
+      this.showPrologueBiz();
+    } else {
+      this.showPrologue();
+    }
+  },
+
+  /* 【经营模式·开局简报（用户口径 2026-12-22）】序章剧情跳过：单卡呈现「情况简述 +
+     本年主线告知 + 经营特则说明」→（序章含路线抉择的年代线）逐轮概括式拍板
+     （只出场景名+选项+hint，无剧情页）→ 进入经营主界面。管理风格加成跳过。 */
+  showPrologueBiz() {
+    const st = Game.st;
+    const brief = Game.BIZ_BRIEF[st.era] || { situation: "", mains: [] };
+    const c = this.card("经营模式 · 开局简报（" + st.era + " 年）", brief.situation);
+    const list = this.el("div", "biz-brief-list");
+    for (const m of brief.mains) list.appendChild(this.el("div", "biz-mainline", m));
+    c.appendChild(list);
+    c.appendChild(this.el("p", "modal-text",
+      "经营模式：序章已跳过，月度事件以「简报」呈现（选项效果照常结算）；来电界面保持原样。"
+      + "经营特则：开局资金×" + Game.BIZ.START_MONEY_RATE + "、月收入×" + Game.BIZ.INCOME_RATE
+      + "、月支出×" + Game.BIZ.EXPENSE_RATE + "。"));
+    const btn = this.el("button", "btn btn-primary modal-close", "开始经营 →");
+    btn.onclick = () => { this.closeModal(); this.bizPathChoices(() => this.enterGame(true)); };
+    c.appendChild(btn);
+    this.modal(c);
+  },
+
+  /* 【经营模式】序章路线抉择的概括式拍板（pro.pathChoices 多轮 / pathChoice 单轮）：
+     每轮一张卡（场景名 + 选项 + hint），登记 tag / 抉择记录 / apply 落地与完整序章同构。 */
+  bizPathChoices(onDone) {
+    const st = Game.st;
+    const pro = Game.prologueOf(st.era);
+    const rounds = [];
+    if (pro.pathChoices && pro.pathChoices.length) rounds.push(...pro.pathChoices);
+    else if (pro.pathChoice) rounds.push(pro.pathChoice);
+    const runRound = (i) => {
+      if (i >= rounds.length) { if (onDone) onDone(); return; }
+      const pc = rounds[i];
+      if (pc.gate && !pc.gate(st)) { runRound(i + 1); return; }
+      const label = typeof pc.sceneLabel === "function" ? pc.sceneLabel(st) : (pc.sceneLabel || "经营决策");
+      const c = this.card(label, "（经营模式 · 概括拍板）请定夺：");
+      const box = this.el("div", "modal-choices");
+      let any = false;
+      for (const ch of pc.choices) {
+        if (ch.gate && !ch.gate(st)) continue;
+        any = true;
+        const hintTxt = typeof ch.hint === "function" ? ch.hint(st) : (ch.hint || "");
+        const b = this.el("button", "vn-choice", ch.label + (hintTxt ? "　—— " + hintTxt : ""));
+        b.onclick = (e) => {
+          e.stopPropagation();
+          if (ch.tag) Game.recordDecision(ch.tag, ch.value !== undefined ? ch.value : ch.id);
+          Game.logTermChoice(label, ch.label);
+          const rt = ch.apply(st);
+          this.closeModal();
+          if (rt) this.toast(rt);
+          runRound(i + 1);
+        };
+        box.appendChild(b);
+      }
+      if (!any) { runRound(i + 1); return; }
+      c.appendChild(box);
+      this.modal(c);
+    };
+    runRound(0);
   },
 
   /* 【快速通道】中途年份开局的决策补选窗：按年代列出影响当年的关键决策组，
@@ -1399,6 +1478,46 @@ const UI = {
      播放完毕自动回到经营界面再回调 onDone。 */
   playScene(scene, onDone) {
     const st = Game.st;
+    /* 【经营模式（用户口径 2026-12-22，同日修订）】剧情场景概括化：多页 VN 压成单卡
+       句级概括简报（跨页抽取开局/决策相关/收尾整句，不句中截断；scene 可挂 biz 字段
+       手写概括覆盖）；选项照常登记 tag/apply，结算文本 toast 呈现，after 公共剧情省略；
+       来电场景保持原样——通话界面本身已是短句形态。 */
+    if (st && st.mode === "biz" && !scene.call) {
+      const raw = typeof scene.pages === "function" ? scene.pages(st) : (scene.pages || []);
+      let brief;
+      if (scene.biz != null) {
+        brief = typeof scene.biz === "function" ? String(scene.biz(st)) : String(scene.biz);
+      } else {
+        brief = Game.bizBriefText(raw.map(p => ({ ...p, t: Game.fmt(p.t) })));
+      }
+      const label = scene.label ? (typeof scene.label === "function" ? scene.label(st) : scene.label) : "剧情场景";
+      const c = this.card(label, brief + (raw.length > 1 ? "（详情从略）" : ""));
+      const finishBiz = () => { this.closeModal(); this.showScreen("screen-game"); if (onDone) onDone(); };
+      if (scene.choices && scene.choices.length) {
+        const box = this.el("div", "modal-choices");
+        for (const ch of scene.choices) {
+          const hintTxt = typeof ch.hint === "function" ? ch.hint(st) : (ch.hint || "");
+          const b = this.el("button", "vn-choice", ch.label + (hintTxt ? "　—— " + hintTxt : ""));
+          b.onclick = (e) => {
+            e.stopPropagation();
+            if (ch.tag) Game.recordDecision(ch.tag, ch.value !== undefined ? ch.value : ch.id);
+            Game.logTermChoice(label, ch.label);
+            const rt = ch.apply(Game.st);
+            Game.logChoice(rt);
+            finishBiz();
+            if (rt) this.toast(rt);
+          };
+          box.appendChild(b);
+        }
+        c.appendChild(box);
+      } else {
+        const btn = this.el("button", "btn btn-primary modal-close", "知道了");
+        btn.onclick = finishBiz;
+        c.appendChild(btn);
+      }
+      this.modal(c);
+      return;
+    }
     /* 2027 线状态无 st.branch（分团筹备是 2016 线字段），取值兜底 */
     const fmt = t => Game.fmt(t, { city: (st.branch && st.branch.city) || "目的地" });
     const rawPages = typeof scene.pages === "function" ? scene.pages(st) : (scene.pages || []);
@@ -1520,9 +1639,10 @@ const UI = {
   renderHUD() {
     const st = Game.st;
     this.$("hud-date").textContent = Game.dateLabel();
-    // 行动点
+    // 行动点（点数按口径动态渲染：剧情模式 4 / 经营模式 5（Game.BIZ.AP_PER_MONTH））
     let apHtml = "";
-    for (let i = 0; i < 3; i++) apHtml += i < st.ap ? '<span class="ap-on">●</span>' : '<span class="ap-off">○</span>';
+    const apMax = Game.apPerMonth(st);
+    for (let i = 0; i < apMax; i++) apHtml += i < st.ap ? '<span class="ap-on">●</span>' : '<span class="ap-off">○</span>';
     this.$("hud-ap").innerHTML = "行动 " + apHtml;
     // 资源
     const chips = [
@@ -2675,7 +2795,7 @@ const UI = {
     /* 【全线通用·分团预备生升格（用户口径 2026-XX 批次）】逐分团定队窗（默认留任预备生）；
        落地在 Game.applyBranchPrepUp */
     if (res.tone === "brprepPick") { this.showBrprepPick(); return; }
-    /* 【2016/2017·本部预备生半年升格（用户口径 2026-12-04）】逐人定队窗；落地 Game.applyHqPrepUp */
+    /* 【2016/2017·本部预备生 8 个月制升格（用户口径 2026-12-04）】逐人定队窗；落地 Game.applyHqPrepUp */
     if (res.tone === "hqprepPick") { this.showHqPrepPick(); return; }
     /* 【全线通用·战略重组】选队窗 → 补员点将窗；落地在 Game.applyStrategicReorg */
     if (res.tone === "strategicReorgTeam") { this.showStrategicReorgTeamPicker(); return; }
@@ -3142,12 +3262,11 @@ const UI = {
      玩家只需点需要变更去向的成员，未点的全部走默认（如 BEJ48 解散：默认留旗，
      仅点上调者）——严禁出现「不逐人点完一圈就无法确认」的设计。 */
   showTeamAssignPicker(cfg) {
-    const TEAMS = cfg.teams || [
-      { key: "SII", label: "升入 Team SII", cls: "on-sii" },
-      { key: "NII", label: "升入 Team NII", cls: "on-nii" },
-      { key: "HII", label: "升入 Team HII", cls: "on-hii" },
-      { key: "X",   label: "升入 Team X",   cls: "on-x" },
-    ];
+    /* 默认去向 = 本部各队（XII 保留时含 XII，keptXiiInRoster 统一口径——用户口径
+       2026-12-22：不得硬编码本部四队；此前二十三期点将/CGT 移籍升格窗走默认列表缺 XII） */
+    const TEAMS = cfg.teams || ["SII", "NII", "HII", "X"].concat(
+      (Game.st && Game.keptXiiInRoster(Game.st)) ? ["XII"] : []
+    ).map(t => ({ key: t, label: "升入 Team " + t, cls: "on-" + t.toLowerCase() }));
     const targets = cfg.pool;
     const dst = Object.assign({}, cfg.initial || {});   // id → 预填去向（可选）
     /* 低点击量规范：有 defaultKey 时，未预填的成员统一预填默认去向（确认键立即可用） */
@@ -3963,7 +4082,7 @@ const UI = {
     });
   },
 
-  /* 【全线通用·分团预备生升格（用户口径 2026-XX 批次）】逐分团开窗：入分团满 6 个月、
+  /* 【全线通用·分团预备生升格（用户口径 2026-XX 批次；2026-12-22 时长改 8 个月）】逐分团开窗：入分团满 8 个月、
      非升格禁令、仍为预备生的成员逐人定队（默认留任预备生，只需点击需升格的成员；
      去向仅限所在分团的建制队（空队亦可加入——首人入队即成建制），不能上调；目标队不超 23 人不计兼任，超限默认留任）。
      多个分团有待安排时逐窗链式确认，最后统一落地 Game.applyBranchPrepUp（有升格才耗 1 AP）。 */
@@ -3986,7 +4105,7 @@ const UI = {
       );
       this.showTeamAssignPicker({
         title: "分团预备生升格 · " + br + (branches.length > 1 ? "（" + (i + 1) + "/" + branches.length + "）" : ""),
-        sub: "入分团满 6 个月且仍在预备生的成员逐人安排（默认留任，只需点击需升格的成员）；去向仅限 " + br + " 建制队（空队亦可加入，首人入队即成建制），不能上调本部；目标队加入后不得超过 20 人（不计兼任，超限默认留任）",
+        sub: "入分团满 " + Game.BRPREP_MIN_MONTHS + " 个月且仍在预备生的成员逐人安排（默认留任，只需点击需升格的成员）；去向仅限 " + br + " 建制队（空队亦可加入，首人入队即成建制），不能上调本部；目标队加入后不得超过 20 人（不计兼任，超限默认留任）",
         pool: members,
         teams: teams,
         defaultKey: "prep",
@@ -3998,8 +4117,8 @@ const UI = {
     next(0);
   },
 
-  /* 【2016/2017·本部预备生半年制（用户口径 2026-12-04）】预备生汇报公演制度（2018 起）前，
-     本部预备生同走半年升格（同分团预备生升格 brprepUp 同构）：入团满 6 个月、非禁令、
+  /* 【2016/2017·本部预备生 8 个月制（用户口径 2026-12-04；2026-12-22 时长改 8 个月）】预备生汇报公演制度（2018 起）前，
+     本部预备生同走 8 个月制升格（同分团预备生升格 brprepUp 同构）：入团满 8 个月、非禁令、
      仍为本部预备生的成员逐人定队（默认留任，只需点击需升格的成员）；去向为本部各队
      （headTeams，XII 保留时含 XII），每队不超 23 人（超限默认留任）。
      落地 Game.applyHqPrepUp（有升格才耗 1 AP）。 */
@@ -4011,8 +4130,8 @@ const UI = {
       targets.map(t => ({ key: t.team, label: "Team " + t.team + "（现 " + t.n + " 人）", cls: "" }))
     );
     this.showTeamAssignPicker({
-      title: "本部预备生升格 · 半年制",
-      sub: "入团满 6 个月且仍为本部预备生的成员逐人安排（默认留任，只需点击需升格的成员）；去向为本部各队（XII 保留时含 XII）；每队加入后不得超过 23 人（超限默认留任）",
+      title: "本部预备生升格 · 8 个月制",
+      sub: "入团满 " + Game.BRPREP_MIN_MONTHS + " 个月且仍为本部预备生的成员逐人安排（默认留任，只需点击需升格的成员）；去向为本部各队（XII 保留时含 XII）；每队加入后不得超过 23 人（超限默认留任）",
       pool: pool,
       teams: teams,
       defaultKey: "prep",
@@ -5592,15 +5711,15 @@ const UI = {
 
   /* 二十三期预备生升格窗（2026 年 2 月专门点将事件，含 22 期应籽言一并转正）；
      落地在 engine.promoteTeams23。
-     【池口径（用户口径 2026-12-04）】仅**仍是预备生**的二十三期生 + 应籽言（已走半年制
-     升格者自然出池）——不走半年升格豁免（gen=二十三期生/应籽言），故点将时全员仍在。 */
+     【池口径（用户口径 2026-12-04）】仅**仍是预备生**的二十三期生 + 应籽言（已走 8 个月制
+     升格者自然出池）——不走 8 个月制升格豁免（gen=二十三期生/应籽言），故点将时全员仍在。 */
   showP23PromotePicker(onDone) {
     const st = Game.st;
     const targets = st.members.filter(m => m.team === "PREP" && m.status === "active"
       && (m.gen === "二十三期生" || m.name === "应籽言"));
     this.showTeamAssignPicker({
       title: "二十三期升格名单 · 选择队伍",
-      sub: "为二十三期预备生选择归队（22 期应籽言一并转正）；点击卡片循环切换队伍",
+      sub: "为二十三期预备生选择归队（22 期应籽言一并转正）；点击卡片循环切换队伍（XII 保留编制时同为去向——用户口径 2026-12-22）",
       pool: targets,
       confirmLabel: "升格名单敲定 →",
       onConfirm: dst => {
@@ -5752,7 +5871,7 @@ const UI = {
   /* 【2018 主线④】《双面偶像》复刻承办队伍选择窗（队伍平均实力影响复刻效果） */
   showSm18TeamPicker() {
     const st = Game.st;
-    const teams = st.flags.xiiKept18 ? ["SII", "NII", "HII", "X", "XII"] : ["SII", "NII", "HII", "X"];
+    const teams = Game.keptXiiInRoster(st) ? ["SII", "NII", "HII", "X", "XII"] : ["SII", "NII", "HII", "X"];
     const c = this.card("《双面偶像》复刻 · 选择承办队伍", "由哪支队伍把广州的舞台复刻到本部？队伍平均实力越高，复刻效果越好（主线④）");
     const grid = this.el("div", "pick-grid");
     for (const t of teams) {
@@ -6298,7 +6417,7 @@ const UI = {
   showReorg19Picker(onDone) {
     const st = Game.st;
     const nar = Game.reorg19Narrative(st);
-    const keptXII = !!st.flags.xiiKept18 && st.members.some(m => m.status === "active" && m.team === "XII");
+    const keptXII = Game.keptXiiInRoster(st);   // 统一口径（2026-12-22：保留编制时空编也视同保留）
     const TEAMS = ["SII", "NII", "HII", "X"].concat(keptXII ? ["XII"] : []);
     /* 孟波保旗（仅 giveup 线）：该分团旗号保留，至多 16 人留任为旗号预备生队伍 */
     const flag19 = (st.decisions.branch19Keep === "giveup" && st.decisions.branchFlag19) ? st.decisions.branchFlag19 : null;
@@ -6754,6 +6873,7 @@ const UI = {
     const pool = Game.st.members.filter(m => m.status === "active" || m.status === "branch");
     for (const m of pool.slice().sort((a, b) => b.bond - a.bond)) {
       const b = this.el("button", "pick-btn", "");
+      b.dataset.name = m.name;
       const teamLabel = m.status === "branch" ? (m.branchLabel || m.branchTeam || m.team) : m.team;   // 两形态规范：标注自带分团名
       b.innerHTML = m.name + '<span class="pb-team">' + teamLabel + " · 羁绊" + m.bond + "</span>";
       b.onclick = () => {
@@ -6767,6 +6887,7 @@ const UI = {
       grid.appendChild(b);
     }
     c.appendChild(grid);
+    c.insertBefore(this.pickSearchBox(grid), grid);   // 候选人多：姓名搜索框（规范见 AGENTS.md 点将窗节）
     const cancel = this.el("button", "btn btn-ghost modal-close", "先不聊了（不消耗行动）");
     cancel.onclick = () => this.closeModal();
     c.appendChild(cancel);

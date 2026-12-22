@@ -84,17 +84,146 @@ const Game = {
   /* 序章选择的管理风格 → 初始加成（在序章播放中途调用；按 era 取对应序章配置） */
   applyStyle(styleId) {
     const st = this.st;
-    const pro = st.era === "2027" ? STORY.prologue27
-      : st.era === "2026" ? STORY.prologue26
-      : st.era === "2022" ? STORY.prologue22
-      : st.era === "2021" ? STORY.prologue21
-      : st.era === "2020" ? STORY.prologue20
-      : st.era === "2019" ? STORY.prologue19
-      : st.era === "2018" ? STORY.prologue18
-      : st.era === "2017" ? STORY.prologue17
-      : STORY.prologue;
+    const pro = this.prologueOf(st.era);
     const style = pro.styles.find(s => s.id === styleId);
     if (style) { style.apply(st); st.startStyle = styleId; }
+  },
+
+  /* 按 era 取对应序章配置（applyStyle / ui.showPrologue / 经营模式开局简报共用同一映射） */
+  prologueOf(era) {
+    return era === "2027" ? STORY.prologue27
+      : era === "2026" ? STORY.prologue26
+      : era === "2025" ? STORY.prologue25
+      : era === "2024" ? STORY.prologue24
+      : era === "2023" ? STORY.prologue23
+      : era === "2022" ? STORY.prologue22
+      : era === "2021" ? STORY.prologue21
+      : era === "2020" ? STORY.prologue20
+      : era === "2019" ? STORY.prologue19
+      : era === "2018" ? STORY.prologue18
+      : era === "2017" ? STORY.prologue17
+      : STORY.prologue;
+  },
+
+  /* ============================ 经营模式（用户口径 2026-12-22） ============================
+     · 定位：跳过序章剧情（开局简报=情况简述+主线告知），月度/剧情事件以「概括式简报」
+       呈现（选项与结算不变，数值照常落地）；经营难度提升（不太难）。
+     · 难度特则（BIZ，数值可调）：开局资金 ×0.7、月度经营收入 ×0.92、月度支出 ×1.12。
+     · st.mode = "biz" 为唯一档内标记：所有 carryTo* 逐一手动携带（跨年携带陷阱②），
+       旧档无该字段（undefined）= 剧情模式，存档兼容。
+     · 来电模拟（showCallSim）界面本身已是短句形态，经营模式不额外压缩。 */
+  BIZ: {
+    START_MONEY_RATE: 0.7,   // 开局资金 ×0.7（2016/常规 600→420；2026 380→266）
+    INCOME_RATE: 0.92,       // 月度经营收入 ×0.92
+    EXPENSE_RATE: 1.12,      // 月度支出 ×1.12
+    AP_PER_MONTH: 5,         // 每月行动点（剧情模式 4 点）
+  },
+  isBiz(st) { st = st || this.st; return !!st && st.mode === "biz"; },
+
+  /* 每月行动点：经营模式 5 点（BIZ.AP_PER_MONTH），剧情模式 4 点（用户口径 2026-12-22） */
+  apPerMonth(st) { st = st || this.st; return this.isBiz(st) ? this.BIZ.AP_PER_MONTH : 4; },
+
+  /* 经营模式开局初始化（ui.startPrologue 在 newGame/newGameFast 之后调用） */
+  applyBizInit(st) {
+    st.mode = "biz";
+    st.money = Math.round(st.money * this.BIZ.START_MONEY_RATE);
+    st.ap = this.apPerMonth(st);   // 经营模式每月 5 行动点（开局即生效，月末/advanceMonth 同口径续发）
+    this.addLog(st, st.month, "经营模式开局：资金起步从紧（开局资金×" + this.BIZ.START_MONEY_RATE
+      + "），月度收入×" + this.BIZ.INCOME_RATE + " / 支出×" + this.BIZ.EXPENSE_RATE
+      + "，每月行动点 " + this.BIZ.AP_PER_MONTH
+      + "——精打细算，量入为出。", "main");
+  },
+
+  /* 各年代线开局简报（经营模式序章跳过后的「情况简述 + 主线告知」；主线名取自各线主线看板） */
+  BIZ_BRIEF: {
+    "2016": {
+      situation: "2016 年初，你接手 SNH48 制作总监。剧场刚上轨道，董事会要你把「塞纳河」的支流引向全国。",
+      mains: ["主线① 分团筹备：选址、招新、官宣，让分团剧场开演", "主线② 总选举：年度大活动（营业不佳会被取消）", "主线③ 金曲大赏：年度大活动", "主线④ 分担叶盛：把负担值压在安全线内"],
+    },
+    "2017": {
+      situation: "2017「本部新章」：双团开设、卫视联动、原创公演，总部舞台翻开新篇。",
+      mains: ["主线① 双团开设：SHY48 / CKG48 落地开业", "主线② 年度大活动", "主线③ 提升成员实力（全团特训）", "主线④ 分担叶盛（兼任分团时为主线④专注分团事务）"],
+    },
+    "2018": {
+      situation: "2018「星阵重列」：全团组阁之年，预备生制度与鹅厂选秀同年到来。",
+      mains: ["主线① 全团大重组（组阁；保留 XII 则为四步）", "主线② 预备生汇报公演", "主线③ 年度活动筹备", "主线④ 复刻《双面偶像》（复刻线）"],
+    },
+    "2019": {
+      situation: "2019「双岸」：选秀声势正盛，二次组阁与跨海筹建同年压顶。",
+      mains: ["主线① 二次组阁", "主线② 筹建 TEB48（复刻线拍板接手）", "主线③ 年度招新", "主线④ 限定团 / 借选秀余温布局外务"],
+    },
+    "2020": {
+      situation: "2020「共渡」：疫情停摆之年。剧场关门、收入减半，先活下来，再谈经营。",
+      mains: ["主线① 安置分团成员（去年保住分团时）", "主线② 防疫与返工", "主线③ 策划云公演", "主线④ 与日方和平分手（复刻线）"],
+    },
+    "2021": {
+      situation: "2021「春潮」：回暖之年。电商直播是新的增长曲线，疫苗接种是全年底线。",
+      mains: ["主线① 拓展电商领域（AW9 直播常态化）", "主线② 注射疫苗（全团两针）", "主线③ 备战海外选秀", "主线④ 年度活动筹备（邓森林）"],
+    },
+    "2022": {
+      situation: "2022「元宇宙」：线下全面恢复，十周年在即——概念与庆典，一年要立两件事。",
+      mains: ["主线① 打造「元宇宙」概念基础（三段投入）", "主线② 两大年度活动", "主线③ 十周年演唱会", "主线④ 《最佳拍档》第二季"],
+    },
+    "2023": {
+      situation: "2023「交棒」：开源节流之年。虚拟常态化的账要算平，成都与北京的旗子要重新立起来。",
+      mains: ["主线① 虚拟直播、公演的构建（三段投入）", "主线② 成都丝芭开幕（CGT48）", "主线③ 恢复旗号（CKG48 / BEJ48 重建建制）", "主线④ 两大年度活动"],
+    },
+    "2024": {
+      situation: "2024「焕新」：融资到位，董事会组建、虚拟剧场与综艺收官季同年推进。",
+      mains: ["主线① 董事会组建（推荐名单）", "主线② 元宇宙推进（猎星少女）", "主线③ 最佳拍档收官季", "主线④ 年度活动策划"],
+    },
+    "2025": {
+      situation: "2025「启航」：影视部停用之年，成员去留要安置妥当；粉丝平台与香港考察是新的方向。",
+      mains: ["主线① 影视部成员安置", "主线② 粉丝交互平台更新（塞纳河48）", "主线③ 香港总选与开分团考察"],
+    },
+    "2026": {
+      situation: "2026「革新征程」：临危受命。营业额大不如前，陶总的末位淘汰与 CGT48 的去留两座大山同时压来。",
+      mains: ["主线① 年度活动策划（总选举 + 金曲大赏）", "主线② 分担叶盛（负担值）", "主线③ 执行末位淘汰（陶莺机制）", "主线④ CGT48 重建（解散路线变更为安置前成员）"],
+    },
+    "2027": {
+      situation: "2027「大河新篇」：年度决策会议上阵营分明——王婧的扩张与陶莺的守成，你要选边。",
+      mains: ["主线① WHN48 年内落地（王婧派/平衡派；陶莺派为年度基调·守成）", "主线② 影视部焕新", "主线③ 提升团队实力", "主线④ 分担叶盛"],
+    },
+  },
+
+  /* 经营模式·事件概括（用户口径 2026-12-22 修订：不用截取模式——首条文本截断会
+     丢掉选项由来的上下文，玩家「看不到选项从哪来」。改为句级抽取式概括：
+     跨页取「开局句 + 决策相关句 + 收尾句」，只按整句取舍、不在句中截断；
+     决策由来（问询/请示/意见征求等）几乎总在尾句，收尾句恒保留。
+     另支持事件/场景挂 biz 字段（string 或 function(st)→string）手写概括，
+     覆盖自动抽取——重要主线事件可用。 */
+  BIZ_BRIEF_KEYS: /问你|询问|请示|汇报|征求|怎么办|如何是好|是否|要不要|希望你|请你|决定|拍板|表态|意见|看法|处置|怎么安排|怎样安排|建议|意向|主意/,
+
+  bizBriefText(pages) {
+    const paras = [];
+    for (const p of pages) {
+      if (!p || !p.t) continue;
+      const t = String(p.t).replace(/\s+/g, " ").trim();
+      if (t) paras.push(p.s ? p.s + "：" + t : t);
+    }
+    if (!paras.length) return "";
+    /* 逐段拆句（保留句末标点），整句为最小取舍单位 */
+    const sents = [];
+    for (const para of paras) {
+      const parts = para.split(/(?<=[。！？…”」』])\s*/).filter(s => s.trim());
+      sents.push(...parts);
+    }
+    if (sents.length <= 1) return sents[0] || "";
+    const setup = sents[0], ending = sents[sents.length - 1];
+    const mids = sents.slice(1, -1).filter(s => this.BIZ_BRIEF_KEYS.test(s)).slice(0, 2);
+    /* 组装：开局 → 决策相关 → 收尾；软预算 240 字，超预算只跳过中间句、收尾句恒保留 */
+    const out = [];
+    let len = 0;
+    for (const s of [setup, ...mids, ending]) {
+      if (out.indexOf(s) >= 0) continue;
+      if (s !== ending && out.length && len + s.length > 240) continue;
+      out.push(s); len += s.length;
+    }
+    return out.join("");
+  },
+
+  bizSummaryPage(pages) {
+    return { nar: true, t: "【简报】" + this.bizBriefText(pages) + "（详情从略）" };
   },
 
   /* ============================ 成员实力（pwr）============================
@@ -325,12 +454,17 @@ const Game = {
     return ["SII", "NII", "HII", "X"].filter(t => st.orig[t]).length;
   },
 
-  /* 【XII 编制口径·用户规则 2026-10-17】保留 XII（flags.xiiKept18）且仍有在册 XII 成员时，
-     XII 视同正常本部队伍：凡涉及本部队伍去向的点将/编制/安置/升格窗口与校验，
-     一律经 keptXiiInRoster / headTeams 动态拼入 XII，不得硬编码「本部四队」。 */
+  /* 【XII 编制口径·用户规则 2026-10-17 / 2026-12-22 扩充】XII 视同正常本部队伍的判定：
+     ① xiiKept18=false（2018 组阁取消编制）→ 恒不作为去向；
+     ② xiiKept18=true（保留编制）→ **恒作为去向**（空编亦可升格/安置/编制入队——
+        保留的是编制本身，不因成员暂时走空而消失，用户口径 2026-12-22）；
+     ③ 未决策期（2016~2018.1，旗标 undefined）→ XII 实存（有在册 XII 成员）即视同正常队伍
+        （XII 五期生自开局在册，此前旗标未定导致 2016/2017 升格窗缺 XII 去向，同日修复）。 */
   keptXiiInRoster(st) {
     st = st || this.st;
-    return !!st.flags.xiiKept18 && st.members.some(m => m.status === "active" && m.team === "XII");
+    if (st.flags.xiiKept18 === false) return false;
+    if (st.flags.xiiKept18 === true) return true;
+    return st.members.some(m => m.status === "active" && m.team === "XII");
   },
 
   /* 本部可作去向的队伍清单（XII 保留时含 XII；FT 是否可选由调用方按成立状态追加） */
@@ -399,6 +533,7 @@ const Game = {
     const st = {
       saveVersion: this.SAVE_VERSION,
       playerName: src.playerName,
+      mode: src.mode,   // 【经营模式】跨年携带（用户口径 2026-12-22；undefined=剧情模式，存档兼容）
       era: "2017",
       month: 1,
       ap: 4,
@@ -537,6 +672,7 @@ const Game = {
     const st = {
       saveVersion: this.SAVE_VERSION,
       playerName: src.playerName,
+      mode: src.mode,   // 【经营模式】跨年携带（用户口径 2026-12-22；undefined=剧情模式，存档兼容）
       era: "2027",
       month: 1,
       ap: 4,
@@ -1905,6 +2041,7 @@ const Game = {
     const st = {
       saveVersion: this.SAVE_VERSION,
       playerName: src.playerName,
+      mode: src.mode,   // 【经营模式】跨年携带（用户口径 2026-12-22；undefined=剧情模式，存档兼容）
       era: "2018",
       month: 1,
       ap: 4,
@@ -1981,6 +2118,7 @@ const Game = {
     const st = {
       saveVersion: this.SAVE_VERSION,
       playerName: src.playerName,
+      mode: src.mode,   // 【经营模式】跨年携带（用户口径 2026-12-22；undefined=剧情模式，存档兼容）
       era: "2019",
       month: 1,
       ap: 4,
@@ -2256,7 +2394,7 @@ const Game = {
      XII 是否保留仅由 2018 首次组阁的 xiiKept18 决定。 */
   reorg19Narrative(st) {
     st = st || this.st;
-    const xii = !!st.flags.xiiKept18 && st.members.some(m => m.status === "active" && m.team === "XII");
+    const xii = this.keptXiiInRoster(st);   // 统一口径（2026-12-22：保留编制时空编也视同保留）
     const ftList = st.members.filter(m => m.status === "active" && m.team === "FT");
     const ftAvg = ftList.length ? Math.round(ftList.reduce((a, m) => a + (m.pop || 0), 0) / ftList.length) : 0;
     if (xii && ftList.length) {
@@ -2289,7 +2427,7 @@ const Game = {
      idft = 移籍 IDFT 训练生池（status="idft"，羁绊-6）；分团移交成员上调本部享红利。 */
   applyReorg19(assign, captains) {
     const st = this.st, r = st.reorg19;
-    const keptXII = !!st.flags.xiiKept18 && st.members.some(m => m.status === "active" && m.team === "XII");
+    const keptXII = this.keptXiiInRoster(st);   // 统一口径（2026-12-22：保留编制时空编也视同保留）
     const ftKept = false;   // 史实：二次组阁恒定取消 Team FT（FT 不入编制目标，成员默认发配/IDFT）
     /* 孟波保旗（仅 giveup 线）：该分团旗号保留，至多 16 人留任为旗号预备生队伍（无剧场收入） */
     const flag19 = (st.decisions.branch19Keep === "giveup" && st.decisions.branchFlag19) ? st.decisions.branchFlag19 : null;
@@ -3132,6 +3270,7 @@ const Game = {
     const st = {
       saveVersion: this.SAVE_VERSION,
       playerName: src.playerName,
+      mode: src.mode,   // 【经营模式】跨年携带（用户口径 2026-12-22；undefined=剧情模式，存档兼容）
       era: "2020",
       month: 1,
       ap: 4,
@@ -3990,6 +4129,7 @@ const Game = {
     const st = {
       saveVersion: this.SAVE_VERSION,
       playerName: src.playerName,
+      mode: src.mode,   // 【经营模式】跨年携带（用户口径 2026-12-22；undefined=剧情模式，存档兼容）
       startStyle: src.startStyle,
       era: "2021",
       month: 1,
@@ -4074,6 +4214,7 @@ const Game = {
     const st = {
       saveVersion: this.SAVE_VERSION,
       playerName: src.playerName,
+      mode: src.mode,   // 【经营模式】跨年携带（用户口径 2026-12-22；undefined=剧情模式，存档兼容）
       startStyle: src.startStyle,
       era: "2022",
       month: 1,
@@ -4160,6 +4301,7 @@ const Game = {
     const st = {
       saveVersion: this.SAVE_VERSION,
       playerName: src.playerName,
+      mode: src.mode,   // 【经营模式】跨年携带（用户口径 2026-12-22；undefined=剧情模式，存档兼容）
       startStyle: src.startStyle,
       era: "2023",
       month: 1,
@@ -4252,6 +4394,7 @@ const Game = {
     const st = {
       saveVersion: this.SAVE_VERSION,
       playerName: src.playerName,
+      mode: src.mode,   // 【经营模式】跨年携带（用户口径 2026-12-22；undefined=剧情模式，存档兼容）
       startStyle: src.startStyle,
       era: "2024",
       month: 1,
@@ -4357,6 +4500,7 @@ const Game = {
     const st = {
       saveVersion: this.SAVE_VERSION,
       playerName: src.playerName,
+      mode: src.mode,   // 【经营模式】跨年携带（用户口径 2026-12-22；undefined=剧情模式，存档兼容）
       startStyle: src.startStyle,
       era: "2025",
       month: 1,
@@ -4472,6 +4616,7 @@ const Game = {
     const st = {
       saveVersion: this.SAVE_VERSION,
       playerName: src.playerName,
+      mode: src.mode,   // 【经营模式】跨年携带（用户口径 2026-12-22；undefined=剧情模式，存档兼容）
       startStyle: src.startStyle,
       era: "2026",
       month: 1,
@@ -6612,7 +6757,7 @@ const Game = {
   },
 
   /* 【2018 主线②】预备生汇报公演：月度事件回调——本部预备生表现优异者升格
-     （分团上调渠道已取消，用户口径 2026-12-04：分团预备生走 brprepUp 半年升格） */
+     （分团上调渠道已取消，用户口径 2026-12-04：分团预备生走 brprepUp 8 个月制升格） */
   promotePrep18(id, team) {
     const st = this.st;
     const m = st.members.find(x => x.id === id);
@@ -6653,7 +6798,7 @@ const Game = {
   },
 
   /* 【2018 主线②】预备生汇报公演候选：仅本部 PREP——分团上调渠道取消（用户口径 2026-12-04：
-     分团预备生升格由全线通用「分团预备生升格安排」brprepUp 承载，满 6 个月口径）。
+     分团预备生升格由全线通用「分团预备生升格安排」brprepUp 承载，满 8 个月口径）。
      本年度组阁中刚被降格/发配的成员不列入（isPrepDownThisYear）；
      升格禁令期内（promoBanUntil，处罚类下放/移籍口径）同样不列入——
      【2026-XX 接线补全】事件类下放曾漏拦：熊素君 2022-07 下放，次月即被公演升回
@@ -7132,16 +7277,16 @@ const Game = {
   },
 
   /* 【全线通用·分团预备生升格（用户口径 2026-XX 批次）】
-     加入满 6 个月、非升格禁令期、仍为分团预备生的成员（期间被总部预备生公演升格者
+     加入满 8 个月、非升格禁令期、仍为分团预备生的成员（期间被总部预备生公演升格者
      已不在预备生层，自然不计入）→ 由玩家逐一安排进当前分团的建制队伍：
      · 不能上调本部、不能跨分团（只能在当前分团已建制的队伍中选取）；
      · 可不升格继续留任预备生（窗内默认留任，确认不需点选）；
      · 目标队加入后不得超过 20 人（不计兼任成员；超限默认留任预备生）。
      数值口径（Agent 拟定可调）：升格者人气+2 羁绊+1；当年有升格 → 全团士气+1。 */
-  BRPREP_MIN_MONTHS: 6,
+  BRPREP_MIN_MONTHS: 8,   // 预备生升格在团满 8 个月（用户口径 2026-12-22，原 6；分团/本部两池共用）
   BRPREP_CAP: 23,
 
-  /* 升格池：分团预备生层（branchLabel=预备生）+ 所在分团有建制表 + 非禁令 + 满 6 个月
+  /* 升格池：分团预备生层（branchLabel=预备生）+ 所在分团有建制表 + 非禁令 + 满 8 个月
      （since 缺失的旧档老卡按 Infinity 计＝视为满期） */
   brprepUpPool(st) {
     st = st || this.st;
@@ -7170,10 +7315,10 @@ const Game = {
     return this.brprepUpPool(st);
   },
 
-  /* 【本部预备生半年升格（用户口径 2026-12-04，全线持续）】与预备生汇报公演（每年至多
-     6 人）和游学升格**共存**——半年制承载日常升格：入团满 6 个月、非升格禁令、仍为本部
+  /* 【本部预备生 8 个月制升格（用户口径 2026-12-04，2026-12-22 时长改 8 个月，全线持续）】与预备生汇报公演（每年至多
+     6 人）和游学升格**共存**——8 个月制承载日常升格：入团满 8 个月、非升格禁令、仍为本部
      PREP → 逐人安排进本部各队（headTeams，XII 保留时含 XII；每队不超 BRPREP_CAP 23 人）。
-     【豁免（用户口径 2026-12-04）】SNH48 二十三期生与 22 期应籽言不走半年升格——
+     【豁免（用户口径 2026-12-04）】SNH48 二十三期生与 22 期应籽言不走 8 个月制升格——
      她们的升格由 2026·2 月专门点将事件承载（p23Promote/promoteTeams23）。 */
   hqPrepUpPool(st) {
     st = st || this.st;
@@ -7219,7 +7364,7 @@ const Game = {
       const t = want[m.id];
       if (!t) continue;
       m.status = "active"; m.team = t;
-      m.note = (m.note ? m.note + ";" : "") + st.era + "-" + st.month + " 本部预备生半年升格入队（Team " + t + "）";
+      m.note = (m.note ? m.note + ";" : "") + st.era + "-" + st.month + " 本部预备生 8 个月制升格入队（Team " + t + "）";
       m.pop = this.clamp((m.pop || 0) + 2, 1, 100);
       m.bond = this.clamp((m.bond || 0) + 1, 1, 100);
       up.push(m.name + " → Team " + t);
@@ -7230,7 +7375,7 @@ const Game = {
       return { text: "全部留任预备生——本次未安排升格（不消耗行动点）。" + (skipped.length ? "\n超限默认留任：" + skipped.join("、") + "。" : ""), tone: "normal", noAP: true };
     }
     st.morale = this.clamp(st.morale + 1, 0, 100);
-    this.addLog(st, st.month, "本部预备生半年升格：" + up.join("、") + "。" + (skipped.length ? "（超限默认留任：" + skipped.join("、") + "）" : ""), "good");
+    this.addLog(st, st.month, "本部预备生升格（8 个月制）：" + up.join("、") + "。" + (skipped.length ? "（超限默认留任：" + skipped.join("、") + "）" : ""), "good");
     this.save();
     return { text: "★本部预备生升格落地：\n" + up.join("\n")
       + (skipped.length ? "\n超限默认留任：" + skipped.join("、") + "。" : "")
@@ -7407,11 +7552,14 @@ const Game = {
   },
 
   /* 【2016 团建链·用户口径】本部队伍按磨合度升序（在册≥1人；exclude 排除项，
-     如 2 月观察轮排除 Team NII——NII 留给 3 月固定团建） */
+     如 2 月观察轮排除 Team NII——NII 留给 3 月固定团建）。
+     【口径注记 2026-12-22】团建链按设计四队轮值（2月观察+3月NII+4~6月各一队=5 支），
+     不走 headTeams——XII 不入团建轮值（keptXiiInRoster 语义扩充后须显式固定，防止
+     未决策期/保留编制时 XII 被卷入轮值挤爆 3~6 月档期）。 */
   chemRankedHQ(st, exclude) {
     st = st || this.st;
     exclude = exclude || [];
-    return this.headTeams(st)
+    return ["SII", "NII", "HII", "X"]
       .filter(t => exclude.indexOf(t) < 0 && this.teamRoster(st, t).length > 0)
       .map(t => {
         if (st.chem[t] == null) { st.chem[t] = this.calcChem(st, t); st.chemStable[t] = st.chemStable[t] || 0; }
@@ -10190,7 +10338,7 @@ const Game = {
     st.flags.monthStarted = st.month;
 
     const steps = [];
-    st.ap = 4;
+    st.ap = this.apPerMonth(st);   // 剧情模式 4 / 经营模式 5（BIZ.AP_PER_MONTH）
 
     // ⓪” 旧存档追补（时序 bug 修复 2026-10-27）：修复前官宣/开业当月的分团直落/
     //    新期生批次整批漏建（2016 王馨悦/胡怡莹/周倩玉、2017 SHY48 二期生等）。
@@ -11627,7 +11775,7 @@ const Game = {
         desc: "逐队拍板大歌 16 人站位与五个 unit（每队 1 行动点）：已拍板 " + doneN + "/" + stageTeamsAvail.length + " 队",
       });
     }
-    /* 【全线通用·分团预备生升格（用户口径 2026-XX 批次）】入分团满 6 个月、非升格禁令、
+    /* 【全线通用·分团预备生升格（用户口径 2026-XX 批次；2026-12-22 时长改 8 个月）】入分团满 8 个月、非升格禁令、
        仍为分团预备生且所在分团有在册建制队 → 行动开窗（不耗 AP），逐人定队
        （默认留任，只需点击需升格的成员；不能上调，目标队不超 23 人不计兼任）。 */
     {
@@ -11640,13 +11788,13 @@ const Game = {
         });
       }
     }
-    /* 【本部预备生半年升格（用户口径 2026-12-04，全线持续）】与汇报公演/游学升格共存，
+    /* 【本部预备生 8 个月制升格（用户口径 2026-12-04，2026-12-22 时长改 8 个月，全线持续）】与汇报公演/游学升格共存，
        承载日常升格；二十三期生与应籽言豁免（专门点将事件承载）。 */
     {
       const hqPool = this.hqPrepUpPool(st);
       if (hqPool.length) {
         acts.push({
-          id: "hqprepUp", name: "本部预备生升格安排（半年制）",
+          id: "hqprepUp", name: "本部预备生升格安排（8 个月制）",
           desc: "入团满 " + this.BRPREP_MIN_MONTHS + " 个月且仍为本部预备生的成员，逐人安排进本部各队（与汇报公演/游学升格并存；二十三期生与应籽言走专门点将事件，不在其列）：待安排 " + hqPool.length + " 人",
         });
       }
@@ -12381,7 +12529,7 @@ const Game = {
         break;
       }
       case "hqprepUp": {
-        /* 【2016/2017·本部预备生半年升格（用户口径 2026-12-04）】开窗（不耗 AP）→
+        /* 【2016/2017·本部预备生 8 个月制升格（用户口径 2026-12-04）】开窗（不耗 AP）→
            applyHqPrepUp 落地（尾部统一耗 1 AP；无实际升格时提前返回豁免扣点）。 */
         if (!this.hqPrepUpPool(st).length) return { text: "当前没有满足条件的本部预备生。", tone: "blocked" };
         if (!payload || Object.keys(payload).length === 0) return { text: "", tone: "hqprepPick" };
@@ -12726,23 +12874,24 @@ const Game = {
 
   /* 二十三期预备生升格（2026 年 2 月专门点将事件）：assign = { [memberId]: "SII"|"NII"|"HII"|"X" }。
      【池口径（用户口径 2026-12-04）】仅**仍是预备生**的二十三期生 + 22 期应籽言
-     （已走半年制升格者自然出池；排除 CGT48 移籍预备生——她们走 5 月联动升格）。
-     无剩余候选时事件空转收官（半年制已承载全部升格）。 */
+     （已走 8 个月制升格者自然出池；排除 CGT48 移籍预备生——她们走 5 月联动升格）。
+     无剩余候选时事件空转收官（8 个月制已承载全部升格）。 */
   promoteTeams23(assign) {
     const st = this.st;
     const targets = st.members.filter(m => m.team === "PREP" && m.status === "active"
       && (m.gen === "二十三期生" || m.name === "应籽言"));
     if (!targets.length) {
       st.flags.p23Promoted = true;
-      this.addLog(st, st.month, "二十三期升格考核：候选均已由半年制升格入队——考核空转收官。", "normal");
+      this.addLog(st, st.month, "二十三期升格考核：候选均已由 8 个月制升格入队——考核空转收官。", "normal");
       return { text: "二十三期生已全部升格入队——考核空转，旗标 p23Promoted 照常登记。", tone: "normal" };
     }
-    const TEAM = ["SII", "NII", "HII", "X"];
+    const TEAM = this.headTeams(st);   // XII 保留时含 XII（用户口径 2026-12-22：不得硬编码本部四队）
+    const by = {};
+    for (const t of TEAM) by[t] = [];
     for (const m of targets) {
       const t = assign ? assign[m.id] : null;
-      if (!t || TEAM.indexOf(t) < 0) return { text: "还有成员未分配队伍（SII / NII / HII / X）。" };
+      if (!t || TEAM.indexOf(t) < 0) return { text: "还有成员未分配队伍（" + TEAM.map(x => "Team " + x).join(" / ") + "）。" };
     }
-    const by = { SII: [], NII: [], HII: [], X: [] };
     for (const m of targets) {
       m.team = assign[m.id];
       m.pop = this.clamp(m.pop + 3, 0, 100);
@@ -12750,26 +12899,26 @@ const Game = {
       by[m.team].push(m.name);
     }
     st.flags.p23Promoted = true;
-    const text = "二十三期升格名单公布——Team SII：" + by.SII.join("、") + "；Team NII：" + by.NII.join("、") +
-      "；Team HII：" + by.HII.join("、") + "；Team X：" + by.X.join("、") +
+    const text = "二十三期升格名单公布——" + TEAM.map(t => "Team " + t + "：" + by[t].join("、")).join("；") +
       "（22 期应籽言一并转正）。预备生池还留着后来的孩子们——五月，又会有新的一页。（人气+3 羁绊+3）";
     this.addLog(st, st.month, text, "main");
     this.save();
     return { text: text, tone: "main" };
   },
 
-  /* 【解散路线】CGT48 移籍预备生升格：assign = { [memberId]: "SII"|"NII"|"HII"|"X" }。
+  /* 【解散路线】CGT48 移籍预备生升格：assign = { [memberId]: 本部队名（headTeams） }。
      升格后转入对应正式队伍，人气+4 羁绊+4；gen 改为「CGT48移籍·升格」（升格事件不再触发）。 */
   promoteCgt(assign) {
     const st = this.st;
     const targets = st.members.filter(m => m.gen === "CGT48移籍" && m.team === "PREP" && m.status === "active");
     if (!targets.length) return { text: "当前没有待升格的移籍预备生。", tone: "blocked" };
-    const TEAM = ["SII", "NII", "HII", "X"];
+    const TEAM = this.headTeams(st);   // XII 保留时含 XII（用户口径 2026-12-22：不得硬编码本部四队）
+    const by = {};
+    for (const t of TEAM) by[t] = [];
     for (const m of targets) {
       const t = assign ? assign[m.id] : null;
-      if (!t || TEAM.indexOf(t) < 0) return { text: "还有成员未分配队伍（SII / NII / HII / X）。" };
+      if (!t || TEAM.indexOf(t) < 0) return { text: "还有成员未分配队伍（" + TEAM.map(x => "Team " + x).join(" / ") + "）。" };
     }
-    const by = { SII: [], NII: [], HII: [], X: [] };
     for (const m of targets) {
       m.team = assign[m.id];
       m.gen = "CGT48移籍·升格";
@@ -12778,8 +12927,7 @@ const Game = {
       by[m.team].push(m.name);
     }
     st.flags.cgtPromoted = true;
-    const text = "升格名单公布——Team SII：" + by.SII.join("、") + "；Team NII：" + by.NII.join("、") +
-      "；Team HII：" + by.HII.join("、") + "；Team X：" + by.X.join("、") +
+    const text = "升格名单公布——" + TEAM.map(t => "Team " + t + "：" + by[t].join("、")).join("；") +
       "。从今天起，她们的介绍里不再有「前CGT48」三个字。（人气+4 羁绊+4）";
     this.addLog(st, st.month, text, "main");
     this.save();
@@ -13125,9 +13273,16 @@ const Game = {
     const jpCost = this.jpModeOn(st) ? this.JP_MODE_COST : 0;
     const rawExpense = salary + top7 + branchCost + fixed - wageWaive + jpCost + dormCost;
     /* 2020 疫情年：1~3 月公司半速运转，支出减半 */
-    const expense = Math.round(st.era === "2020" && st.month <= 3 ? rawExpense * 0.5 : rawExpense);
+    let expense = Math.round(st.era === "2020" && st.month <= 3 ? rawExpense * 0.5 : rawExpense);
+    /* 【经营模式（用户口径 2026-12-22）】难度特则：收入×0.92 / 支出×1.12（BIZ，数值可调）；
+       疫情减半等既有特则先算，经营模式乘区叠加在后。 */
+    let incomeOut = income;
+    if (st.mode === "biz") {
+      incomeOut = Math.round(income * this.BIZ.INCOME_RATE);
+      expense = Math.round(expense * this.BIZ.EXPENSE_RATE);
+    }
     return {
-      income, expense, net: income - expense,
+      income: incomeOut, expense, net: incomeOut - expense,
       detail: { salary, top7, top7Count: t7.n, branchCost, fixed, hqCount, brCount, wageWaive, jpCost, dormCost, live: liveShow, liveCount },
     };
   },
@@ -13521,10 +13676,21 @@ const Game = {
        （v0.10 修复：此前随机事件一旦命中会因 pages 为 undefined 而报错——历代月度表
          恰好覆盖了全部月份，所以从未触发过这个潜伏 bug） */
     const pages = typeof ev.pages === "function" ? ev.pages(st) : (ev.pages || [{ nar: true, t: ev.text || "" }]);
+    /* 【经营模式（用户口径 2026-12-22，同日修订）】事件详情概括化：多页剧情压成单页
+       句级概括简报（跨页抽取开局/决策相关/收尾整句，不句中截断；选项/结算/gate/
+       pickMode 全部照常）；事件可挂 biz 字段（string/function(st)→string）手写概括
+       覆盖抽取；单页事件本身已概括不动。 */
+    let shownPages = pages.map(p => ({ ...p, t: this.fmt(p.t) }));
+    if (st && st.mode === "biz" && shownPages.length > 1) {
+      if (ev.biz != null) {
+        const bt = typeof ev.biz === "function" ? ev.biz(st) : ev.biz;
+        shownPages = [{ nar: true, t: "【简报】" + this.fmt(String(bt)) + "（详情从略）" }];
+      } else shownPages = [this.bizSummaryPage(shownPages)];
+    }
     return {
       type: "vn", title: typeof ev.title === "function" ? ev.title(st) : ev.title,
-      pages: pages.map(p => ({ ...p, t: this.fmt(p.t) })),
-      after: (ev.after || []).map(p => ({ ...p, t: this.fmt(p.t) })),   // 选项结算后追加的公共剧情
+      pages: shownPages,
+      after: st && st.mode === "biz" ? [] : (ev.after || []).map(p => ({ ...p, t: this.fmt(p.t) })),   // 选项结算后追加的公共剧情（经营模式省略）
       /* 【来电模拟（2026-XX）】ev.call 配置时事件改为来电界面呈现：
          mode phone=手机通话 / wechat=微信视频通话；caller 来电者；sub 来电说明；
          complaint 累计拒接≥COMPLAIN_AT 次后接通时的抱怨台词；
@@ -15816,7 +15982,7 @@ const Game = {
   advanceMonth() {
     const st = this.st;
     st.month += 1;
-    st.ap = 4;
+    st.ap = this.apPerMonth(st);   // 剧情模式 4 / 经营模式 5（BIZ.AP_PER_MONTH）
     this.save();
   },
 
