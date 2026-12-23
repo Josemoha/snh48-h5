@@ -449,7 +449,10 @@ const UI = {
               this.showReorg20Picker();
               return;
             }
-            const resultText = ch.run();
+            let resultText = ch.run();
+            /* 【防御（2026-12-23）】effect 若返回结算对象 {text,tone}，归一化取 text——
+               引擎 run 包装器已归一化，此处对未经 buildEventStep 构造的直连 step 兜底 */
+            if (resultText && typeof resultText === "object" && typeof resultText.text === "string") resultText = resultText.text;
             // 选择结果作为一段旁白接着播放（再接事件 after 公共剧情），播完再结束本事件
             Game.logTermChoice(step.title, ch.label);   // 总结任期：抉择记录（事件名 + 所选项）
             this.closeModal();
@@ -852,7 +855,9 @@ const UI = {
           e.stopPropagation();
           if (ch.tag) Game.recordDecision(ch.tag, ch.value !== undefined ? ch.value : ch.id);
           Game.logTermChoice(label, ch.label);
-          const rt = ch.apply(st);
+          let rt = ch.apply(st);
+          /* 【防御（2026-12-23）】apply 返回结算对象 {text,tone} 时归一化取 text */
+          if (rt && typeof rt === "object" && typeof rt.text === "string") rt = rt.text;
           this.closeModal();
           if (rt) this.toast(rt);
           runRound(i + 1);
@@ -1502,7 +1507,9 @@ const UI = {
             e.stopPropagation();
             if (ch.tag) Game.recordDecision(ch.tag, ch.value !== undefined ? ch.value : ch.id);
             Game.logTermChoice(label, ch.label);
-            const rt = ch.apply(Game.st);
+            let rt = ch.apply(Game.st);
+            /* 【防御（2026-12-23）】apply 返回结算对象 {text,tone} 时归一化取 text */
+            if (rt && typeof rt === "object" && typeof rt.text === "string") rt = rt.text;
             Game.logChoice(rt);
             finishBiz();
             if (rt) this.toast(rt);
@@ -1592,7 +1599,9 @@ const UI = {
           e.stopPropagation();
           if (ch.tag) Game.recordDecision(ch.tag, ch.value !== undefined ? ch.value : ch.id);   // 决策标签登记
           Game.logTermChoice(typeof scene.label === "function" ? scene.label(st) : scene.label, ch.label);   // 总结任期：抉择记录
-          const rt = ch.apply(Game.st);   // 选项效果落地
+          let rt = ch.apply(Game.st);   // 选项效果落地
+          /* 【防御（2026-12-23）】apply 返回结算对象 {text,tone} 时归一化取 text */
+          if (rt && typeof rt === "object" && typeof rt.text === "string") rt = rt.text;
           Game.logChoice(rt);             // 结算文本记入当月日志
           queue = [{ nar: true, t: rt }, ...after];
           idx = 0;

@@ -13715,7 +13715,17 @@ const Game = {
         gate: c.gate ? c.gate(st) : true,
         tag: c.tag, value: c.value,          // 决策标签透传给 UI
         pickMode: c.pickMode,                // 特殊交互模式（如 sii5：Team SII 五人选将）
-        run: () => { if (c.tag) this.recordDecision(c.tag, c.value !== undefined ? c.value : c.tag); return c.effect(this.st); },
+        run: () => {
+          if (c.tag) this.recordDecision(c.tag, c.value !== undefined ? c.value : c.tag);
+          const r = c.effect(this.st);
+          /* 【接线归一化（2026-12-23 修复，用户报告 26 年月末事件重播 bug）】
+             事件 effect 允许两种返回形态：字符串（老事件自取 .text，如 formUnit19 接线）
+             或结算对象 {text, tone}（sxzxy25b/25c/liuTape/liuZy/why26/lrx26/sxzxy25 等新系列
+             直接返回 Settle 结果）。对象若不归一化，UI 结果页 Game.fmt(对象) 抛错——模态已关、
+             月末链在 close 之后断裂，玩家再按过月 → endMonth 从头重跑 → 当月其他事件重播。
+             此处统一归一化为文本（唯一咽喉点，新老接线两形态通吃）。 */
+          return (r && typeof r === "object" && typeof r.text === "string") ? r.text : r;
+        },
       })) : null,
     };
   },
