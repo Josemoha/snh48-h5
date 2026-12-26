@@ -1589,3 +1589,160 @@ STORY.filmEvent = {
   gate: st => !st.flags["filmInv" + st.era],
   pages: st => Game.filmAugustPages(st),
 };
+
+/* ========================================================================
+   【2016.5 追加·用户口径 2026-12-26】Team NII 原创公演策划会《专属派对》（m5_orignii16）
+   ----------------------------------------------------------------------------
+   【承载说明】与 m5_origsii16（SII《心的旅程》）/ m7_origx16（X《梦想的旗帜》）同构：
+   原创路线专属，事件立项则该套在 2016.5（总选前）承载，价格与结算口径不变
+   （复用 STORY.scenes17.applyOrig 同构结算：资金-80/60、训练度+6、士气+3、热度+3、
+   st.orig.NII 置位）；事件**暂缓（未立项）则 2017 原创主线⑥仍含 Team NII**，
+   走原主线立项《专属派对》；2016 已立项则 2017 主线改排《以爱之名》
+   （scenes17.origTitle17 动态分口，用户口径 2026-12-26）。
+   【复刻路线】本事件不触发（gate 限 jpMode≠replicate）。
+   【决策 tag】orig_NII：value "专属派对"（策划）/ "defer"（暂缓——年内不再立项，
+   2017 原创主线⑥仍含 Team NII，走原主线立项《专属派对》）。
+   【挂载位】unshift 至 monthly[5]（SII《心的旅程》策划会之后同月触发——链序 SII→NII）。
+   【结算复用与幂等】applyOrig 不读 decisions（同源陷阱①自查通过）；gate 幂等
+   !st.orig.NII；旧档无 st.orig 字段时 gate 亦放行、effect 内先补建 orig 槽位。
+   ======================================================================== */
+STORY.monthly[5].unshift({
+  id: "m5_orignii16",
+  title: "5月 · Team NII 原创公演策划会",
+  gate: st => (!st.orig || !st.orig.NII)
+    && ((st.decisions && st.decisions.jpMode) || st.jpMode) !== "replicate"
+    && !!st.members.find(m => m.team === "NII" && (m.status === "active" || m.status === "branch" || m.status === "idft")),
+  pages: st => {
+    const A = STORY.adv(st);   // 5 月尚未分家——A 为山本学；6 月「下一站」后 STORY.adv 替换规则兜底
+    return [
+      { s: "叶盛", cls: "speaker-yesheng", t: "（把一叠粉丝来信放在企划案旁边）总监，企划部给 Team NII 排的原创公演方案出来了——题名《专属派对》。写给粉丝、也写给彼此的歌，一整台都是我们自己的旋律。" },
+      { s: "王子杰", cls: "speaker-wangzj", t: "（翻到曲目页）粉丝把这条河当自己家，孩子们就该请他们来赴一场只属于这里的派对。词曲、编舞、服装、舞美——一队一套，八十万起步，这钱花在根上。" },
+      { nar: true, t: A.s === "陶莺"
+        ? "陶莺把预算表附在了方案后面：总选举在即，这笔钱花下去，Team NII 下半年就有一台完全属于自己的公演。"
+        : "山本学在旁记下了这笔预算——授权体系之外的第一台原创公演，东京也在看着。" },
+      { s: A.s, cls: A.cls, t: A.s === "陶莺" ? "总监，立项要趁总选举的热度没散——现在定下来，首演就能接在秋天。这一笔，您签字就动。" : "总监，首演排在今年秋天最合适。这一笔，您签字就动。" },
+    ];
+  },
+  choices: [
+    { label: "立项：《专属派对》——Team NII 首套原创公演", hint: "资金-80万（源头计划曲库支援则-60万）训练度+6 士气+3 热度+3（价格同 2017 主线⑥口径）",
+      tag: "orig_NII", value: "专属派对",
+      effect: st => {
+        if (!st.orig) st.orig = { SII: false, NII: false, HII: false, X: false };   // 旧档兼容
+        const res = STORY.scenes17.applyOrig(st, "NII", "专属派对");   // 同主线结算（价格/收益/orig.NII 置位）
+        Game.addLog(st, st.month, "Team NII 原创公演《专属派对》立项制作（2016.5 策划会，价格同主线口径）。", "main");
+        return "立项当天，排练室的白板就换上了新曲单。孩子们把粉丝的来信一封一封读进歌里——下课后没人离开教室。\n\n" + res;
+      } },
+    { label: "暂缓——先把双团筹备办稳，年内不再立项", hint: "无支出；《专属派对》顺延——2017 原创主线⑥仍含 Team NII（走原主线价格立项）",
+      tag: "orig_NII", value: "defer",
+      effect: st => {
+        Game.addLog(st, st.month, "Team NII 原创公演《专属派对》暂缓（年内不再立项；2017 原创主线⑥承接立项）。", "normal");
+        return "企划案被你合上，放回了文件架第一层。王子杰没有多说，只在临走时留了一句：「派对随时能办，重要的是人齐——但别让它等太久。」\n\n《专属派对》的小样收进了柜子。哪天取出来，是以后的事了。";
+      } },
+  ],
+});
+
+/* ========================================================================
+   【2016.5 追加·用户口径 2026-12-26】Team SII 原创公演策划会《心的旅程》（m5_origsii16）
+   ----------------------------------------------------------------------------
+   【承载说明】与 m7_origx16（2016.7 Team X《梦想的旗帜》）同构：原创路线专属，
+   事件立项则该套整体在 2016.5（总选前）承载，价格与结算口径不变
+   （复用 STORY.scenes17.applyOrig 同构结算：资金-80/60、训练度+6、士气+3、热度+3、
+   st.orig.SII 置位）；事件**暂缓（未立项）则 2017 原创主线⑥仍含 Team SII**，
+   走原主线立项（engine.origTeamsLeft 按 st.orig.SII 自然排除，用户口径 2026-12-26）。
+   【复刻路线】本事件不触发（gate 限 jpMode≠replicate——复刻线 SII 的 2017 套
+   为复刻公演，不受本事件影响）。
+   【决策 tag】orig_SII：value "心的旅程"（策划）/ "defer"（暂缓——年内不再立项，
+   2017 原创主线⑥仍含 Team SII，走原主线立项）。
+   【挂载位】unshift 至 monthly[5] 链首。
+   【结算复用与幂等】applyOrig 不读 decisions（同源陷阱①自查通过：tag 登记与
+   st.orig.SII 置位无短路）；gate 幂等 !st.orig.SII；旧档无 st.orig 字段时 gate
+   亦放行、effect 内先补建 orig 槽位（存档兼容）。
+   ======================================================================== */
+STORY.monthly[5].unshift({
+  id: "m5_origsii16",
+  title: "5月 · Team SII 原创公演策划会",
+  gate: st => (!st.orig || !st.orig.SII)
+    && ((st.decisions && st.decisions.jpMode) || st.jpMode) !== "replicate"
+    && !!st.members.find(m => m.team === "SII" && (m.status === "active" || m.status === "branch" || m.status === "idft")),
+  pages: st => {
+    const A = STORY.adv(st);   // 5 月尚未分家——A 为山本学；6 月「下一站」后 STORY.adv 替换规则兜底
+    return [
+      { s: "叶盛", cls: "speaker-yesheng", t: "（把一沓小样样带排在长桌上）总监，企划部给 Team SII 排的原创公演方案出来了——题名《心的旅程》。把这一路巡演的故事写成了歌，一整台都是我们自己的旋律。" },
+      { s: "王子杰", cls: "speaker-wangzj", t: "（戴上耳机听完小样，摘下来想了想）巡演路上唱出来的歌，最不容易假。词曲、编舞、服装、舞美——一队一套，八十万起步，这钱花在根上。" },
+      { nar: true, t: A.s === "陶莺"
+        ? "陶莺把预算表附在了方案后面：总选举在即，这笔钱花下去，Team SII 下半年就有一台完全属于自己的公演。"
+        : "山本学在旁记下了这笔预算——授权体系之外的第一台原创公演，东京也在看着。" },
+      { s: A.s, cls: A.cls, t: A.s === "陶莺" ? "总监，立项要趁总选举的热度没散——现在定下来，首演就能接在秋天。这一笔，您签字就动。" : "总监，首演排在今年秋天最合适。这一笔，您签字就动。" },
+    ];
+  },
+  choices: [
+    { label: "立项：《心的旅程》——Team SII 首套原创公演", hint: "资金-80万（源头计划曲库支援则-60万）训练度+6 士气+3 热度+3（价格同 2017 主线⑥口径）",
+      tag: "orig_SII", value: "心的旅程",
+      effect: st => {
+        if (!st.orig) st.orig = { SII: false, NII: false, HII: false, X: false };   // 旧档兼容
+        const res = STORY.scenes17.applyOrig(st, "SII", "心的旅程");   // 同主线结算（价格/收益/orig.SII 置位）
+        Game.addLog(st, st.month, "Team SII 原创公演《心的旅程》立项制作（2016.5 策划会，价格同主线口径）。", "main");
+        return "立项当天，排练室的白板就换上了新曲单。孩子们把自己唱过的城市、见过的夜路一节一节谱进歌里——下课后没人离开教室。\n\n" + res;
+      } },
+    { label: "暂缓——先把双团筹备办稳，年内不再立项", hint: "无支出；《心的旅程》顺延——2017 原创主线⑥仍含 Team SII（走原主线价格立项）",
+      tag: "orig_SII", value: "defer",
+      effect: st => {
+        Game.addLog(st, st.month, "Team SII 原创公演《心的旅程》暂缓（年内不再立项；2017 原创主线⑥承接立项）。", "normal");
+        return "企划案被你合上，放回了文件架第一层。王子杰没有多说，只在临走时留了一句：「歌是从路上长出来的，不会跑——但别让它等太久。」\n\n《心的旅程》的小样收进了柜子。哪天取出来，是以后的事了。";
+      } },
+  ],
+});
+
+/* ========================================================================
+   【2016.7 追加·用户口径 2026-12-26】Team X 原创公演策划会（m7_origx16）
+   ----------------------------------------------------------------------------
+   【承载说明】2017 原创路线主线⑥原含 Team X 一套（80 万/套，曲库支援 60 万）——
+   本事件立项则该套整体前移至 2016.7（总选前）承载，价格与结算口径不变
+   （复用 STORY.scenes17.applyOrig 同构结算：资金-80/60、训练度+6、士气+3、热度+3、
+   st.orig.X 置位）；本事件**暂缓（未立项）则 2017 原创主线⑥仍含 Team X**，
+   走原主线立项（engine.origTeamsLeft 按 st.orig.X 自然排除，用户口径 2026-12-26 修订）。
+   【复刻路线】本事件不触发（gate 限 jpMode≠replicate——复刻线 Team X 的 2017 套
+   为复刻《偶像的黎明》，不受本前移影响）；STAGE_REAL 的 2016·X 双配置按路线分流：
+   复刻线《逆流而上》（恒生效）/ 原创线《梦想的旗帜》（仅立项后生效，cond 条件配置）。
+   【决策 tag】orig_X：value "梦想的旗帜"（策划）/ "defer"（暂缓——年内不再立项，
+   2017 原创主线⑥仍含 Team X，走原主线立项）。
+   【挂载位】unshift 至 monthly[7] 链首——7 月初策划会先于 7月30日总选举（用户口径：
+   总选前）。
+   【结算复用与幂等】applyOrig 不读 decisions（同源陷阱①自查通过：tag 登记与
+   st.orig.X 置位无短路）；gate 幂等 !st.orig.X；旧档无 st.orig 字段时 gate 亦放行、
+   effect 内先补建 orig 槽位（存档兼容）。
+   ======================================================================== */
+STORY.monthly[7].unshift({
+  id: "m7_origx16",
+  title: "7月 · Team X 原创公演策划会",
+  gate: st => (!st.orig || !st.orig.X)
+    && ((st.decisions && st.decisions.jpMode) || st.jpMode) !== "replicate"
+    && !!st.members.find(m => m.team === "X" && (m.status === "active" || m.status === "branch" || m.status === "idft")),
+  pages: st => {
+    const A = STORY.adv(st);   // 原创路线 6 月已分家——日方事务由陶莺接手（STORY.adv 替换规则）
+    return [
+      { s: "叶盛", cls: "speaker-yesheng", t: "（把一份企划案放到长桌中央）总监，Team X 的原创公演，企划部把方案排出来了——题名《梦想的旗帜》。五首 unit 曲，从梦到人鱼，整台的歌都是我们自己写的。" },
+      { s: "王子杰", cls: "speaker-wangzj", t: "（翻到曲目页，看了很久）孩子们自己的歌，就该有自己的舞台。词曲、编舞、服装、舞美——一队一套，八十万起步，这钱花在根上。" },
+      { nar: true, t: A.s === "陶莺"
+        ? "陶莺把预算表附在了企划案后面：总选举在即，这笔钱花下去，Team X 下半年就有一台完全属于自己的公演。"
+        : "山本学在旁记下了这笔预算——授权体系之外的第一台原创公演，东京也在看着。" },
+      { s: A.s, cls: A.cls, t: A.s === "陶莺" ? "总监，立项要趁总选举的热度没散——现在定下来，首演就能接在秋天。这一笔，您签字就动。" : "总监，首演排在今年秋天最合适。这一笔，您签字就动。" },
+    ];
+  },
+  choices: [
+    { label: "立项：《梦想的旗帜》——Team X 首套原创公演", hint: "资金-80万（源头计划曲库支援则-60万）训练度+6 士气+3 热度+3（价格同 2017 主线⑥口径）",
+      tag: "orig_X", value: "梦想的旗帜",
+      effect: st => {
+        if (!st.orig) st.orig = { SII: false, NII: false, HII: false, X: false };   // 旧档兼容
+        const res = STORY.scenes17.applyOrig(st, "X", "梦想的旗帜");   // 同主线结算（价格/收益/orig.X 置位）
+        Game.addLog(st, st.month, "Team X 原创公演《梦想的旗帜》立项制作（2016.7 策划会，价格同主线口径）。", "main");
+        return "立项当天，排练室的白板就换上了新曲单——《梦》打头，《人鱼》收尾。孩子们第一次拿到只属于自己的歌，下课后没人离开教室。\n\n" + res;
+      } },
+    { label: "暂缓——先把双团筹备办稳，年内不再立项", hint: "无支出；《梦想的旗帜》顺延——2017 原创主线⑥仍含 Team X（走原主线价格立项）",
+      tag: "orig_X", value: "defer",
+      effect: st => {
+        Game.addLog(st, st.month, "Team X 原创公演《梦想的旗帜》暂缓（年内不再立项；2017 原创主线⑥承接立项）。", "normal");
+        return "企划案被你合上，放回了文件架第二层。王子杰没有多说，只在临走时留了一句：「歌都在了，舞台不会跑——但别让它等太久。」\n\n《梦想的旗帜》的曲谱收进了柜子。哪天取出来，是以后的事了。";
+      } },
+  ],
+});

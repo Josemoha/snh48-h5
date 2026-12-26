@@ -63,6 +63,7 @@ const Game = {
       log: [],                       // {month, text, tone}
       flags: {},                     // 剧情旗标（免费宣传等）
       decisions: {},                 // 【决策标签】剧情选项的登记表（tag→value），供后续剧情与 2026 线回收
+      orig: { SII: false, NII: false, HII: false, X: false },   // 原创公演槽位（2016 原创路线策划事件 m5_origsii16/m5_orignii16/m7_origx16 立项即写槽；2017 主线⑥续用）
     };
     this.st = st;
 
@@ -456,6 +457,25 @@ const Game = {
     return ["SII", "NII", "HII", "X"].filter(t => st.orig[t]).length;
   },
 
+  /* 原创公演剩余可制作队伍（2017 主线⑥队伍口径唯一出口，行动 disabled/拍板拦截/点将窗
+     一律经此取，不得自写复刻）：2016.7 策划事件已立项的 X 经 st.orig.X 自然排除；
+     2016 暂缓（未立项）则 2017 原创主线⑥仍含 Team X，走原主线立项（用户口径
+     2026-12-26 修订）；复刻线四套复刻公演齐全不变。 */
+  origTeamsLeft(st) {
+    return ["SII", "NII", "HII", "X"].filter(t => !st.orig || !st.orig[t]);
+  },
+
+  /* 2016 原创路线策划事件先行立项的队伍注记（行动 desc/选队窗分口唯一出口；
+     决策 tag 为 2016 立项标记——暂缓档 tag=defer 不计入） */
+  origPrePlanned(st) {
+    const d = st.decisions || {};
+    const out = [];
+    if (d.orig_SII === "心的旅程") out.push("Team SII《心的旅程》");
+    if (d.orig_NII === "专属派对") out.push("Team NII《专属派对》");
+    if (d.orig_X === "梦想的旗帜") out.push("Team X《梦想的旗帜》");
+    return out;
+  },
+
   /* 【XII 编制口径·用户规则 2026-10-17 / 2026-12-22 扩充】XII 视同正常本部队伍的判定：
      ① xiiKept18=false（2018 组阁取消编制）→ 恒不作为去向；
      ② xiiKept18=true（保留编制）→ **恒作为去向**（空编亦可升格/安置/编制入队——
@@ -555,7 +575,17 @@ const Game = {
       branch: src.branch,
       /* 2017 新主线状态 */
       branch17: { shy: 0, ckg: 0, shyOpen: false, ckgOpen: false, shyOpenMonth: 0, ckgOpenMonth: 0 },
-      orig: { SII: false, NII: false, HII: false, X: false },
+      /* 原创公演槽位：2016 原创路线策划事件（m5_origsii16 SII《心的旅程》/
+         m5_orignii16 NII《专属派对》/ m7_origx16 X《梦想的旗帜》）立项成果跨年计入
+         2017 主线⑥（origCount 计 2016 完成套数→年度评分 ④ 原创公演 15 分按
+         15×count/4 计入）；暂缓未立项的队伍留在主线池走原主线立项；
+         HII 每年度重新计（同源陷阱②：显式列出携带字段） */
+      orig: {
+        SII: !!(src.orig && src.orig.SII),
+        NII: !!(src.orig && src.orig.NII),
+        HII: false,
+        X: !!(src.orig && src.orig.X),
+      },
       pwrBase: pwrBase,
       gePlan: 0, geStrategy: null, geDone: false, geResult: null,
       rtPlan: 0, rtDone: false, rtScore: 0,
@@ -1166,6 +1196,14 @@ const Game = {
     st.money = 700; st.heat = 48; st.morale = 74; st.train = 36; st.burden = 48;
     st.geResult = { top1: "鞠婧祎", top48: [], strategy: null, bejTop7: null, gnzTop7: null };
     st.decisions.ge2016Top1 = "鞠婧祎";   // 连霸基准 tag（快速通道按史实预填）
+    /* 【史实既成·用户口径 2026-12-26】2016 原创路线三套策划会均按史实档既成立项：
+       2016.5 Team SII《心的旅程》（m5_origsii16）+ 2016.5 Team NII《专属派对》
+       （m5_orignii16）+ 2016.7 Team X《梦想的旗帜》（m7_origx16）——快进 2017 时
+       跨年计入主线⑥；快进 2018+ 会被 fastSim2017 的四套全完成覆写，此处赋值无害。 */
+    st.orig = { SII: true, NII: true, HII: false, X: true };
+    st.decisions.orig_SII = "心的旅程";    // 2016.5 立项标记（行动注记分口依据）
+    st.decisions.orig_NII = "专属派对";    // 2016.5 立项标记（行动注记/题名分口依据）
+    st.decisions.orig_X = "梦想的旗帜";    // 2016.7 立项标记（行动注记分口依据）
     st.month = 12;
     return st;
   },
@@ -9142,6 +9180,217 @@ const Game = {
      unit 存储键：史实配置按槽位序 u0..uN（含曲名，编辑窗按曲名显示）；
      通用模板沿用 solo/duo/trio/quad/quint（旧档兼容）。 */
   STAGE_REAL: {
+    /* 2016·Team XII《剧场女神》（按用户口径挂载 2026-12-26）：
+       前座曲《恋爱捉迷藏》solo 以 u0 槽承载（song 前缀「前座曲·」供编辑窗/文案区分，
+       size=1 无 pair、不产生 unit 好感度结算，与 solo 机制同构）。 */
+    "2016": {
+      /* 2016·Team HII《手牵手》（按用户口径挂载 2026-12-26，同日修订）：
+         两路线恒生效（史实既成站位——原创线 HII 无策划事件承载，公演同名）。 */
+      HII: { name: "手牵手",
+        units: [
+          { song: "荣耀日", size: 3 },
+          { song: "爱心条形码", size: 3 },
+          { song: "温布顿之梦", size: 3 },
+          { song: "雨中钢琴师", size: 3 },
+          { song: "巧克力密语", size: 4 },
+        ] },
+      /* 2016·Team SII 双配置（按路线分流，按序匹配·用户口径 2026-12-26）：
+         ① 复刻路线《让梦想闪耀》——复刻线史实既成，恒生效；
+         ② 原创路线《心的旅程》——仅 5 月策划事件 m5_origsii16 **立项后**生效
+            （事件暂缓未立项则无配置，回退通用模板）。 */
+      /* 2016·Team NII 双配置（按用户口径挂载 2026-12-26，同日补全曲目）：
+         ① 复刻路线《我的太阳》恒生效（史实既成站位）；
+         ② 原创路线《专属派对》仅 5 月策划事件 m5_orignii16 **立项后**生效——
+            事件暂缓（未立项）均无本配置，回退通用模板。 */
+      NII: [
+        { name: "我的太阳",
+          cond: st => (((st.decisions && st.decisions.jpMode) || st.jpMode) === "replicate"),
+          units: [
+            { song: "专属偶像", size: 4 },
+            { song: "朱丽叶", size: 3 },
+            { song: "暮蝉之恋", size: 2 },
+            { song: "爱到累了", size: 3 },
+            { song: "向日葵", size: 4 },
+          ] },
+        { name: "专属派对",
+          cond: st => (((st.decisions && st.decisions.jpMode) || st.jpMode) !== "replicate")
+            && !!(st.orig && st.orig.NII),
+          units: [
+            { song: "我们不是天使", size: 3 },
+            { song: "白日梦", size: 5 },
+            { song: "木偶", size: 1 },
+            { song: "Don't touch", size: 3 },
+            { song: "黑天鹅", size: 4 },
+          ] },
+      ],
+      SII: [
+        { name: "让梦想闪耀",
+          cond: st => (((st.decisions && st.decisions.jpMode) || st.jpMode) === "replicate"),
+          units: [
+            { song: "Bye Bye Bye", size: 3 },
+            { song: "巧克力糖果", size: 3 },
+            { song: "青涩的香蕉", size: 2 },
+            { song: "记忆迷宫", size: 4 },
+            { song: "不曾后悔", size: 4 },
+          ] },
+        { name: "心的旅程",
+          cond: st => (((st.decisions && st.decisions.jpMode) || st.jpMode) !== "replicate")
+            && !!(st.orig && st.orig.SII),
+          units: [
+            { song: "好友创可贴", size: 4 },
+            { song: "地平线", size: 5 },
+            { song: "下一站是你", size: 2 },
+            { song: "新世界", size: 4 },
+            { song: "降落伞", size: 1 },
+          ] },
+      ],
+      XII: { name: "剧场女神", units: [
+        { song: "前座曲·恋爱捉迷藏", size: 1 },
+        { song: "初恋，你好", size: 3 },
+        { song: "暴风雨之夜", size: 4 },
+        { song: "糖", size: 3 },
+        { song: "更衣室男孩", size: 5 },
+        { song: "都是夜风惹的祸", size: 1 },
+      ] },
+      /* 2016 建制分团（复合键·用户口径 2026-12-26）：
+         Team G / Team B《剧场女神》、Team NIII《我的太阳》均为复刻本部套——
+         曲目站位随本部同套（剧场女神同 XII / 我的太阳同 NII 复刻线）；
+         Team E《不眠之夜》自套配置。分团无原创/复刻路线抉择，均恒生效。 */
+      "GNZ48-G": { name: "剧场女神", units: [
+        { song: "前座曲·恋爱捉迷藏", size: 1 },
+        { song: "初恋，你好", size: 3 },
+        { song: "暴风雨之夜", size: 4 },
+        { song: "糖", size: 3 },
+        { song: "更衣室男孩", size: 5 },
+        { song: "都是夜风惹的祸", size: 1 },
+      ] },
+      "GNZ48-NIII": { name: "我的太阳", units: [
+        { song: "专属偶像", size: 4 },
+        { song: "朱丽叶", size: 3 },
+        { song: "暮蝉之恋", size: 2 },
+        { song: "爱到累了", size: 3 },
+        { song: "向日葵", size: 4 },
+      ] },
+      "BEJ48-B": { name: "剧场女神", units: [
+        { song: "前座曲·恋爱捉迷藏", size: 1 },
+        { song: "初恋，你好", size: 3 },
+        { song: "暴风雨之夜", size: 4 },
+        { song: "糖", size: 3 },
+        { song: "更衣室男孩", size: 5 },
+        { song: "都是夜风惹的祸", size: 1 },
+      ] },
+      "BEJ48-E": { name: "不眠之夜", units: [
+        { song: "天使的尾巴", size: 3 },
+        { song: "不眠之夜", size: 3 },
+        { song: "纯情主义", size: 3 },
+        { song: "爱恨的泪", size: 2 },
+        { song: "镜中圣女", size: 5 },
+      ] },
+      /* 2016·Team X 双配置（按路线分流，按序匹配·用户口径 2026-12-26）：
+         ① 复刻路线《逆流而上》——复刻线史实既成，恒生效；
+         ② 原创路线《梦想的旗帜》——仅 7 月策划事件 m7_origx16 **立项后**生效
+            （事件暂缓未立项则无配置，回退通用模板）。 */
+      X: [
+        { name: "逆流而上",
+          cond: st => (((st.decisions && st.decisions.jpMode) || st.jpMode) === "replicate"),
+          units: [
+            { song: "曲终人散", size: 4 },
+            { song: "任性的流星", size: 2 },
+            { song: "爱的颜色", size: 6 },
+            { song: "如果你拥抱我", size: 3 },
+            { song: "虫之诗", size: 1 },
+          ] },
+        { name: "梦想的旗帜",
+          cond: st => (((st.decisions && st.decisions.jpMode) || st.jpMode) !== "replicate")
+            && !!(st.orig && st.orig.X),
+          units: [
+            { song: "梦", size: 3 },
+            { song: "水手服", size: 4 },
+            { song: "无可替代", size: 3 },
+            { song: "Monster", size: 4 },
+            { song: "人鱼", size: 2 },
+          ] },
+      ],
+    },
+    "2017": {
+      /* 2017·Team HII《十八个闪耀瞬间》（用户口径 2026-12-27）：
+         拼盘过渡公演（过往公演曲目拼盘·荣耀日/雨中钢琴师/温布顿之梦出 2016《手牵手》套），
+         仅原创路线生效——复刻线 HII 走复刻《最终钟声》通用模板。 */
+      HII: { name: "十八个闪耀瞬间",
+        cond: st => (((st.decisions && st.decisions.jpMode) || st.jpMode) !== "replicate"),
+        units: [
+          { song: "荣耀日", size: 3 },
+          { song: "雨中钢琴师", size: 3 },
+          { song: "Blue Rose", size: 4 },
+          { song: "禁忌的爱", size: 2 },
+          { song: "巧克力之吻", size: 3 },
+          { song: "温布顿之梦", size: 3 },
+        ] },
+      /* 2017·Team NII 双配置（原创路线·按 2016.5 策划会立项状态分流·用户口径 2026-12-26）：
+         ① 2016《专属派对》未立项（含事件暂缓 defer）→ 2017 主线立项《专属派对》（曲目同 2016 套）；
+         ② 2016 已立项《专属派对》→ 2017 NII 改排《以爱之名》。
+         复刻线 NII 走复刻《RESET》，无本配置。 */
+      NII: [
+        { name: "专属派对",
+          cond: st => (((st.decisions && st.decisions.jpMode) || st.jpMode) !== "replicate")
+            && !((st.decisions && st.decisions.orig_NII) === "专属派对"),
+          units: [
+            { song: "我们不是天使", size: 3 },
+            { song: "白日梦", size: 5 },
+            { song: "木偶", size: 1 },
+            { song: "Don't touch", size: 3 },
+            { song: "黑天鹅", size: 4 },
+          ] },
+        { name: "以爱之名",
+          cond: st => (((st.decisions && st.decisions.jpMode) || st.jpMode) !== "replicate"),
+          units: [
+            { song: "猎梦", size: 3 },
+            { song: "Fire Touch", size: 4 },
+            { song: "未接来电", size: 2 },
+            { song: "春夏秋冬", size: 4 },
+            { song: "梦中的婚礼", size: 2 },
+          ] },
+      ],
+      /* 2017·Team SII 双配置（原创路线·按 2016.5 策划会立项状态分流·用户口径 2026-12-26）：
+         ① 2016《心的旅程》未立项（含事件暂缓 defer）→ 2017 主线立项《心的旅程》（曲目同 2016 套）；
+         ② 2016 已立项《心的旅程》→ 2017 SII 改排《第48区》（曲目待用户补充——units 缺省
+            走通用模板，公演名照常显示）。复刻线 SII 走复刻《目击者》，无本配置。 */
+      SII: [
+        { name: "心的旅程",
+          cond: st => (((st.decisions && st.decisions.jpMode) || st.jpMode) !== "replicate")
+            && !((st.decisions && st.decisions.orig_SII) === "心的旅程"),
+          units: [
+            { song: "好友创可贴", size: 4 },
+            { song: "地平线", size: 5 },
+            { song: "下一站是你", size: 2 },
+            { song: "新世界", size: 4 },
+            { song: "降落伞", size: 1 },
+          ] },
+        { name: "第48区",
+          cond: st => (((st.decisions && st.decisions.jpMode) || st.jpMode) !== "replicate"),
+          units: [
+            { song: "MAD WORLD", size: 2 },
+            { song: "GOOD TIME", size: 4 },
+            { song: "爱未央", size: 2 },
+            { song: "GO AWAY", size: 3 },
+            { song: "灵魂使者", size: 4 },
+            { song: "寒夜", size: 1 },
+          ] },
+      ],
+      /* 2017·Team X《梦想的旗帜》仅原创路线（cond 条件配置——复刻线 Team X 走复刻
+         《偶像的黎明》，无史实配置回退通用模板）。原创路线下**无论主线是否完成**
+         本配置恒生效（用户口径 2026-12-26 修订：2016.7 已立项或 2016 暂缓后随 2017
+         主线⑥立项，站位规格均按本配置取）。 */
+      X: { name: "梦想的旗帜",
+        cond: st => ((st.decisions && st.decisions.jpMode) || st.jpMode) !== "replicate",
+        units: [
+          { song: "梦", size: 3 },
+          { song: "水手服", size: 4 },
+          { song: "无可替代", size: 3 },
+          { song: "Monster", size: 4 },
+          { song: "人鱼", size: 2 },
+        ] },
+    },
     "2025": {
       SII: { name: "INTO THE LIGHT", units: [
         { song: "残骸ForEver", size: 3 },
@@ -9153,10 +9402,14 @@ const Game = {
       ] },
     },
   },
-  /* 史实公演配置（无配置返回 null） */
+  /* 史实公演配置（无配置返回 null；cond 条件配置不满足时同样返回 null） */
   stageRealCfg(st, team) {
     const tbl = this.STAGE_REAL && this.STAGE_REAL[st.era];
-    return tbl ? (tbl[team] || null) : null;
+    let cfg = tbl ? (tbl[team] || null) : null;
+    /* 同队多配置（数组）：按登记顺序取第一个 cond 通过（或无 cond）的配置，全不匹配回退 null */
+    if (cfg && Array.isArray(cfg)) cfg = cfg.find(c => !c.cond || c.cond(st)) || null;
+    if (cfg && cfg.cond && !cfg.cond(st)) return null;   // 条件配置（如 2017·X 仅原创路线）
+    return cfg;
   },
   /* 公演名：史实配置有则返回曲名表名，否则 null（调用方自行回退通用文案） */
   stageStageName(st, team) {
@@ -9168,7 +9421,8 @@ const Game = {
      通用模板 → [{key:"solo", song:"solo unit", size:1}, ... duo/trio/quad/quint] */
   stageUnitSpec(st, team) {
     const cfg = this.stageRealCfg(st, team);
-    if (cfg) return cfg.units.map((u, i) => ({ key: "u" + i, song: u.song, size: u.size }));
+    /* units 缺省的名称档配置（如 2017·SII《第48区》曲目待补）：槽位回退通用模板 */
+    if (cfg && Array.isArray(cfg.units)) return cfg.units.map((u, i) => ({ key: "u" + i, song: u.song, size: u.size }));
     return [
       { key: "solo", song: "solo unit", size: 1 },
       { key: "duo", song: "双人 unit", size: 2 },
@@ -11241,13 +11495,17 @@ const Game = {
       if (st.era === "2021" && typeof STORY.orig21Intro === "function") {
         steps.push({ type: "vn", title: "总选之后 · 新公演先上", pages: STORY.orig21Intro(st) });
       } else {
-        /* 史实化年份（STAGE_REAL 有本线配置）与通用模板年份的引导文案分口 */
-        const hasReal = this.stageTeams(st).some(t => this.stageRealCfg(st, t));
+        /* 史实化年份（STAGE_REAL 有本线配置）与通用模板年份的引导文案分口；
+           部分队伍配置场景（如 2016 仅 XII / 2025 仅 SII）按实际定档公演名动态表述；
+           units 缺省的名称档配置（如 2017·SII《第48区》曲目待补）按未定档表述 */
+        const realTeams = this.stageTeams(st).filter(t => { const c = this.stageRealCfg(st, t); return c && Array.isArray(c.units); });
+        const realNames = realTeams.map(t => "《" + this.stageStageName(st, t) + "》").join("");
+        const hasReal = realTeams.length > 0;
       steps.push({ type: "vn", title: "总选之后 · 一年成绩单", pages: [
         { nar: true, t: "总选举的灯光刚落，舞台总监马跃抱着一叠资料敲开了总监办公室的门。" },
         { s: "马跃", cls: "", t: "总监，总选举是一年成绩单的报告——名次是粉丝给的答案，但奖励不能缺席：接下来的公演站位，得重新安排了。" },
         { s: "马跃", cls: "", t: hasReal
-          ? "今年的公演歌单也定了——各队的 unit 曲目和编制都按新公演排好了，站位表已经放到「公演站位调整」里，一支队伍一支队伍来，每队占一点行动力。"
+          ? "今年的公演歌单也定了——" + realNames + "的 unit 曲目和编制都按公演排好了（未定档的队伍沿用通用站位模板），站位表已经放到「公演站位调整」里，一支队伍一支队伍来，每队占一点行动力。"
           : "大歌十六个站位，solo 到五人的 unit 也各留了一个。站得越靠前，人气涨得越猛——但站位若和总选成绩差得离谱，孩子们心里会有意见。站位表已经放到「公演站位调整」里了，一支队伍一支队伍来，每队占一点行动力。" },
         { s: "马跃", cls: "", t: "当然，您要是忙不过来，年末我按总选成绩默认排好。但有些话……还是由您亲口安排的好。" },
         { nar: true, t: "（本月起行动区新增「公演站位调整」：逐队拍板，每队 1 行动点；年末仍未拍板的队伍将按总选成绩自动排站。）" },
@@ -11456,8 +11714,8 @@ const Game = {
           disabled: st.month < 2 || st.month > 6 || st.geDone },
         { id: "rt", main: true, name: "筹备金曲大赏", desc: "舞台编排与新歌打磨（12月大赏前，筹备度+20）",
           disabled: st.month < 10 || st.month > 12 || st.rtDone },
-        { id: "orig", main: true, name: this.isReplicate(st) ? "复刻公演排练" : "原创公演制作", desc: this.isReplicate(st) ? "排练日方授权的四套新复刻公演（每套40万排练成本；主线⑥）" : "为本部四队各制作一套原创公演（每套80万，源头计划曲库支援则60万；主线⑥）",
-          disabled: this.origCount(st) >= 4 || st.money < (this.isReplicate(st) ? 50 : (st.decisions.akbSplit === "original" || st.flags.originalSongsStarted ? 70 : 90)) },
+        { id: "orig", main: true, name: this.isReplicate(st) ? "复刻公演排练" : "原创公演制作", desc: this.isReplicate(st) ? "排练日方授权的四套新复刻公演（每套40万排练成本；主线⑥）" : "为本部各队各制作一套原创公演（每套80万，源头计划曲库支援则60万；主线⑥" + (this.origPrePlanned(st).length ? "——" + this.origPrePlanned(st).join("、") + "已于 2016 先行策划，不在本线" : "") + "）",
+          disabled: !this.origTeamsLeft(st).length || st.money < (this.isReplicate(st) ? 50 : (st.decisions.akbSplit === "original" || st.flags.originalSongsStarted ? 70 : 90)) },
         { id: "coachVo", main: true, name: "唱功特训", desc: "一对一特训：目标成员唱功+6 羁绊+4（耗资20万；主线③）" },
         { id: "coachDa", main: true, name: "舞蹈特训", desc: "一对一特训：目标成员舞蹈+6 羁绊+4（耗资20万；主线③）" },
         { id: "coachMc", main: true, name: "MC特训", desc: "一对一特训：目标成员MC+6 羁绊+4（耗资20万；主线③）" },
@@ -12749,7 +13007,7 @@ const Game = {
       }
       case "orig": {
         const repOrig = this.isReplicate(st);
-        if (this.origCount(st) >= 4) return { text: repOrig ? "四支队伍的复刻公演都已排练完成。" : "四支队伍的原创公演都已制作完成。", tone: "blocked" };
+        if (!this.origTeamsLeft(st).length) return { text: repOrig ? "四支队伍的复刻公演都已排练完成。" : "四支队伍的原创公演都已制作完成。", tone: "blocked" };
         const discount = st.decisions.akbSplit === "original" || st.flags.originalSongsStarted;
         const cost = repOrig ? 40 : (discount ? 60 : 80);
         if (st.money < cost + 10) return { text: "资金不足（" + (repOrig ? "复刻公演排练" : "原创公演") + "需" + cost + "万）。", tone: "blocked" };
@@ -16127,7 +16385,10 @@ const Game = {
     if (st.rtScore >= 85) score += 12;
     else if (st.rtScore >= 65) score += 9;
     else if (st.rtDone) score += 4;
-    // ④ 原创公演（15）：四队每完成一套计 15/4 分
+    // ④ 原创公演（15）：每完成一套计 15/4 分（四队口径恒定）——2016 原创路线策划事件
+    //    立项（m5_origsii16 SII《心的旅程》/ m5_orignii16 NII《专属派对》/
+    //    m7_origx16 X《梦想的旗帜》）经 carryTo2017 跨年计入；暂缓的队伍留在
+    //    2017 主线⑥四队全含，总分一致
     score += Math.round(15 * this.origCount(st) / 4);
     // ⑤ 成员实力成长（10）：年末均值相较年初的提升×2
     score += this.clamp(Math.round((this.avgPwr(st) - (st.pwrBase || 0)) * 2), 0, 10);

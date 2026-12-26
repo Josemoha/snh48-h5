@@ -5898,11 +5898,16 @@ const UI = {
   showOrigPicker() {
     const st = Game.st;
     const rep = Game.isReplicate(st);
-    const TEAMS = ["SII", "NII", "HII", "X"].filter(t => !st.orig[t]);
+    const TEAMS = Game.origTeamsLeft(st);   // 队伍口径唯一出口（2016 策划事件立项的队伍自然排除；暂缓则留在主线池）
+    const pre = Game.origPrePlanned(st);
+    const xNote = pre.length
+      ? pre.join("、") + "已于 2016 年先行策划，不在本线"
+      : "2016 年策划会暂缓的队伍随本线按原价格立项";
     const c = this.card(rep ? "复刻公演排练 · 选择队伍" : "原创公演制作 · 选择队伍", rep
       ? "排练日方授权的四套新复刻公演（主线⑥）；每套排练成本 40万"
-      : "为本部四队各制作一套原创公演（主线⑥）；每套耗资 "
-        + (st.decisions.akbSplit === "original" || st.flags.originalSongsStarted ? "60万（源头计划曲库支援）" : "80万"));
+      : "为本部" + TEAMS.length + "支队伍各制作一套原创公演（主线⑥）；每套耗资 "
+        + (st.decisions.akbSplit === "original" || st.flags.originalSongsStarted ? "60万（源头计划曲库支援）" : "80万")
+        + "；" + xNote);
     const grid = this.el("div", "pick-grid");
     for (const t of TEAMS) {
       const members = st.members.filter(m => m.status === "active" && m.team === t && m.pwr != null);
