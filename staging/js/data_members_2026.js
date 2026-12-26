@@ -413,7 +413,11 @@ const DATA2026 = {
     { month: 9, name: "王馨怡", branchTeam: "BEJ48", gen: "BEJ48 十九期生", join: "2026-09-26" },
     { month: 9, name: "张旭",   branchTeam: "BEJ48", gen: "BEJ48 十九期生", join: "2026-09-26" },
     { month: 9, name: "张怡璐", branchTeam: "BEJ48", gen: "BEJ48 十九期生", join: "2026-09-26" },
-    /* —— 10月：SNH48 二十五期生（2026-10，10 人，按用户口径挂载·月份精度入团日期待补充） —— */
+    /* —— 10月：SNH48 二十五期生（2026-10，10 人，按用户口径挂载·月份精度入团日期待补充）
+       【杨思怡不在本表（用户口径 2026-12-26）】6月事件 m6_26_ysy（tag ysy26）拍板 debut
+       才随本批入册（engine monthStart 追补钩子建卡：pop 略高〔黑流量〕·与同批关系-6·
+       birth 虚构 2008-05 待考据更正）；cancel/未决策则永不出道——防 fast/直开线路
+       无决策也建卡，故不落静态表。 —— */
     { month: 10, name: "国嘉睿",   team: "PREP", gen: "二十五期生", join: "2026-10" },
     { month: 10, name: "姜佳玉格", team: "PREP", gen: "二十五期生", join: "2026-10" },
     { month: 10, name: "姜又荣",   team: "PREP", gen: "二十五期生", join: "2026-10" },

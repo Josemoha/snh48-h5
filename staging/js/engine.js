@@ -118,6 +118,8 @@ const Game = {
     EXPENSE_RATE: 1.12,      // 月度支出 ×1.12
     AP_PER_MONTH: 5,         // 每月行动点（剧情模式 4 点）
   },
+  /* fastForward 资金兜底回补线（keepAlive，仅快进器使用——见 fastForward 注释） */
+  BIZ_KEEPALIVE_MONEY: 100,
   isBiz(st) { st = st || this.st; return !!st && st.mode === "biz"; },
 
   /* 每月行动点：经营模式 5 点（BIZ.AP_PER_MONTH），剧情模式 4 点（用户口径 2026-12-22） */
@@ -717,6 +719,7 @@ const Game = {
     /* 2026 年内名册精简拍板待办不带入 2027（layoff21 机制跨年清位，同 carryTo2026 口径） */
     delete st.flags.layoff21Choice;
     delete st.flags.layoff21Names;
+    delete st.flags.carry26;   // 继承序章标记为 2026 线专用（2026-12-26），不带入 2027
     this.st = st;
     this.inheritRel(src, st);   // 【v0.13.0】磨合度/成员关系跨年继承
     this.addLog(st, 1, "2026 年的答卷交卷，2027「大河新篇」开卷：成员卡已按年末实况登记，全团初始实力均值 " + pwrBase + "。", "main");
@@ -4582,10 +4585,12 @@ const Game = {
      · CGT48 按 2025 实况继承：2025 已自动开幕（flags.cgt23Open）→ cgt 主线对象直接置
        开幕完成态（stage=4/open=true），decisions.cgtPath 预登记 "rebuild"（CGT48 已在建，
        序章 pathChoice 不再走——后续 gate 均按重建完成口径）；
-     · 末位淘汰机制（elim）按 2026 新制初始化（m1_26 红头文件事件照常触发）；
-     · 序章（prologue26）由 UI 侧跳过（ui 结局按钮分支直接 renderGame）；
-     · 王子杰去世不再写在序章——统一由 2026·4月事件 m4_26_memorial 挂载（理念冲突抉择），
-       本函数无剧情文本依赖。 */
+    · 末位淘汰机制（elim）按 2026 新制初始化（m1_26 红头文件事件照常触发）；
+    · 继承序章（STORY.prologue26Carry）由 UI 结局入口播放（2026-12-26 用户口径：补序章——
+      基于 prologue26 文案改继承语境，王子杰去世不提及〔4月事件挂载〕，CGT 路线抉择照走
+      并作为主线；管理风格加成跳过）；经营模式走 ui.bizPathChoices 概括拍板 CGT 路线；
+    · 王子杰去世不再写在序章——统一由 2026·4月事件 m4_26_memorial 挂载（理念冲突抉择），
+      本函数无剧情文本依赖。 */
   carryTo2026() {
     const src = this.st;
     const members = src.members;
@@ -4658,8 +4663,15 @@ const Game = {
         ge2025Top1: (src.decisions && src.decisions.ge2025Top1) || null,
       }),
     };
-    /* 序章 pathChoice 不再走（建卡不再执行）：CGT48 已在建——预登记重建完成口径 */
+    /* 序章 pathChoice 兜底登记：继承档默认按「重建完成」口径（CGT48 已在建）。
+       【2026-12-26 用户口径】结局入口已补播继承序章（STORY.prologue26Carry）——
+       CGT 路线抉择照走，玩家拍板时 recordDecision 覆盖本兜底值；本登记仅防
+       经营模式以外跳过序章的路径（如未来新增入口）漏掉 cgtPath。 */
     st.decisions.cgtPath = "rebuild";
+    /* 【继承序章标记（用户口径 2026-12-26）】2026 年 1 月事件（交接周/总监述职）按此
+       分支继承档文案（CGT48 已于 2025 年重启亮灯，非直开局的「停摆快一年」语境）；
+       carryTo2027 已 delete 清位，不带入 2027。 */
+    st.flags.carry26 = true;
     /* 2025 年度机制/钩子旗标不带入 2026 判定流（收入类旗标照常携带——同源陷阱②口径：
        动 delete 清单前已 grep 读取点：yx25 系列/sss25Meet 仅 2025 线读取） */
     delete st.flags.monthStarted;
@@ -7827,6 +7839,122 @@ const Game = {
     st.flags.dormPendingBr = brTeams.filter(bt => !dbr[bt]);
   },
 
+  /* ==================== 事件强制调房（用户口径 2026-12-25，长期有效） ====================
+     冲突事件触发后的宿舍拆分安置（小号疑云 lstckt25 / 翻牌风波 sxzxy25 口径）。
+     资格与规则全部复用既有口径：dormEligible 在池、身份分层（prep/formal 不同间）、
+     容量 ≤ std（同 dormReconcilePool ③补宿规则）；不写 dormLastAdjust——事件调房
+     不影响月度行动冷却。未建宿舍（flags.dorm/dormBr 键缺失）或当事人不同间 → 无变动。 */
+
+  /* 在两间宿舍账（本部+各分团）中查找 nameA/nameB 同住的房间；
+     返回 { d, team, room, mA, mB } 或 null（一方不在册/不在宿舍池/不同间）。 */
+  dormSharedRoom(st, nameA, nameB) {
+    const mA = st.members.find(m => m.name === nameA && this.dormEligible(m));
+    const mB = st.members.find(m => m.name === nameB && this.dormEligible(m));
+    if (!mA || !mB) return null;
+    const dList = [];
+    if (st.flags.dorm) dList.push({ d: st.flags.dorm, team: null });
+    const dbr = st.flags.dormBr || {};
+    for (const k in dbr) dList.push({ d: dbr[k], team: k });
+    for (const e of dList) {
+      const room = (e.d.rooms || []).find(r => r.indexOf(mA.id) >= 0 && r.indexOf(mB.id) >= 0);
+      if (room) return { d: e.d, team: e.team, room: room, mA: mA, mB: mB };
+    }
+    return null;
+  },
+
+  /* 合规安置（同 dormReconcilePool ③口径）：把 m 放入同宿舍有空位且身份分层合规的
+     房间（avoidRoom 排除）；无匹配空位则单开一间。返回是否新开间。 */
+  _dormPlaceCompliant(d, m, avoidRoom) {
+    const cls = this.dormIsPrep(m) ? "prep" : "formal";
+    const bad = cls === "prep" ? "formal" : "prep";
+    const roomHas = (r, c) => r.some(id => (d.cls[id] || "") === c);
+    let dst = d.rooms.find(r => r !== avoidRoom && r.length < d.std && !roomHas(r, bad));
+    let opened = false;
+    if (!dst) { dst = []; d.rooms.push(dst); opened = true; }
+    dst.push(m.id);
+    d.cls[m.id] = cls;
+    return opened;
+  },
+
+  /* 拆分同住：把 mover（按姓名）移出与 other 同住的房间，安置到同宿舍合规空位间
+     （无空位单开一间）。返回描述 { mover, opened } 或 null（无变动）。
+     why：月志前缀（如「小号疑云调房」）。 */
+  dormMoveApart(st, otherName, moverName, why) {
+    const hit = this.dormSharedRoom(st, otherName, moverName);
+    if (!hit) return null;
+    const mover = hit.mB;
+    const room = hit.room;
+    room.splice(room.indexOf(mover.id), 1);
+    hit.d.rooms = hit.d.rooms.filter(r => r.length);
+    const opened = this._dormPlaceCompliant(hit.d, mover, room);
+    this.addLog(st, st.month, why + "：" + moverName + " 调整宿舍，搬离与 " + otherName + " 同住的房间" + (opened ? "（无合规空位，单开一间）" : "") + "。", "normal");
+    return { mover: moverName, opened: opened };
+  },
+
+  /* 调入指定人房间：把 mover（按姓名）调入 host（按姓名）所在房间（须同一宿舍账）；
+     有空位直接入住；无空位则替换一名原舍友（优先与 mover 同身份层者）——被替换者
+     入住 mover 腾出的原间空位（合规安置兜底）。返回 { mover, swapped, evictee } 或 null。
+     本就同间 / 不同宿舍账 / 一方不在宿舍池 → 无变动。 */
+  dormSwapInto(st, moverName, hostName, why) {
+    const mover = st.members.find(m => m.name === moverName && this.dormEligible(m));
+    const host = st.members.find(m => m.name === hostName && this.dormEligible(m));
+    if (!mover || !host) return null;
+    const dList = [];
+    if (st.flags.dorm) dList.push(st.flags.dorm);
+    const dbr = st.flags.dormBr || {};
+    for (const k in dbr) dList.push(dbr[k]);
+    for (const d of dList) {
+      const hostRoom = (d.rooms || []).find(r => r.indexOf(host.id) >= 0);
+      if (!hostRoom) continue;
+      const moverRoom = d.rooms.find(r => r.indexOf(mover.id) >= 0);
+      if (!moverRoom || moverRoom === hostRoom) return null;   // 本就同间/不同账
+      const cls = this.dormIsPrep(mover) ? "prep" : "formal";
+      let evictee = null;
+      if (hostRoom.length >= d.std) {
+        /* 满员：替换一名原舍友（优先与 mover 同身份层，保证互换后两间都合规） */
+        const mates = hostRoom.filter(id => id !== host.id);
+        evictee = mates.find(id => (d.cls[id] || "") === cls) || mates[0] || null;
+        if (!evictee) return null;
+      }
+      moverRoom.splice(moverRoom.indexOf(mover.id), 1);
+      d.rooms = d.rooms.filter(r => r.length);
+      if (evictee) hostRoom.splice(hostRoom.indexOf(evictee), 1);
+      hostRoom.push(mover.id);
+      d.cls[mover.id] = cls;
+      let evicteeName = null;
+      if (evictee) {
+        const em = st.members.find(m => m.id === evictee);
+        if (em) {
+          evicteeName = em.name;
+          this._dormPlaceCompliant(d, em, hostRoom);   // 原间腾出的空位优先被合规命中
+        }
+      }
+      this.addLog(st, st.month, why + "：" + moverName + " 调整宿舍，搬入与 " + hostName + " 同住的房间"
+        + (evicteeName ? "（满员替换，" + evicteeName + " 移至 " + moverName + " 原间）" : "") + "。", "normal");
+      return { mover: moverName, swapped: !!evictee, evictee: evicteeName };
+    }
+    return null;
+  },
+
+  /* 小号疑云·韩云伊分支延迟结算（用户口径 2026-12-25 修订）：flags.lstcktDormPending
+     置位后逐月检查（monthStart 宿舍自愈后调用）：韩云伊入册（dormEligible）即结算一次
+     ——条件为「刘诗彤与韩云伊同宿舍」→ 韩云伊搬入曹可甜房间（有空位直接入住，满员
+     替换一名原舍友）+ 刘诗彤↔韩云伊关系略降（LSTCKT_ROOM_REL_DROP）；不同宿舍则
+     无变动。结算后清除旗标（一次性——无论条件是否成立）。 */
+  lstcktDormTick(st) {
+    if (!st.flags.lstcktDormPending) return;
+    const ky = st.members.find(m => m.name === "韩云伊" && this.dormEligible(m));
+    if (!ky) return;   // 尚未入册（2025-12-05 批次），下月再查
+    delete st.flags.lstcktDormPending;
+    const share = this.dormSharedRoom(st, "刘诗彤", "韩云伊");
+    if (!share) return;   // 条件不成立：不同宿舍，无变动
+    const mv = this.dormSwapInto(st, "韩云伊", "曹可甜", "小号疑云调房");
+    if (mv) {
+      this.relAdd(st, share.mA.id, share.mB.id, -this.LSTCKT_ROOM_REL_DROP);
+      this.addLog(st, st.month, "小号疑云调房：刘诗彤↔韩云伊关系-" + this.LSTCKT_ROOM_REL_DROP + "（韩云伊搬入曹可甜间）。", "normal");
+    }
+  },
+
   /* 宿舍安排落地（强制首设窗与月度行动共用）：payload={ team: null|分团键, std, rooms:[[id]] }。
      校验：标准合法、全员覆盖、每间 ≤ std、id 属于应住池。落地登记 dormLastAdjust（冷却起点），
      并清对应 pending（强制窗链：UI 关窗后 renderGame 再检 pending 逐个弹）。 */
@@ -8836,8 +8964,9 @@ const Game = {
      --------------------------------------------------------------------------
      · 总选完成后解锁（st.geDone）；逐队拍板，每队 1 行动点，一次只显示一队（含分团）。
      · 大歌 16 人站位：人数 ≤16 时每人必须有站位；人数 >16 时至多 16 个站位（超员欠席）。
-     · unit：solo/双人/三人/四人/五人各一；同 unit 成员相互好感度上升（rel +3/对）；
-       每名成员至多同时编入 2 个 unit。
+     · unit：槽位规格统一经 stageUnitSpec——已史实化（STAGE_REAL）的队伍按真实公演
+       曲目排 unit（曲名+人数），其余沿用通用模板 solo/双人/三人/四人/五人各一；
+       同 unit 成员相互好感度上升（rel +3/对）；每名成员至多同时编入 2 个 unit。
      · 规则（拍板即时反馈）：以队内总选名次为基准序（未入总选名单者同级、排在队内末尾）——
        总选第一未站一号位 → 其羁绊-8；基准序比站位靠后 ≥3 位（破格提拔）→ 羁绊+2；
        基准序比站位靠前 ≥3 位（明显压后）→ 羁绊-6；±2 以内不产生增减。
@@ -9006,6 +9135,49 @@ const Game = {
     return st.stage;
   },
 
+  /* 【公演站位史实化（用户口径 2026-12-23，逐步推进）】真实公演配置表：
+     era → 站位队伍键（本部短键 SII/NII/HII/X…；建制分团为复合键如 "BEJ48-B"）
+     → { name: 公演名, units: [{ song: 曲目名, size: 人数 }] }。
+     未配置的年代线/队伍沿用通用模板（solo/双人/三人/四人/五人 unit 各一，无公演名）。
+     unit 存储键：史实配置按槽位序 u0..uN（含曲名，编辑窗按曲名显示）；
+     通用模板沿用 solo/duo/trio/quad/quint（旧档兼容）。 */
+  STAGE_REAL: {
+    "2025": {
+      SII: { name: "INTO THE LIGHT", units: [
+        { song: "残骸ForEver", size: 3 },
+        { song: "Like it随机碰撞", size: 2 },
+        { song: "呓语Lullaby", size: 4 },
+        { song: "Over&Over", size: 5 },
+        { song: "距离Hisitate", size: 2 },
+        { song: "新纪元Nova Terra", size: 1 },
+      ] },
+    },
+  },
+  /* 史实公演配置（无配置返回 null） */
+  stageRealCfg(st, team) {
+    const tbl = this.STAGE_REAL && this.STAGE_REAL[st.era];
+    return tbl ? (tbl[team] || null) : null;
+  },
+  /* 公演名：史实配置有则返回曲名表名，否则 null（调用方自行回退通用文案） */
+  stageStageName(st, team) {
+    const cfg = this.stageRealCfg(st, team);
+    return cfg ? cfg.name : null;
+  },
+  /* unit 槽位规格（站位系统唯一出口，校验/自动排站/编辑窗一律经此取规格，不得自写复刻）：
+     史实配置 → [{key:"u0", song:曲名, size:n}, ...]；
+     通用模板 → [{key:"solo", song:"solo unit", size:1}, ... duo/trio/quad/quint] */
+  stageUnitSpec(st, team) {
+    const cfg = this.stageRealCfg(st, team);
+    if (cfg) return cfg.units.map((u, i) => ({ key: "u" + i, song: u.song, size: u.size }));
+    return [
+      { key: "solo", song: "solo unit", size: 1 },
+      { key: "duo", song: "双人 unit", size: 2 },
+      { key: "trio", song: "三人 unit", size: 3 },
+      { key: "quad", song: "四人 unit", size: 4 },
+      { key: "quint", song: "五人 unit", size: 5 },
+    ];
+  },
+
   /* 队内总选基准序：top48 中该队成员按名次在前；未入名单者视为同级，按人气降序续后
      （分团复合键：top48 的 team 记分团名，按分团基准匹配） */
   stageBaseline(st, team) {
@@ -9023,25 +9195,27 @@ const Game = {
     return inGE.concat(rest);
   },
 
-  /* 一键安排：按基准序填站位；unit 按基准序顺次填满五种编制（允许复用，每人≤2个） */
+  /* 一键安排：按基准序填站位；unit 按基准序顺次填满槽位规格（史实配置按曲槽、通用模板五种
+     编制各一；允许复用，每人≤2个） */
   autoStageAssign(st, team) {
     const base = this.stageBaseline(st, team);
     const pos = {};
     base.slice(0, Math.min(16, base.length)).forEach((id, i) => { pos[id] = i + 1; });
-    const units = { solo: [], duo: [], trio: [], quad: [], quint: [] };
-    const sizes = { solo: 1, duo: 2, trio: 3, quad: 4, quint: 5 };
+    const spec = this.stageUnitSpec(st, team);
+    const units = {};
+    spec.forEach(sp => { units[sp.key] = []; });
     const cnt = {};
     if (base.length >= 3) {
       let p = 0;
-      for (const k of ["solo", "duo", "trio", "quad", "quint"]) {
+      for (const sp of spec) {
         let guard = 0;
-        while (units[k].length < sizes[k] && guard < 200) {
+        while (units[sp.key].length < sp.size && guard < 200) {
           guard++;
           const id = base[p % base.length]; p++;
-          if ((cnt[id] || 0) >= 2 || units[k].indexOf(id) >= 0) continue;
-          units[k].push(id); cnt[id] = (cnt[id] || 0) + 1;
+          if ((cnt[id] || 0) >= 2 || units[sp.key].indexOf(id) >= 0) continue;
+          units[sp.key].push(id); cnt[id] = (cnt[id] || 0) + 1;
         }
-        if (units[k].length < sizes[k]) units[k] = [];   // 人数不足以填满 → 该 unit 留空
+        if (units[sp.key].length < sp.size) units[sp.key] = [];   // 人数不足以填满 → 该 unit 留空
       }
     }
     return { pos: pos, units: units };
@@ -9064,12 +9238,12 @@ const Game = {
     if (must.length <= 16 && ranks.length < must.length) return "队伍人数不足 16 人——每名成员都必须分配到站位。";
     if (ranks.length > 16) return "公演站位只有 16 个——超员成员只能欠席。";
     const units = (assign && assign.units) || {};
-    const sizes = { solo: 1, duo: 2, trio: 3, quad: 4, quint: 5 };
+    const spec = this.stageUnitSpec(st, team);
     const ucnt = {};
-    for (const k in sizes) {
-      const arr = units[k];
+    for (const sp of spec) {
+      const arr = units[sp.key];
       if (!arr || !arr.length) continue;
-      if (arr.length !== sizes[k]) return "unit 编制不符：solo/双人/三人/四人/五人各一个。";
+      if (arr.length !== sp.size) return "unit 编制不符：" + sp.song + " 为 " + sp.size + " 人编制。";
       for (const id of arr) {
         if (ids.indexOf(id) < 0) return "unit 名单中有非本队成员。";
         if (arr.indexOf(id) < arr.lastIndexOf(id)) return "同一 unit 内成员不能重复。";
@@ -9707,8 +9881,10 @@ const Game = {
   /* 【决策标签登记】剧情选项带 tag/value 时调用（UI 在选项生效时触发）。
      decisions 表是「玩家改写故事」的锚点：后续剧情与 2026 线按它分叉。
      例：jpMode（跨洋会议运营模式）、akbSplit（6月对AKS声明的回应）。
-     另：命中 STORY.camp26Map 的选项会计入 2026 线「理念阵营」计数
-     （st.camp26 = { tao, wang }），12月年末盘点结算 camp26Final。 */
+     另：命中 STORY.camp26Map 的选项会计入「理念阵营」计数
+     （st.camp26 = { tao, wang }）——计数自 2025 线起计（用户口径 2026-12-25：
+     新生公演策划 show23Style 同表计入；camp26 经 carryTo2026 跨年携带），
+     2026 12月年末盘点结算 camp26Final。 */
   recordDecision(tag, value) {
     const st = this.st;
     if (!tag) return;
@@ -10142,6 +10318,11 @@ const Game = {
       this.addLog(st, st.month, "曾昕妍 开除离团（翻牌风波源头处理）；沈馨 停发工资 3 个月 + 升格禁令一年（" + relNote + "）。", "bad");
       text = "公告写得直白：曾昕妍，严重违反艺人管理条例，即日开除；沈馨，公开在翻牌中谈论公司内部事务并泄露同宿信息，停发工资三个月、一年内不得参与任何升格评定。\n\n刀只落在该落的地方——生活中心的门禁换了锁，其他人看明白了吧。";
     }
+    /* 【宿舍调整（用户口径 2026-12-25）】风波平息后调房：若沈馨与曾昕妍仍同住一间
+       （双方均在宿舍池——离团/开除档由月度 dormReconcile 退宿承载，不重复调），
+       沈馨搬入合规空位间（无则单开一间）；不写 dormLastAdjust（冷却不变）。 */
+    const dormTail = this.dormMoveApart(st, "曾昕妍", "沈馨", "翻牌风波调房");
+    if (dormTail) text += "\n\n当晚，沈馨的行李搬去了另一间宿舍。";
     return { text: text, tone: "normal" };
   },
 
@@ -10266,6 +10447,72 @@ const Game = {
     return { text: text, tone: "normal" };
   },
 
+  /* 【2025·11月·小号疑云（用户口径 2026-12-25 批次）】刘诗彤与曹可甜爆发矛盾
+     （两人均二十三期生，2025-08-16 入册 PREP；矛盾爆发即两人互相关系下降
+     LSTCKT_REL_DROP）：起因是曹可甜疑似在微博小号发表针对刘诗彤的言论——公司
+     无法知悉披露出来的微博是否属于曹可甜，但该微博中确实存在吐槽队友、对偶像
+     事业使用污名化词汇的情形。三选一（decisions.lstckt25，选项挂 tag/value 由
+     UI 登记、effect 只结算——同源陷阱①）：
+     · mode="punish"：惩罚曹可甜——停发工资 3 个月（wageWaiveList，2025-11 起算
+       含当月，跨年泛化口径；无实锤按「涉嫌」处理，不挂违规失格值连带）；
+     · mode="none"：没有证据不作处理，仅警告二人不要违纪；
+     · mode="warnban"：警告两人并封停口袋48——两人羁绊下降（LSTCKT_BOND_DROP，
+       Agent 拟定可调）+ 两人口袋48封禁 3 个月（liveBan/liveBanUntil 起点+2 月含当月，
+       生效判定经 Game.liveBanActive 同源——AGENTS 口袋48封禁口径；2025-11 拍板
+       → 2026-01 自动恢复）。
+     两人均按「姓名+在册」定位（active/branch/idft；left 不触发）；非来电开场，
+     不走来电模拟；内容踩线但归属存疑，不挂 violation 违规类型 tag。 */
+  LSTCKT_REL_DROP: 10,   // 刘诗彤↔曹可甜关系下降幅度（矛盾爆发即落，Agent 拟定可调）
+  LSTCKT_BOND_DROP: 4,   // 警告+封停口径：两人与总监羁绊下降幅度（Agent 拟定可调）
+  LSTCKT_ROOM_REL_DROP: 5,   // 调房口径：刘诗彤↔韩云伊关系略降幅度（韩云伊搬去曹可甜间，Agent 拟定可调）
+  lstckt25Settle(st, mode) {
+    st = st || this.st;
+    const inRoster = m => m.status === "active" || m.status === "branch" || m.status === "idft";
+    const lst = st.members.find(m => m.name === "刘诗彤" && inRoster(m));
+    const ckt = st.members.find(m => m.name === "曹可甜" && inRoster(m));
+    if (!lst || !ckt) return { text: "记录里找不到当事人的在册信息——人事系统出了岔子。", tone: "blocked" };
+    this.relAdd(st, lst.id, ckt.id, -this.LSTCKT_REL_DROP);
+    const relNote = "刘诗彤↔曹可甜关系-" + this.LSTCKT_REL_DROP;
+    let text;
+    if (mode === "punish") {
+      if (!st.flags.wageWaiveList) st.flags.wageWaiveList = [];
+      st.flags.wageWaiveList.push({ name: "曹可甜", era: st.era, start: st.month, months: 3 });   // 停发工资 3 个月（2025-11 起算含当月，跨年泛化）
+      ckt.note = (ckt.note ? ckt.note + "；" : "") + "2025-11 小号疑云 · 惩罚（停发工资 3 个月）";
+      this.addLog(st, st.month, "曹可甜 停发工资 3 个月（小号疑云·疑以小号发表针对刘诗彤言论，无实锤按涉嫌处理；" + relNote + "）。", "bad");
+      text = "处罚通报贴在训练室门口：曹可甜，涉嫌以个人账号发表针对队友的不当言论、违反艺人管理条例——即日起停发工资三个月。通报的末尾写的不是「查实」，是「涉嫌」。\n\n曹可甜把手机交了上去，一遍一遍地说那不是她的小号。刘诗彤从头到尾没说一句话——通报贴出来的时候，她只是把自己那份训练表拿走了。";
+    } else if (mode === "none") {
+      lst.note = (lst.note ? lst.note + "；" : "") + "2025-11 小号疑云 · 无证据不作处理（仅警告勿违纪）";
+      ckt.note = (ckt.note ? ckt.note + "；" : "") + "2025-11 小号疑云 · 无证据不作处理（仅警告勿违纪）";
+      this.addLog(st, st.month, "刘诗彤/曹可甜 警告谈话（小号疑云·无证据不作处理，仅警告勿违纪；" + relNote + "）。", "normal");
+      text = "调查结论写得很克制：账号未实名，现有证据无法认定归属，不作处理。你把两个人分别叫进办公室，只交代了一件事——条例就放在每个人桌上，谁踩线，谁负责。\n\n小号没有再更新。训练室里那道看不见的缝，还在。";
+    } else {
+      const uy = parseInt(st.era, 10) + Math.floor((st.month - 1 + 2) / 12);
+      const um = (st.month - 1 + 2) % 12 + 1;
+      const until = uy + "-" + (um < 10 ? "0" + um : "" + um);
+      for (const m of [lst, ckt]) {
+        m.liveBan = true;
+        m.liveBanUntil = until;
+        m.bond = this.clamp((m.bond || 0) - this.LSTCKT_BOND_DROP, 1, 100);
+        m.note = (m.note ? m.note + "；" : "") + "2025-11 小号疑云 · 警告+口袋48封禁 3 个月（至 " + until + " 自动恢复；羁绊-" + this.LSTCKT_BOND_DROP + "）";
+      }
+      this.addLog(st, st.month, "刘诗彤/曹可甜 警告 + 口袋48封禁 3 个月（小号疑云，至 " + until + " 自动恢复；羁绊-" + this.LSTCKT_BOND_DROP + "；" + relNote + "）。", "bad");
+      text = "警告谈话一场接一场，随后两个人的账号同时停更——「账号维护三个月，恢复时间另行通知」。公告没有点名，但排练室里每个人都知道为什么。\n\n两人的座位被调开了。有些人之间隔着的距离，三个月未必够。";
+    }
+    /* 【宿舍调整（用户口径 2026-12-25，同日修订：曹可甜搬离 + 韩云伊延迟结算）】
+       ① 刘诗彤与曹可甜同住 → 曹可甜搬入合规空位间（无则单开一间）；
+       ② 韩云伊分支延迟结算：韩云伊 2025-12-05 批次入册，事件窗口（2025-11）尚不在册
+         ——置 flags.lstcktDormPending，入册后的 monthStart 经 lstcktDormTick 补结算：
+         条件仍为「刘诗彤与韩云伊同宿舍」→ 韩云伊搬入曹可甜房间（满员替换一名原舍友）
+         + 刘诗彤↔韩云伊关系略降（LSTCKT_ROOM_REL_DROP）。
+       未建宿舍/当事人不在池/本就不同间 → 无变动；不写 dormLastAdjust（冷却不变）。 */
+    const dormTails = [];
+    const mvKT = this.dormMoveApart(st, "刘诗彤", "曹可甜", "小号疑云调房");
+    if (mvKT) dormTails.push("当晚，曹可甜的行李搬去了另一间宿舍。");
+    st.flags.lstcktDormPending = true;   // 韩云伊入册后由 lstcktDormTick 补结算（一次性）
+    if (dormTails.length) text += "\n\n" + dormTails.join("\n");
+    return { text: text, tone: "normal" };
+  },
+
   /* 【2026·4月·刘若熙涉毒言论事件（用户口径 2026-12-19 对话批次）】
      二十三期预备生刘若熙直播中发表涉毒不良言论（视频被截屏扩散）。决策二选一
      （decisions.lrx26，选项挂 tag/value 由 UI 登记、effect 只结算——同源陷阱①）：
@@ -10310,6 +10557,146 @@ const Game = {
       text = "道歉声明连夜发出：「本人已于昨日完成毛发检测，结果全部阴性。直播中的言论是极其错误且不负责任的玩梗，我为自己的无知向所有人道歉。」\n\n同一条声明里附了处罚公告：账号封禁三个月、停发工资三个月、暂停一切公演安排至 " + stageUntil + "。\n\n热评第一写着：「阴性不代表你可以说这种话。」这条评论被顶了四万次——声明有效，教训更深。";
     }
     return { text: text, tone: "normal" };
+  },
+
+  /* 【2026·2月·二十三期三人综合评定（用户口径 2026-12-25 对话批次）】
+     马跃前来告知：徐佳琳/韩云伊/康圣洁三人在二十三期生中的综合评定理论上不达标，
+     按惯例都是解约劝退，但由于二十三期持续以来的事情，三人在粉丝心目中印象较深，
+     特来请示意见。动态事件：三人任何一人在册（active/branch/idft）即触发，
+     left/不在册不触发；文案按在册人数变动（data_story_2026.js m2_26_p23review）。
+     逐人三选一（decisions.p23Review26 按人记录 {out:[],train:[],none:[]}，
+     登记权只归本结算函数——同源陷阱①；选项仅挂 pickMode="p23Review26" 无 tag/value）：
+     · out   解约劝退：协商解约，公司支出违约金 P23REVIEW_PENALTY（15 万/人·预备生约，
+             同 LRX26_PENALTY 口径，Agent 拟定可调）；终止同时清 liveBan（AGENTS 口袋48口径）。
+     · train 加强训练：一次性支出 P23REVIEW_TRAIN_COST（40 万/人，Agent 拟定可调；
+             约为唱功/舞蹈/MC 三项一对一特训打包 60 万的折让），视为对其进行
+             不包含演技的分项训练各一次——唱功/舞蹈/MC 各 +6（封顶 90，
+             syncPwr 重算聚合实力），不增加羁绊值。
+     · none  不作处理：档案留档，不结算。
+     池口径：按姓名+在册定位，升格入队/转籍后同样命中（不限队籍——事件门控规范）。 */
+  P23REVIEW_NAMES: ["徐佳琳", "韩云伊", "康圣洁"],
+  P23REVIEW_PENALTY: 15,     // 单人解约违约金（万，Agent 拟定可调）
+  P23REVIEW_TRAIN_COST: 40,  // 单人加强训练一次性支出（万，Agent 拟定可调）
+  /* 【2026·1月·新生公演站位风波（用户口径 2026-12-25 晚五批次）】刘诗彤依打投成绩
+     质疑站位、两案拍板（tag show23Stage）的羁绊变动幅度（Agent 拟定可调）：
+     rescore 重新赋分调整站位（倾向王婧）→ 刘诗彤羁绊上升；
+     keep    维持当前站位（倾向陶莺）→ 刘诗彤羁绊下降。 */
+  STAGE23_BOND_UP: 4,        // rescore 档刘诗彤羁绊上升幅度
+  STAGE23_BOND_DROP: 4,      // keep 档刘诗彤羁绊下降幅度
+  p23Review26Pool(st) {
+    st = st || this.st;
+    return st.members.filter(m => this.P23REVIEW_NAMES.indexOf(m.name) >= 0
+      && (m.status === "active" || m.status === "branch" || m.status === "idft"));
+  },
+  p23Review26Settle(st, dst) {
+    st = st || this.st;
+    const pool = this.p23Review26Pool(st);
+    if (!pool.length) return { text: "记录里找不到三人的在册信息——人事系统出了岔子。", tone: "blocked" };
+    const outNames = [], trainNames = [], noneNames = [];
+    let cost = 0;
+    for (const m of pool) {
+      const v = dst ? dst[m.id] : "none";
+      if (v === "out") {
+        m.status = "left";
+        m.liveBan = false; m.liveBanUntil = null;
+        m.captain = false; m.vice = false;
+        m.note = (m.note ? m.note + "；" : "") + "2026-02 二十三期综合评定 · 协商解约离团（公司支出违约金 " + this.P23REVIEW_PENALTY + " 万）";
+        cost += this.P23REVIEW_PENALTY;
+        outNames.push(m.name);
+        this.addLog(st, st.month, m.name + " 二十三期综合评定不达标 · 协商解约离团（违约金 " + this.P23REVIEW_PENALTY + " 万）。", "bad");
+      } else if (v === "train") {
+        if (m.skills) {
+          for (const sk of ["vo", "da", "mc"]) m.skills[sk] = Math.min(90, m.skills[sk] + 6);
+          this.syncPwr(m);
+        } else if (m.pwr != null) m.pwr = Math.min(90, m.pwr + 6);
+        m.note = (m.note ? m.note + "；" : "") + "2026-02 二十三期综合评定 · 加强训练（唱功/舞蹈/MC 分项各一次，一次性支出 " + this.P23REVIEW_TRAIN_COST + " 万）";
+        cost += this.P23REVIEW_TRAIN_COST;
+        trainNames.push(m.name);
+        this.addLog(st, st.month, m.name + " 加强训练：唱功/舞蹈/MC 分项各一次（一次性支出 " + this.P23REVIEW_TRAIN_COST + " 万，羁绊不变）。", "normal");
+      } else {
+        noneNames.push(m.name);
+        this.addLog(st, st.month, m.name + " 二十三期综合评定 · 不作处理（档案留档）。", "normal");
+      }
+    }
+    if (cost) st.money = Math.max(0, st.money - cost);
+    this.recordDecision("p23Review26", { out: outNames, train: trainNames, none: noneNames });
+    const segs = [];
+    if (outNames.length) segs.push("解约协议一份一份签完——公司按合同支出违约金合计 " + (this.P23REVIEW_PENALTY * outNames.length) + " 万，" + outNames.join("、") + " 离团。马跃把收回来的工牌在手里掂了掂：「评定是纸面的，热搜是实在的——这一笔，买的是安静。」");
+    if (trainNames.length) segs.push("训练表当天排定：" + trainNames.join("、") + " 的名字排在第一行——唱功、舞蹈、主持的课各补一遍，训练费 " + (this.P23REVIEW_TRAIN_COST * trainNames.length) + " 万一笔批复。练的是本事，不掺人情：课上得再多，交情也不会因此升温，全看她们自己肯不肯吃苦。");
+    if (noneNames.length) segs.push(noneNames.join("、") + " 的评定报告被你压回了文件夹——不作处理，档案留档，下季度复评。");
+    return { text: segs.join("\n\n"), tone: "normal" };
+  },
+
+  /* 【2026·1月·刘诗彤直播不雅词汇攻击黑粉（用户口径 2026-12-25 晚六批次）】
+     挂在站位风波（m1_26_stage23）之后（monthly26[1] 同月链序），限刘诗彤在籍。
+     两案（tag lstLive26，data_story_2026.js m1_26_lstlive）：
+     · ban   封禁直播：口袋48封停 3 个月（liveBan=true + liveBanUntil=起点+2 月
+       含当月计，2026-01 拍板 → 至 2026-03、2026-04 起自动恢复；生效判定经
+       Game.liveBanActive 同源——AGENTS 口袋48封禁口径）；
+     · out   解约：协商解约离团，公司支出解约金 LSTLIVE26_PENALTY（预备生约口径
+       同 P23REVIEW_PENALTY，Agent 拟定可调）；终止同时清 liveBan 标记（AGENTS 口径）。
+     幂等卫兵用 decisions.lstLive26（登记权归选项 tag/value——同源陷阱①）。 */
+  LSTLIVE26_PENALTY: 15,     // 解约金（万，预备生约口径·Agent 拟定可调）
+  lstLive26Settle(st, mode) {
+    st = st || this.st;
+    const m = st.members.find(x => x.name === "刘诗彤"
+      && (x.status === "active" || x.status === "branch" || x.status === "idft"));
+    if (!m) return { text: "记录里找不到刘诗彤的在册信息——人事系统出了岔子。", tone: "blocked" };
+    if (mode === "out") {
+      m.status = "left";
+      m.liveBan = false; m.liveBanUntil = null;   // 离团终止处理清封禁标记（AGENTS 口径）
+      st.money = Math.max(0, st.money - this.LSTLIVE26_PENALTY);
+      m.note = (m.note ? m.note + "；" : "") + "2026-01 直播不雅词汇攻击黑粉 · 协商解约离团（解约金 " + this.LSTLIVE26_PENALTY + " 万）";
+      this.addLog(st, st.month, "刘诗彤 直播不雅词汇攻击黑粉 · 协商解约离团（解约金 " + this.LSTLIVE26_PENALTY + " 万）。", "bad");
+      return { text: "解约协议摆上桌的时候，谁都没有多说什么——从年末的小号疑云到站位风波，再到今晚这一场直播，每一页纸摞起来，都比这一次的直播切片厚。\n\n她签得很快。解约金由公司按合同支出，工牌收回，直播账号当晚注销。排练厅的站位表上，有一个名字从此不会再被念到。", tone: "normal" };
+    }
+    /* ban：口袋48封停 3 个月（起点+2 月含当月计，跨年泛化） */
+    const uy = parseInt(st.era, 10) + Math.floor((st.month - 1 + 2) / 12);
+    const um = (st.month - 1 + 2) % 12 + 1;
+    const until = uy + "-" + (um < 10 ? "0" + um : "" + um);
+    m.liveBan = true;
+    m.liveBanUntil = until;
+    m.note = (m.note ? m.note + "；" : "") + "2026-01 直播不雅词汇攻击黑粉 · 口袋48封禁 3 个月（至 " + until + " 自动恢复）";
+    this.addLog(st, st.month, "刘诗彤 直播不雅词汇攻击黑粉 · 口袋48封禁 3 个月（至 " + until + " 自动恢复）。", "bad");
+    return { text: "处罚公告没有点到名字，只写了一行：某成员直播言行不当，账号封禁三个月，恢复时间另行通知。\n\n直播间黑屏的那一晚，切片还在群里传。马跃把舆情监测的截图收进文件夹，只说了一句：「下不为例——再有下一次，就不是封账号能解决的事了。」", tone: "normal" };
+  },
+
+  /* 【2026·10月·刘诗彤私密翻牌泄露（用户口径 2026-12-26 凌晨批次）】
+     大量与粉丝的私密翻牌被爆出：向粉丝透露与曹可甜的矛盾；沈馨/曾昕妍事件中录音的
+     是柳雨呈、初期传话挑起二人矛盾的是李继醇；她因此认为柳雨呈表里不一、李继醇
+     拉帮结派针对自己，并宣传了原计划本月亮相的二十五期生不好看。
+     结算 lstLeak26Settle 三案：
+     · out   解约：协商解约离团，公司支出违约金 LSTLEAK26_PENALTY（正式约口径
+       同吴婳祎案 30 万，Agent 拟定可调）；终止同时清 liveBan 标记（AGENTS 口径）。
+     · idft  移籍 IDFT：停公演安排，转直播岗（保留合约）——口径同吴婳祎案
+       （status="idft"、team=IDFT、清 branch 字段与职务）。
+     · warn  仅警告：约谈警示，无数值结算（档案留档）。
+     幂等卫兵用 decisions.lstLeak26（登记权归选项 tag/value——同源陷阱①）。 */
+  LSTLEAK26_PENALTY: 30,     // 解约违约金（万，正式约口径·Agent 拟定可调）
+  lstLeak26Settle(st, mode) {
+    st = st || this.st;
+    const m = st.members.find(x => x.name === "刘诗彤"
+      && (x.status === "active" || x.status === "branch" || x.status === "idft"));
+    if (!m) return { text: "记录里找不到刘诗彤的在册信息——人事系统出了岔子。", tone: "blocked" };
+    if (mode === "idft") {
+      m.status = "idft"; m.team = "IDFT"; m.branchTeam = null; m.branchLabel = null;
+      m.captain = false; m.vice = false;
+      m.note = (m.note ? m.note + "；" : "") + "2026-10 私密翻牌泄露 · 移入 IDFT（停公演，转直播岗）";
+      this.addLog(st, st.month, "刘诗彤 移入 IDFT（私密翻牌泄露风波）。", "bad");
+      return { text: "公告连夜发出：刘诗彤暂停公演安排，转入 IDFT 以直播工作为主。合约还在，公演的名单上却没有她了。\n\n离组那天她收拾得很慢。泄露出去的翻牌截图还在各个群里传——那些她只说给粉丝听的话，如今全公司都听见了。", tone: "normal" };
+    }
+    if (mode === "out") {
+      m.status = "left";
+      m.liveBan = false; m.liveBanUntil = null;   // 离团终止处理清封禁标记（AGENTS 口径）
+      st.money = Math.max(0, st.money - this.LSTLEAK26_PENALTY);
+      m.note = (m.note ? m.note + "；" : "") + "2026-10 私密翻牌泄露 · 协商解约离团（违约金 " + this.LSTLEAK26_PENALTY + " 万）";
+      this.addLog(st, st.month, "刘诗彤 私密翻牌泄露 · 协商解约离团（违约金 " + this.LSTLEAK26_PENALTY + " 万）。", "bad");
+      return { text: "解约协议摆上桌时，比以往任何一次都安静。从小号疑云到站位风波，再到今晚被爆出的翻牌——马跃把这一年的舆情记录按月份码好，放在了协议旁边，谁也没翻。\n\n她签了字。违约金由公司按合同支出，工牌收回，账号注销。这场由翻牌开始的风波，最后也以一份翻不到的空白档案收尾。", tone: "normal" };
+    }
+    /* warn：仅警告——约谈警示，无数值结算 */
+    m.note = (m.note ? m.note + "；" : "") + "2026-10 私密翻牌泄露 · 内部警告（约谈警示，档案留档）";
+    this.addLog(st, st.month, "刘诗彤 私密翻牌泄露 · 内部警告（约谈警示）。", "normal");
+    return { text: "约谈进行了两个小时。条例翻了一遍，教训讲了一轮——没有处罚，没有公告，只有一句「下不为例」记进了档案。\n\n她走出办公室时脸上没什么表情。泄露出去的话收不回来，柳雨呈、李继醇那两页旧账，也再也没有人当面提起。", tone: "normal" };
   },
 
   /* 【2021·10月·熊素君归队（用户口径 2026-XX 对话批次）】CKG48 公开招募归队：
@@ -10618,6 +11005,32 @@ const Game = {
       }
     }
 
+    /* 【2026·杨思怡出道拍板追补（用户口径 2026-12-26 凌晨批次）】6月私密聊天记录事件
+       （m6_26_ysy，tag ysy26）拍板 debut（警告但允许出道）→ 十月随二十五期生同批入册
+       （同①口径建 PREP 卡；史实中并未出道，无史实卡）：
+       · pop 略高于同期（黑流量：同期 rnd(8,14) 均值 11 → 固定 15~18）；
+       · 与同批二十五期生关系较差（逐一 relAdd -6，仅对在册同批卡）；
+       · birth 虚构 "2008-05"【用户口径 2026-12-26 授权虚构——同期生日考据缺，
+         按同期年龄段拟定，待考据更正】。
+       cancel（取消出道计划）/ 未决策（直开 2027、fast 跳过剧情）→ 永不入册。
+       旧档自愈：st.month>=10 且已决策 debut 且查无卡即补建（幂等，同①补漏口径）。 */
+    if (st.era === "2026" && st.decisions.ysy26 === "debut" && st.month >= 10
+      && !st.members.some(x => x.name === "杨思怡")) {
+      const ysy = {
+        id: "j杨思怡", name: "杨思怡", team: "PREP", gen: "二十五期生",
+        pop: 15 + this.rnd(0, 3), bond: 8, status: "active",
+        birth: "2008-05",   // 【虚构·用户口径 2026-12-26 授权】待考据更正
+        note: "2026-06 聊天记录风波拍板允许出道（二十五期生同批入册；初始人气略高〔黑流量〕·与同批关系较差）",
+        since: { y: 2026, m: 10 },
+      };
+      st.members.push(ysy);
+      for (const c of st.members) {
+        if (c === ysy || c.gen !== "二十五期生" || c.status === "left") continue;
+        this.relAdd(st, ysy.id, c.id, -6);
+      }
+      this.addLog(st, st.month, "新成员入队：杨思怡（PREP · 二十五期生）——2026-06 聊天记录风波拍板保留出道，随二十五期生同批亮相（与同批关系较差）。", "good");
+    }
+
     /* 【2023】CGT48 一/二期生入团批次收口（用户口径特殊处理，在建卡后、离团表处理前）：
        成立后按批次月序追补建 CGT48 卡 / 全年未成立则 12 月转 GNZ48 委培（幂等，
        详见 mountCgt23Join）——先建卡再走②离团，保证同月「开团+离团」时序（如何渝欣） */
@@ -10828,10 +11241,14 @@ const Game = {
       if (st.era === "2021" && typeof STORY.orig21Intro === "function") {
         steps.push({ type: "vn", title: "总选之后 · 新公演先上", pages: STORY.orig21Intro(st) });
       } else {
+        /* 史实化年份（STAGE_REAL 有本线配置）与通用模板年份的引导文案分口 */
+        const hasReal = this.stageTeams(st).some(t => this.stageRealCfg(st, t));
       steps.push({ type: "vn", title: "总选之后 · 一年成绩单", pages: [
         { nar: true, t: "总选举的灯光刚落，舞台总监马跃抱着一叠资料敲开了总监办公室的门。" },
         { s: "马跃", cls: "", t: "总监，总选举是一年成绩单的报告——名次是粉丝给的答案，但奖励不能缺席：接下来的公演站位，得重新安排了。" },
-        { s: "马跃", cls: "", t: "大歌十六个站位，solo 到五人的 unit 也各留了一个。站得越靠前，人气涨得越猛——但站位若和总选成绩差得离谱，孩子们心里会有意见。站位表已经放到「公演站位调整」里了，一支队伍一支队伍来，每队占一点行动力。" },
+        { s: "马跃", cls: "", t: hasReal
+          ? "今年的公演歌单也定了——各队的 unit 曲目和编制都按新公演排好了，站位表已经放到「公演站位调整」里，一支队伍一支队伍来，每队占一点行动力。"
+          : "大歌十六个站位，solo 到五人的 unit 也各留了一个。站得越靠前，人气涨得越猛——但站位若和总选成绩差得离谱，孩子们心里会有意见。站位表已经放到「公演站位调整」里了，一支队伍一支队伍来，每队占一点行动力。" },
         { s: "马跃", cls: "", t: "当然，您要是忙不过来，年末我按总选成绩默认排好。但有些话……还是由您亲口安排的好。" },
         { nar: true, t: "（本月起行动区新增「公演站位调整」：逐队拍板，每队 1 行动点；年末仍未拍板的队伍将按总选成绩自动排站。）" },
       ] });
@@ -10910,6 +11327,7 @@ const Game = {
           强制弹宿舍安排窗；flags.dormIntroDone 防重播）。 */
     this.dormReconcile(st);
     this.dormPendingCheck(st);
+    this.lstcktDormTick(st);   // 小号疑云·韩云伊分支延迟结算（入册后补查，一次性）
     if (st.era === "2016" && st.month === 1 && !st.flags.dorm && !st.flags.dormIntroDone) {
       st.flags.dormIntroDone = true;
       steps.push({ type: "vn", title: "生活中心", pages: [
@@ -13569,6 +13987,15 @@ const Game = {
       const ev = pool[this.rnd(0, pool.length - 1)];
       if (ev) steps.push(this.buildEventStep(ev, st));
     }
+    /* ⑤* 【2026·新生公演延后（用户口径 2026-12-25）】1月站位风波拍板 rescore
+       （重新赋分调整站位）→ 新生公演延后一个月上演：2月月度表内被 gate 拦下不播，
+       3月末注入演出叙事（同 teb48Buy25 次月注入/12月兜底口径——以「月===3」为唯一
+       注入窗，无需一次性旗标：月末链中退重跑同月自动重注入，过月后不再触发；
+       keep 档或未触发站位风波的档照常 2月上演）。 */
+    if (st.era === "2026" && st.decisions.show23Stage === "rescore" && st.month === 3) {
+      const showLive = (STORY.monthly26[2] || []).find(e => e.id === "m2_26_show23live");
+      if (showLive) steps.push({ type: "chain", events: [showLive] });
+    }
 
     /* ⑤' 【2023·GNZ48 组阁（用户口径 2026-XX）】恢复旗号小组阁（主线③）完成的次月，
        周马/陈文泽来电（按兼任分支，call 函数形态）→ 挂断后起 GNZ48 组阁窗（pickMode
@@ -15994,6 +16421,161 @@ const Game = {
     st.month += 1;
     st.ap = this.apPerMonth(st);   // 剧情模式 4 / 经营模式 5（BIZ.AP_PER_MONTH）
     this.save();
+  },
+
+  /* ==================== 调试/测试·真实链快进器 fastForward（2026-12-23） ====================
+     headless 逐月推进：monthStart → endMonth → 自动拍板 → advanceMonth；跨年自动吃 ending
+     并调用下一线 carryTo——正确模拟跨年（快速通道做不到），供专项测试与调试面板
+     （js/debug-panel.js 独立插件，不入部署包）共用，不再依赖快速通道过月实测。
+
+     用法：
+       Game.fastForward(toEra, toMonth, {
+         fromEra: "2025",               // 可选：起始线（默认=目标线本身，不跨年）
+         resume: true,                  // 可选：在当前存档上续推（默认新开档）
+         mode: "biz",                   // 可选：经营模式开局（仅新开档生效）
+         decisions: { sxzxy25: "ban" }, // 前置决策注入（满足事件 gate）
+         flags: { liuTape26Done: true },// 前置旗标注入
+         choiceMap: { "*": 0, 事件id: 1 },  // 自动拍板：事件 id→选项下标（默认 0；
+                                        //   下标按 gate 过滤后的可见选项计）
+         maxMonths: 60,                 // 安全上限（防 blocked 死循环）；缺省按目标月距+24 自动推算
+       });
+     返回 { st, trace }：trace 逐月记录 {era, month, ran[], errors[], blocked[]}。
+
+     已知边界（v1）：pickMode 点将窗 headless 不展开（仅调 run 登记决策标签，真实队籍
+     变更走调试面板手动改或直改 st）；过月门禁未满足（2024 底线/总选门禁等）记入
+     blocked 并停止，不无限空转。 */
+  fastForward(toEra, toMonth, opts) {
+    opts = opts || {};
+    const resume = !!opts.resume && !!this.st;
+    const fromEra = opts.fromEra || toEra;
+    if (!resume) {
+      const st0 = this.newGame(opts.name || "FF", null, fromEra);
+      if (opts.mode === "biz") this.applyBizInit(st0);
+    }
+    /* 注意：跨年 carryTo 会整体替换 this.st——循环内一律用 this.st 取当前状态，
+       不得缓存旧引用（缓存会导致跨年判断/返回值全部落空）。 */
+    if (opts.decisions) Object.assign(this.st.decisions, opts.decisions);
+    if (opts.flags) Object.assign(this.st.flags, opts.flags);
+    const CM = opts.choiceMap || {};
+    const trace = [];
+    /* 【maxMonths 默认按目标距离推算（2026-12-23 修）】旧默认 60 个月会把跨多年长距离
+       快进（2016→2025 需 108 个月）截停在半路（表现为停在第 5 年初）。默认改为
+       「到目标的月距 + 24 个月冗余」，仅显式传 opts.maxMonths 时才用调用方上限。 */
+    const st0 = this.st;
+    const need = st0 ? ((parseInt(toEra, 10) - parseInt(st0.era, 10)) * 12 + (toMonth - st0.month)) : 12;
+    const maxMonths = opts.maxMonths != null ? opts.maxMonths : Math.max(12, need + 24);
+
+    const pickChoice = (ev) => {
+      const cs = (ev.choices || []).filter(c => c.gate !== false);
+      if (!cs.length) return null;
+      const want = CM[ev.id] != null ? CM[ev.id] : (CM["*"] != null ? CM["*"] : 0);
+      const ch = cs[Math.min(Math.max(0, want), cs.length - 1)];
+      return (ch && !ch.pickMode) ? ch : (cs.find(c => !c.pickMode) || null);
+    };
+    const resolveStep = (step, tr) => {
+      if (!step) return;
+      /* chain 内月度事件为原始 ev（无 type——UI 播放时才经 buildEventStep 构造）：
+         headless 在此补构造，保证 tag 登记/接线归一化与真链口径一致。
+         【gate 必须先检（2026-12-23 修）】真实 UI 只展示 gate 通过的事件，pages 等函数
+         因此可以放心读取 gate 所保证的字段（如 decisions.xxx.members）；headless 若跳过
+         gate 硬构造 pages，读取未注册决策对象即抛错，整个快进静默中断。 */
+      if (!step.type && (step.choices || step.pages || step.text)) {
+        if (step.gate && !step.gate(this.st)) return;   // gate 不过 = 真实 UI 不展示，跳过
+        step = this.buildEventStep(step, this.st);
+      }
+      if (step.type === "chain" && Array.isArray(step.events)) { step.events.forEach(e2 => resolveStep(e2, tr)); return; }
+      if (step.type !== "vn" || !Array.isArray(step.choices)) return;
+      const ch = pickChoice(step);
+      if (!ch) return;
+      try { tr.ran.push({ ev: step.title || "", choice: ch.label, ret: ch.run() }); }
+      catch (e) { tr.errors.push((step.title || "") + " · " + ch.label + ": " + String(e && e.message || e)); }
+    };
+
+    /* 【自动主线兜底（2026-12-23）】headless 快进无法手动执行月度行动，而部分年份的
+       过月门禁由行动进度驱动（2024 总选月门禁须 act24.stage≥1、猎星少女底线月份须
+       打满 4 场比拼）——每月月初检查，临近门禁自动补做最小主线动作。
+       opts.autoMainline = false 可关闭。 */
+    const autoMainline = (tr) => {
+      if (opts.autoMainline === false) return;
+      const st = this.st;
+      if (st.era !== "2024") return;
+      try {
+        /* 总选月门禁：7 月末拦截——6 月起自动补做谈话（含默认章程拍板 idftAll） */
+        if (st.month >= 6 && st.act24 && !st.act24.done && st.act24.stage < 1) {
+          const r = this.doAction("act24");
+          if (r && r.tone === "act24reform") this.applyGeReform24("idftAll");
+          tr.ran.push({ ev: "主线④谈话·章程拍板（自动）", choice: "act24 → idftAll" });
+        }
+        /* 猎星少女底线月份：年末前打不满剩余场次即拦——自动选队出战+默认点将 */
+        const h = st.hx24;
+        if (!st.flags.hx24Done && h && !h.winner) {
+          const need = 4 - h.rounds.length;
+          if (need > 0 && 12 - st.month < need) {
+            const teams = this.hx24EligibleTeams(st).filter(t => !h.rounds.some(r2 => r2.team === t));
+            for (const t of teams.slice(0, need)) {
+              const rr = this.doAction("hx24", { team: t });
+              tr.ran.push({ ev: "猎星少女比拼（自动）", choice: t });
+              if (!rr || rr.tone === "blocked") break;
+            }
+            if (h.winner) {
+              const seats = STORY.HX24_SEATS || 5;
+              const ids = st.members
+                .filter(m => (m.status === "active" || m.status === "branch") && !m.hall
+                  && (this.stageTeamOf(m) === h.winner || this.teamKeyOf(m) === h.winner))
+                .slice(0, seats).map(m => m.id);
+              if (ids.length === seats) {
+                this.applyHx24(ids);
+                tr.ran.push({ ev: "猎星少女点将（自动）", choice: h.winner + " ×" + seats });
+              }
+            }
+          }
+        }
+      } catch (e) { tr.errors.push("主线自动兜底: " + String(e && e.message || e)); }
+    };
+
+    for (let guard = 0; guard < maxMonths; guard++) {
+      const st = this.st;
+      const tr = { era: st.era, month: st.month, ran: [], errors: [], blocked: [] };
+      trace.push(tr);
+      autoMainline(tr);   // 行动驱动的过月门禁自动兜底（2024 总选门禁/猎星少女底线等）
+      /* 【资金兜底（2026-12-23）】长距离快进全程自动拍板，资金极易花穿——月末破产
+         ending 会直接跳过当年剩余月份（2024·8 破产 → 9~12 月被吞 → carryTo2025），
+         目标月总选/站位等状态全部错位。破产口径为「连续两月赤字」（debt≥2）且月末
+         把资金钳到 0，故月初仅补负数拦不住第二个月——低于兜底线即回补。
+         keepAlive（默认 true），opts.keepAlive = false 可关闭（测破产线用）。 */
+      if (opts.keepAlive !== false && this.st.money < this.BIZ_KEEPALIVE_MONEY) {
+        this.st.money = this.BIZ_KEEPALIVE_MONEY;
+        tr.ran.push({ ev: "资金兜底（自动）", choice: "资金回补至 " + this.BIZ_KEEPALIVE_MONEY + " 万" });
+      }
+      /* 【逐月 try/catch（2026-12-23 修）】任何一月抛错（数据边界/事件函数缺陷）不得
+         让异常穿透到调用方——面板按钮表现为「没反应」。记入 errors 并停止，日志可见。 */
+      try {
+        this.monthStart().forEach(s2 => resolveStep(s2, tr));   // 月初事件（告别/扫描类）同拍板
+        var monthSteps = this.endMonth();
+        monthSteps.forEach(s2 => resolveStep(s2, tr));
+      } catch (e) {
+        tr.errors.push("月处理异常: " + String(e && e.message || e));
+        break;
+      }
+      const ending = monthSteps.find(s => s.type === "ending");
+      /* 过月门禁拦截（endMonth 兑底块：单页 vn 无选项且文案含「不能过月」）→ 停止防死循环 */
+      const blocked = !ending && monthSteps.length === 1 && monthSteps[0].type === "vn"
+        && !(monthSteps[0].choices || []).length
+        && JSON.stringify(monthSteps[0].pages || []).indexOf("不能过月") >= 0;
+      if (blocked) tr.blocked.push(monthSteps[0].title || "");
+      if (ending) {
+        if (st.era === toEra) break;   // 目标线年末已到（12 月终局态）
+        const nextEra = String(parseInt(st.era, 10) + 1);
+        const fn = this["carryTo" + nextEra];
+        if (typeof fn !== "function") { tr.errors.push("缺 carryTo" + nextEra); break; }
+        fn.call(this);
+        continue;
+      }
+      if (blocked) break;
+      this.advanceMonth();
+      if (this.st.era === toEra && this.st.month >= toMonth) break;
+    }
+    return { st: this.st, trace };
   },
 
   /* 当前月份显示 */

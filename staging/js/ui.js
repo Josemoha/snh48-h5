@@ -409,6 +409,11 @@ const UI = {
               this.showP23PromotePicker(finish);
               return;
             }
+            if (ch.pickMode === "p23Review26") {
+              this.closeModal();
+              this.showP23ReviewPicker(finish);   // 【2026·2月】二十三期三人综合评定逐人拍板窗
+              return;
+            }
             if (ch.pickMode === "prepStagePromote") {
               this.closeModal();
               this.showPrepStagePromotePicker(finish);
@@ -831,10 +836,12 @@ const UI = {
   },
 
   /* 【经营模式】序章路线抉择的概括式拍板（pro.pathChoices 多轮 / pathChoice 单轮）：
-     每轮一张卡（场景名 + 选项 + hint），登记 tag / 抉择记录 / apply 落地与完整序章同构。 */
-  bizPathChoices(onDone) {
+     每轮一张卡（场景名 + 选项 + hint），登记 tag / 抉择记录 / apply 落地与完整序章同构。
+     proOverride【2026-12-26】：外部传入序章对象（2025→2026 继承入口传 prologue26Carry
+     ——CGT 路线抉择照走，缺省取本线 prologue）。 */
+  bizPathChoices(onDone, proOverride) {
     const st = Game.st;
-    const pro = Game.prologueOf(st.era);
+    const pro = proOverride || Game.prologueOf(st.era);
     const rounds = [];
     if (pro.pathChoices && pro.pathChoices.length) rounds.push(...pro.pathChoices);
     else if (pro.pathChoice) rounds.push(pro.pathChoice);
@@ -1130,7 +1137,9 @@ const UI = {
         reader.onload = () => {
           const r = Game.loadFastFromSave(name, era, String(reader.result));
           this.toast(r.msg);
-          if (r.ok) { this.closeModal(); this.showPrologue(); }
+          /* 2026 存档直读开局同为「继承进入」：播继承序章（prologue26Carry·用户口径
+             2026-12-26），与结局画面入口同构；其余年份照走完整序章。 */
+          if (r.ok) { this.closeModal(); this.showPrologue(String(era) === "2026"); }
         };
         reader.readAsText(file);
       };
@@ -1166,11 +1175,14 @@ const UI = {
     this.modal(c);
   },
 
-  showPrologue() {
+  /* showPrologue(carry26)【2026-12-26 用户口径】carry26=true 时 2026 线播继承序章
+     （STORY.prologue26Carry——结局画面「进入下一年」/快速通道读取 2025 年末存档入口；
+     直开 2026 仍走完整 prologue26）。 */
+  showPrologue(carry26) {
     this.showScreen("screen-vn");
     /* 按 era 取对应序章（2016 任职会议 / 2017 本部新章 / 2018 星阵重列 / 2019 双岸 / 2026 临危受命 / 2027 年度决策会议） */
     const pro = Game.st.era === "2027" ? STORY.prologue27
-      : Game.st.era === "2026" ? STORY.prologue26
+      : Game.st.era === "2026" ? (carry26 ? STORY.prologue26Carry : STORY.prologue26)
       : Game.st.era === "2025" ? STORY.prologue25
       : Game.st.era === "2024" ? STORY.prologue24
       : Game.st.era === "2023" ? STORY.prologue23
@@ -1291,7 +1303,12 @@ const UI = {
 
     body.onclick = () => {
       if (idx < pages.length - 1) { idx++; renderPage(); }
-      else showStyleChoice();
+      else {
+        /* 序章管理风格加成：styles 缺省/空表（继承序章 prologue26Carry——继承档
+           startStyle 已定）时直进路线抉择，不出空选择框 */
+        if (pro.styles && pro.styles.length) showStyleChoice();
+        else runPathChoices(pro.pathChoices ? pro.pathChoices.slice() : (pro.pathChoice ? [pro.pathChoice] : []));
+      }
     };
     renderPage();
   },
@@ -5740,6 +5757,34 @@ const UI = {
     });
   },
 
+  /* 【2026·2月】二十三期三人综合评定逐人拍板窗（用户口径 2026-12-25 批次；动态：
+     池=徐佳琳/韩云伊/康圣洁三人在册者——升格/转籍后同样命中；
+     默认全员预填「不作处理」——低点击量规范，只需点击需变更的成员；
+     落地在 Game.p23Review26Settle，decisions.p23Review26 由结算函数登记）。 */
+  showP23ReviewPicker(onDone) {
+    const st = Game.st;
+    const targets = Game.p23Review26Pool(st);
+    this.showTeamAssignPicker({
+      title: "二十三期综合评定 · 逐人拍板",
+      sub: "默认全员「不作处理」（档案留档，下季度复评）；只需点击需变更的成员：解约劝退（公司支出违约金）/ 加强训练（一次性支出，唱功/舞蹈/MC 分项各一次、不加羁绊）。",
+      pool: targets,
+      teams: [
+        { key: "out",   label: "解约劝退（支出违约金）", cls: "" },
+        { key: "train", label: "加强训练（一次性支出）", cls: "" },
+        { key: "none",  label: "不作处理", cls: "" },
+      ],
+      defaultKey: "none",
+      cardInfo: m => (m.gen ? m.gen + " · " : "") + m.team + " · 人气" + m.pop,
+      confirmLabel: "处理意见敲定 →",
+      onConfirm: dst => {
+        const res = Game.p23Review26Settle(st, dst);
+        this.renderGame();
+        this.toast(res.text);
+        if (onDone) onDone();
+      },
+    });
+  },
+
   /* 开拓者六人点将窗（2017 分团线伏笔：六人随总监移籍 SHY48/CKG48） */
   showPioneerPicker(onDone) {
     const st = Game.st;
@@ -5977,13 +6022,14 @@ const UI = {
     const teams = Game.stageTeams(st);
     const stg = Game.stageInit(st);
     const c = this.card("公演站位调整 · 选择队伍",
-      "总选落幕，公演站位可以重新排了。逐队拍板：大歌 16 人站位 + solo/双人/三人/四人/五人 unit 各一。\n（每队 1 行动点；年末仍未拍板的队伍，将默认按总选成绩自动排站）");
+      "总选落幕，公演站位可以重新排了。逐队拍板：大歌 16 人站位 + unit 编制（已史实化公演的队伍按真实曲目排 unit，其余沿用通用模板：solo/双人/三人/四人/五人 unit 各一）。\n（每队 1 行动点；年末仍未拍板的队伍，将默认按总选成绩自动排站）");
     const grid = this.el("div", "pick-grid");
     for (const t of teams) {
       const n = Game.stageRoster(st, t).length;
       const b = this.el("button", "pick-btn", "");
       const label = Game.stageTeamLabel(t);
-      b.innerHTML = label + '<span class="pb-team">' + (stg.done[t] ? "已拍板 ✓（可重排） · " : "未拍板 · ") + n + " 人</span>";
+      const stgName = Game.stageStageName(st, t);
+      b.innerHTML = label + (stgName ? "《" + stgName + "》" : "") + '<span class="pb-team">' + (stg.done[t] ? "已拍板 ✓（可重排） · " : "未拍板 · ") + n + " 人</span>";
       b.onclick = () => {
         this.closeModal();
         const r = Game.doAction("stageSet", { team: t });
@@ -6003,8 +6049,12 @@ const UI = {
     const st = Game.st;
     const roster = Game.stageRoster(st, team);   /* 含兼任成员（剧情兼任/分团TOP1兼任本部） */
     const stg = Game.stageInit(st);
-    /* 编辑态：pos {id:rank} / units {solo,duo,trio,quad,quint} / sel 当前选中成员 */
-    const pos = {}, units = { solo: [], duo: [], trio: [], quad: [], quint: [] };
+    /* unit 槽位规格统一走引擎出口（史实公演按曲槽 u0..uN，通用模板 solo..quint 兼容旧档） */
+    const spec = Game.stageUnitSpec(st, team);
+    const stgName = Game.stageStageName(st, team);
+    /* 编辑态：pos {id:rank} / units {槽位key: [成员id]} / sel 当前选中成员 */
+    const pos = {}, units = {};
+    spec.forEach(sp => { units[sp.key] = []; });
     if (stg.done[team] && stg.pos[team]) {
       for (const id in stg.pos[team]) pos[id] = stg.pos[team][id];
       for (const k in units) units[k] = (stg.units[team] && stg.units[team][k] || []).slice();
@@ -6018,13 +6068,12 @@ const UI = {
     const base = Game.stageBaseline(st, team);
     const rankInTeam = {};
     base.forEach((id, i) => { rankInTeam[id] = i + 1; });
-    const sizes = { solo: 1, duo: 2, trio: 3, quad: 4, quint: 5 };
-    const uLabels = { solo: "solo unit", duo: "双人 unit", trio: "三人 unit", quad: "四人 unit", quint: "五人 unit" };
+    const specKeys = spec.map(sp => sp.key);
     const byId = id => roster.find(m => m.id === id);
     const nameOf = id => { const m = byId(id); return m ? m.name : "?"; };
-    const unitCount = id => ["solo","duo","trio","quad","quint"].reduce((s,k) => s + (units[k].indexOf(id) >= 0 ? 1 : 0), 0);
+    const unitCount = id => specKeys.reduce((s, k) => s + (units[k].indexOf(id) >= 0 ? 1 : 0), 0);
 
-    const c = this.card("公演站位 · " + Game.stageTeamLabel(team), "");
+    const c = this.card("公演站位 · " + Game.stageTeamLabel(team) + (stgName ? "《" + stgName + "》" : ""), "");
     const body = this.el("div", "stage-editor");
     c.appendChild(body);
     const errBox = this.el("div", "", "");
@@ -6057,26 +6106,26 @@ const UI = {
       }
       body.appendChild(grid);
 
-      /* unit 五行 */
-      for (const k of ["solo", "duo", "trio", "quad", "quint"]) {
+      /* unit 各行（按槽位规格：史实公演显示曲名，通用模板显示编制名） */
+      for (const sp of spec) {
         const row = this.el("div", "stage-unit-row");
         row.style.cssText = "display:flex;align-items:center;gap:4px;margin-bottom:4px;font-size:12px";
-        const lab = this.el("div", "", uLabels[k]);
-        lab.style.cssText = "width:70px;flex:none;color:#555";
+        const lab = this.el("div", "", sp.song + "（" + sp.size + "人）");
+        lab.style.cssText = "width:150px;flex:none;color:#555;" + (stgName ? "font-weight:600" : "");
         row.appendChild(lab);
-        for (let i = 0; i < sizes[k]; i++) {
-          const id = units[k][i];
+        for (let i = 0; i < sp.size; i++) {
+          const id = units[sp.key][i];
           const cell = this.el("div", "stage-slot", "");
           cell.style.cssText = "border:1px dashed #aaa;border-radius:6px;padding:3px 6px;cursor:pointer;color:#333;background:" + (id ? "#fff7e6" : "#fafafa");
           if (id) {
             cell.textContent = nameOf(id);
-            cell.onclick = () => { units[k].splice(units[k].indexOf(id), 1); render(); };
+            cell.onclick = () => { units[sp.key].splice(units[sp.key].indexOf(id), 1); render(); };
           } else {
             cell.textContent = "+";
             cell.onclick = () => {
               if (!sel) return;
               if (unitCount(sel) >= 2) { errBox.textContent = nameOf(sel) + " 已编入 2 个 unit（每人至多两个）。"; return; }
-              units[k].push(sel); sel = null; render();
+              units[sp.key].push(sel); sel = null; render();
             };
           }
           row.appendChild(cell);
@@ -7612,11 +7661,17 @@ const UI = {
            王子杰去世改由 2026·4月事件挂载（理念冲突抉择），序章无死亡描述。 */
         if (st.era === "2025") {
           Game.carryTo2026();
-          /* 【修复（用户口径 2026-12-03）】2025→2026 为「直接进游戏画面」衔接（不走序章）：
-             此前只 renderGame 不切屏——画面仍停在结算界面，表现为「无法进入 2026 线」；
-             补 showScreen 切到游戏屏（同 renderGame 后再切屏的其它入口口径）。 */
-          this.showScreen("screen-game");
-          this.renderGame();
+          /* 【补序章（用户口径 2026-12-26）】2025→2026 继承入口改播继承序章
+             （STORY.prologue26Carry：基于 prologue26 改继承语境，王子杰去世不提及
+             〔4月事件挂载〕，CGT 路线抉择照走并作为主线，管理风格加成跳过）；
+             enterGame 走 monthStart——1 月月初流程（离团表/宿舍自愈等）与其余
+             年份跨年入口同构。经营模式跳过 VN 序章：走概括拍板 CGT 路线。 */
+          if (Game.st.mode === "biz") {
+            this.showScreen("screen-game");
+            this.bizPathChoices(() => this.enterGame(true), STORY.prologue26Carry);
+          } else {
+            this.showPrologue(true);
+          }
           return;
         }
         if (st.era === "2026") Game.carryTo2027();
