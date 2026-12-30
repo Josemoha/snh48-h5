@@ -49,6 +49,9 @@
 
    决策标签（st.decisions）：speech27（序章发言）/ filmPledge27 / whSite27 /
      strength27 / duty27 / hallReturn27 / geStrategy / sponsor27 / filmPick27 /
+     lnFilm27（影视部焕新·立项会谈刘念转入拍板：film 转入影视部〔team HALL+film 标记，
+       恒不进 30 岁通用安置池〕/ stay 不移动〔2027.6 起 lnG30Due 放行毕业安置〕；
+       getter 动态 choices·仅一次）/
      theater27FixStyle（修复路线施工口径：keep 原貌修复 / new 整体翻新）/
      theater27Site（选址路线定址：oldtown 老城音乐街区 / riverside 滨江新区）/
      ge2027Top1（总选第一，连霸升堂基准——引擎 resolveGE 统一登记）。
@@ -306,7 +309,13 @@ STORY.scenes27 = {
     { nar: true, t: "（WHN48 正式开业：此后每月为总账带来 25 万收入。成立名单见成员页「WHN48」标签页。）" },
   ],
 
-  /* ---------- 影视部：立项会谈（0→1，纯叙事；谈话对象按 2026 决策分支） ---------- */
+  /* ---------- 影视部：立项会谈（0→1；谈话对象按 2026 决策分支） ----------
+     【刘念转入选项（用户口径 2026-12-30）】影视部焕新主线中追加一次把刘念移到影视部的
+     拍板（tag lnFilm27，choices 用 getter 动态生成——刘念在册且未转入、未拍板过才出现）：
+     ①film 转入影视部（team HALL + film 标记，影视部标签页，不再参与偶像排班；
+       热度+4 士气+3·数值 Agent 拟定可调）——film=true 后她恒不进 30 岁通用安置池；
+     ②stay 不移动——她留在偶像序列，2027.6 起（或 6 月未完成焕新主线时）开启其毕业安置
+     （g30Pool 经 lnG30Due 时点化放行；两案互斥均登记 lnFilm27，仅此一次）。 */
   filmStart: {
     label: "影视部 · 立项会谈",
     pages: st => {
@@ -320,6 +329,33 @@ STORY.scenes27 = {
         { s: "孙珍妮", cls: "", t: "总监，欢迎来「探班」。影视部不是没人想干事——是想干事的人，等一个拍板的人。我转过来这两年，看着项目一个个从「再议」变成「不了了之」。" },
         { s: "陆婷玉", cls: "", t: "（把剧本摞推过来）我补一句实在的：库里有七个本子，三个能开机。缺的不是故事，是一次敢把「开机」两个字印在横幅上的机会。" },
         { s: "叶盛", cls: "speaker-yesheng", t: "（小声）两位把话说到这份上了。总监，年度方向就等您拍板了。" },
+      ];
+    },
+    /* choices 用 getter 动态生成（playScene 按 scene.choices 直读，函数形态不支持）：
+       刘念在册（active/rest/branch/idft）且未转入影视部、且 lnFilm27 未拍板 → 出两案 */
+    get choices() {
+      const st = (typeof Game !== "undefined" && Game.st) || null;
+      if (!st || st.decisions.lnFilm27) return null;
+      const ln = st.members.find(m => m.name === "刘念" && !m.film
+        && (m.status === "active" || m.status === "rest" || m.status === "branch" || m.status === "idft"));
+      if (!ln) return null;
+      return [
+        { label: "「把她签进影视部——她等这一天很久了。」", hint: "刘念转入影视部（影视约·不再参与偶像排班）；热度+4 士气+3。转入后不再进入 30 岁通用毕业安置",
+          tag: "lnFilm27", value: "film",
+          apply: st => {
+            const m = st.members.find(x => x.name === "刘念" && !x.film
+              && (x.status === "active" || x.status === "rest" || x.status === "branch" || x.status === "idft"));
+            if (!m) return "（刘念已不在册——档案无从调转。）";
+            m.captain = false; m.vice = false; delete m.sub;
+            m.team = "HALL"; m.film = true;
+            m.note = (m.note ? m.note + "；" : "") + "2027 影视部焕新 · 转入影视部（影视约）";
+            st.heat = Math.min(100, st.heat + 4); st.morale = Math.min(100, st.morale + 3);
+            Game.addLog(st, st.month, "刘念转入影视部（影视部焕新主线承接签约；热度+4 士气+3）。", "good");
+            return "谈话散场前，你把她的档案从预备生的名册里抽了出来，放进了影视部那一格。她愣了两秒，然后笑了：「其实我列过一个清单——如果有一天能回来拍戏，第一部想演什么。」\n\n签约照上，她站在" + (Game.filmLeadName(st) === "鞠婧祎" ? "大师姐" : "孙珍妮和陆婷玉") + "身边。影视部的工牌，她当天就领了。";
+          } },
+        { label: "「再等等——她还在舞台上。」", hint: "不移动：刘念留在偶像序列；2027 年 6 月起开启她的毕业安置（续约/影视约/毕业/转岗）",
+          tag: "lnFilm27", value: "stay",
+          apply: st => "你把她的档案轻轻推回原位。她还在舞台上，还挂在预备生的名册里——只是人事台账她生日的那一栏旁边，从此多了一行小字：年满三十的安置程序，今年六月启动。" },
       ];
     },
   },
@@ -359,18 +395,25 @@ STORY.scenes27 = {
     },
   },
 
-  /* ---------- 影视部：开播之夜（杀青后当月月末自动触发） ---------- */
+  /* ---------- 影视部：开播之夜（杀青后当月月末自动触发） ----------
+     【保留成员回归注脚（用户口径 2026-12-30）】2025 安置中选择保留合约的影视部成员
+     （note 含「合约保留，影视约继续履行」·engine.film27KeepRegister 已在月末钩子完成
+     重新入册登记）按实际名单出注脚页；快速档无保留成员则不加页。 */
   filmAir: st => {
     const epic = st.decisions && st.decisions.filmPick27 === "epic";
     const jjy = Game.filmLeadName(st) === "鞠婧祎";
-    return [
+    const keepers = st.members.filter(m => m.status === "active" && m.team === "HALL" && m.film
+      && (m.note || "").indexOf("合约保留，影视约继续履行") >= 0);
+    const arr = [
       { nar: true, t: epic
         ? "《江声浩荡》首播当晚，收视曲线一路走高。评论区置顶最长的一条写着：「没想到，这条河拍正剧，是有底子的。」"
         : "《营业中！星梦剧场》首播当晚，热搜挂了三条。弹幕刷得最齐的一句是：「原来剧场的日常，比剧本还好看。」" },
       { nar: true, t: (jjy ? "大师姐" : "孙珍妮和陆婷玉") + "把收视曲线截图发进了影视部的工作群，配文只有四个字：「继续拍。」\n\n影视部的灯，从今晚起，重新算点亮了。" },
-      { s: "王婧", cls: "speaker-wangjing", t: "（深夜发来消息）影视部这条线，你盘活了。堂哥当年想做的「把故事讲给更多人听」，今天算是落了地的一半。（平台版权收入 80 万已入账；热度+12 士气+3。）" },
+      { s: "王婧", cls: "speaker-wangjing", t: "（深夜发来消息）影视部这条线，你盘活了。堂哥当年想做的「把故事讲给更多人听」，今天算是落了地的一半。版权款今晚已经到账，外界的关注也压不住了——明早的例会，我要看你们趁热打铁的排期。" },
       { nar: true, t: "（★主线二「影视部焕新」达成：项目播出完成。此后影视部将作为常设板块参与后续剧情。）" },
     ];
+    if (keepers.length) arr.push({ nar: true, t: "还有一页安静的小注脚：2025 年影视部停用时选择留下的人——" + keepers.map(m => m.name).join("、") + "——名字重新写回了影视部的在册名册。停用的那两年，他们的合约一直没断；如今灯亮了，人也就正式回来了。" });
+    return arr;
   },
 
   /* ---------- 主线六·修复：方案立项（0→1，纯叙事；仅 d.theater26=repair 档） ---------- */

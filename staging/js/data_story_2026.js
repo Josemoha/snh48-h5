@@ -47,12 +47,18 @@
      ysy26（6月二十五期生杨思怡聊天记录风波拍板·用户口径 2026-12-26 凌晨批次·无门控
      必定触发：cancel 取消出道〔十月不入册永不出道〕/ debut 警告后允许出道〔十月随
      二十五期生同批入册追加——monthStart 追补钩子建卡：pop 略高〔黑流量〕·与同批
-     关系-6·birth 虚构 2008-05 待考据更正〕）
+     关系-6·birth 虚构 2008-05 待考据更正〕）/
+     ckt26（12月曹可甜缺勤急电拍板·用户口径 2026-12-30 批次·来电模拟：list 支付备案
+     资金修改名单去除曹可甜〔录制照常〕/ delay 支付更高资金延迟录制重派顶替
+     〔浙江卫视关系-5〕——delay 案后续 events ckt26sub 点将顶替人选，
+     decisions 值=人选姓名）/ ckt26sub（顶替人选落地·engine.ckt26SubPick 登记）
      —— 供后续剧情回收（见 docs/DESIGN.md）。
    旗标（st.flags）：originalSongs / originalSongsStarted / wuhan48 / cgtPromoted / p23Promoted /
      zj26Legacy / zj26Winter（4月王子杰事件两案口径记录）/
      theater26Repair / theater26NewSite（12月危楼两案口径记录）/
-     theater26Closed（12月剧场停用·日常公演移址临时场地，口径记录）。
+     theater26Closed（12月剧场停用·日常公演移址临时场地，口径记录）/
+     ckt26Pick（12月曹可甜缺勤·延迟录制案待点将）/ ckt26SubDone（顶替人选已落地）/
+     tvExt（外务平台名录已扩容·完成阿吉的卫视联动后）/ tvRel（外务平台关系值表）。
    ========================================================================== */
 
 "use strict";
@@ -1504,6 +1510,80 @@ STORY.monthly26[12].push({
     { label: "「转任工作人员——留下，换一种身份。」", hint: "尝试转岗（羁绊越高成功率越高）；未谈拢则荣誉毕业",
       tag: "liuGrad26", value: "staff",
       effect: st => Game.liuZy26GradSettle(st, "staff") },
+  ],
+});
+
+/* ========================================================================
+   12月：曹可甜缺勤急电（用户口径 2026-12-30 批次，新增剧情·来电模拟）
+   --------------------------------------------------------------------------
+   12.30 上午，叶盛从浙江卫视外务录制现场打来急电：名单上的曹可甜没到现场。
+   你寻找一番后才发现她回学校参加考试——据称和叶盛微信请过假；但从叶总早上
+   急躁的语气看，他根本没看到那条微信，自然也没法批假。
+   两案拍板（tag ckt26，通话内拍板·call.choices=true）：
+   ① list 支付备案资金（STORY.CKT26_FIX 20 万·Agent 拟定可调），请浙江卫视重新
+     修改名单去除曹可甜——录制照常进行，与平台关系不受影响；
+   ② delay 支付更高资金（STORY.CKT26_DELAY 45 万·Agent 拟定可调），请浙江卫视
+     延迟录制、重新派遣新成员顶替——与浙江卫视关系略微下降（-5）。
+   【两段式链序（含 pickMode 点将窗的事件不走来电路径，见 ui.stepVN 口径）】
+   事件本体为纯来电（无 pickMode）；delay 案拍板后由随后的 m12_26_cktmSub 承接
+   顶替人选点将窗（pickMode="ckt26sub" → UI.showCkt26SubPicker 单人点将，
+   engine.ckt26SubPick 落地·登记 decisions.ckt26sub=人选姓名）。
+   gate：曹可甜在册（active/branch/idft）+ 幂等 !decisions.ckt26——离册/已拍板
+   不触发；delay 案选项 gate 需顶替池非空（Game.cktSub26Pool）。
+   ======================================================================== */
+STORY.CKT26_FIX = 20;     // 备案修改名单费用（万·Agent 拟定可调）
+STORY.CKT26_DELAY = 45;   // 延迟录制+重派顶替费用（万·Agent 拟定可调·高于备案案）
+STORY.monthly26[12].push({
+  id: "m12_26_cktm",
+  title: "12月 · 缺席的名单",
+  gate: st => !st.decisions.ckt26 && !!st.members.find(m => m.id === "caoketian"
+    && (m.status === "active" || m.status === "branch" || m.status === "idft")),
+  call: { mode: "phone", caller: "叶盛", sub: "外务现场急电",
+    complaint: "（电话那头背景音嘈杂，人声鼎沸）总监！我都打了三遍了——人还没找着，导播间已经在催名单了！",
+    choices: true },
+  pages: st => [
+    { s: "叶盛", cls: "speaker-yesheng", t: "总监，出岔子了。今天上午浙江卫视的录制，名单上的曹可甜到现在没到现场——电话不接，人联系不上，导播间已经在问我这份名单到底怎么算。" },
+    { nar: true, t: "你让她先等等，一边安抚录制组，一边打给生活中心、托宿管阿姨挨个房间找——最后才在预备生排班表的缝隙里找到答案：曹可甜回学校参加期末考试去了。据她说，考前就跟叶盛微信请过假。" },
+    { nar: true, t: "可从叶总早上急躁的语气来看，他根本没看到那条微信——自然，也谈不批假。那条请假消息，压在他几百条未读的工作群消息里，谁也没翻到那一页。" },
+    { s: "叶盛", cls: "speaker-yesheng", t: "（电话那头深吸了一口气）……微信的事回头再说，现在先把台里应付过去。两条路都得花钱，您拍板。" },
+  ],
+  choices: [
+    { label: "支付备案资金，请浙江卫视重新修改名单去除曹可甜", hint: "资金-" + STORY.CKT26_FIX + "万；录制照常进行，与平台关系不受影响",
+      tag: "ckt26", value: "list",
+      effect: st => {
+        st.money -= STORY.CKT26_FIX;
+        Game.addLog(st, st.month, "浙江卫视录制名单备案修改（去除曹可甜），费用 " + STORY.CKT26_FIX + " 万。", "normal");
+        return "备案修改的费用打过去之后，浙江卫视那边动作很快：导播间的白板上，她的名字被划掉，录制照常进行。你把这件事记在了小本子上——回头发试卷的时候，得跟她好好谈谈请假这件事该怎么请。";
+      } },
+    { label: "支付更高的资金，请浙江卫视延迟录制，重新派遣新成员来顶替", hint: "资金-" + STORY.CKT26_DELAY + "万；与浙江卫视的关系略微下降；挂断后点将顶替人选",
+      tag: "ckt26", value: "delay",
+      gate: st => Game.cktSub26Pool(st).length > 0,
+      effect: st => {
+        st.money -= STORY.CKT26_DELAY;
+        Game.tvRelAdd(st, "浙江卫视", -5);
+        st.flags.ckt26Pick = true;
+        Game.addLog(st, st.month, "浙江卫视录制延迟一场（曹可甜缺勤），费用 " + STORY.CKT26_DELAY + " 万；与浙江卫视的关系略微下降。", "normal");
+        return "好话说了一箩筐，又加了一笔改期的费用，浙江卫视才勉强点头：录制延到下午，但名单上空出来的位置，必须补一个人上去。叶盛在电话里应下，回头就问你——点谁？";
+      } },
+  ],
+});
+
+/* 延迟录制案承接：顶替人选点将窗（pickMode="ckt26sub" → UI.showCkt26SubPicker）。
+   不走来电路径（含 pickMode 的事件不走来电，见 ui.stepVN 口径）；gate 承接
+   decisions.ckt26 === "delay"——仅延迟录制案拍板后触发，人选落地（decisions.ckt26sub
+   登记）后关闭。 */
+STORY.monthly26[12].push({
+  id: "m12_26_cktmSub",
+  title: "12月 · 顶替的人选",
+  gate: st => st.decisions.ckt26 === "delay" && !st.decisions.ckt26sub
+    && Game.cktSub26Pool(st).length > 0,
+  pages: st => [
+    { nar: true, t: "挂断电话不到一小时，浙江卫视那边回了准话：录制可以延到下午，但名单上空出来的位置，必须补一个人上去。" },
+    { s: "叶盛", cls: "speaker-yesheng", t: "（赶回办公室，外套都没脱）总监，费用我这边谈妥了，就差您一个名字——点谁去？" },
+  ],
+  choices: [
+    { label: "确定顶替人选", hint: "点将一人（除曹可甜外全团在籍成员·非殿堂·非影视部）",
+      pickMode: "ckt26sub" },
   ],
 });
 

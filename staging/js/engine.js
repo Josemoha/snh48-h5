@@ -465,6 +465,76 @@ const Game = {
     return ["SII", "NII", "HII", "X"].filter(t => !st.orig || !st.orig[t]);
   },
 
+  /* 【外务平台关系（用户口径 2026-12-30）】与外务平台（卫视）的合作名录与关系值。
+     · 名录：2016 开档仅四家（央视/上海卫视/北京卫视/广东卫视）；
+       完成阿吉的卫视联动（tv 行动首次成功）后扩容常见卫视频道（含浙江卫视）。
+     · 兜底补建卡：事件出现关系升降但平台不在名录时，tvRelAdd 自动补挂
+       flags.tvPlatsExtra（flags 全线 Object.assign 跨年携带，同源陷阱②无需
+       逐 carryTo 登记），并记一次月志；tvPlats 合并去重后展示。
+     · 关系值：缺省 50（中性，Agent 拟定可调）；存 st.flags.tvRel。
+     · 消费点：浙江卫视延迟录制案（m12_26_cktm 选项②）关系略微下降。 */
+  TV_PLATS_BASE: ["央视", "上海卫视", "北京卫视", "广东卫视"],
+  TV_PLATS_EXT: ["湖南卫视", "浙江卫视", "江苏卫视", "山东卫视"],   // 扩容名录（Agent 拟定可调·含浙江卫视）
+  TV_REL_DEFAULT: 50,
+  tvPlats(st) {
+    st = st || this.st;
+    const list = this.TV_PLATS_BASE.concat(st.flags && st.flags.tvExt ? this.TV_PLATS_EXT : []);
+    if (st.flags && st.flags.tvPlatsExtra) {
+      for (const p of st.flags.tvPlatsExtra) if (list.indexOf(p) < 0) list.push(p);
+    }
+    return list;
+  },
+  tvRelOf(st, name) {
+    st = st || this.st;
+    const rel = st.flags && st.flags.tvRel;
+    return rel && rel[name] != null ? rel[name] : this.TV_REL_DEFAULT;
+  },
+  tvRelAdd(st, name, delta) {
+    st = st || this.st;
+    st.flags = st.flags || {};
+    st.flags.tvRel = st.flags.tvRel || {};
+    /* 兜底补建卡（用户口径 2026-12-30）：事件出现关系升降但平台未建卡（不在名录）
+       时自动补挂扩展名录并记月志；扩容解锁后同名平台经 tvPlats 去重不重复展示。 */
+    if (this.tvPlats(st).indexOf(name) < 0) {
+      st.flags.tvPlatsExtra = st.flags.tvPlatsExtra || [];
+      if (st.flags.tvPlatsExtra.indexOf(name) < 0) {
+        st.flags.tvPlatsExtra.push(name);
+        this.addLog(st, st.month, "外务平台补建卡：" + name + " 因外务事件进入合作名录。", "normal");
+      }
+    }
+    const cur = st.flags.tvRel[name] != null ? st.flags.tvRel[name] : this.TV_REL_DEFAULT;
+    st.flags.tvRel[name] = this.clamp(cur + delta, 0, 100);
+    return st.flags.tvRel[name];
+  },
+  /* 阿吉的卫视联动首次成功完成 → 名录扩容（幂等；月志记一次） */
+  tvExtUnlock(st) {
+    st = st || this.st;
+    if (st.flags.tvExt) return false;
+    st.flags.tvExt = true;
+    this.addLog(st, st.month, "阿吉的卫视联动跑通之后，湖南/浙江/江苏/山东四家卫视加入外务合作名录。", "normal");
+    return true;
+  },
+
+  /* 【曹可甜缺勤急电（m12_26_cktm·用户口径 2026-12-30）】顶替人选池：
+     在籍可外派（active/branch·非殿堂·非影视部·非 IDFT 代役中）且非曹可甜本人。 */
+  cktSub26Pool(st) {
+    st = st || this.st;
+    return st.members.filter(m => (m.status === "active" || m.status === "branch")
+      && !m.hall && !m.film && m.id !== "caoketian");
+  },
+  /* 延迟录制案的顶替落地：登记 decisions.ckt26sub=人选姓名（幂等），无数值结算
+     （用户口径未定，宁缺毋滥）；月志记录。 */
+  ckt26SubPick(id) {
+    const st = this.st;
+    const m = st.members.find(x => x.id === id);
+    if (!m || m.status === "left" || m.status === "rest" || m.hall || m.id === "caoketian")
+      return { text: "该成员无法顶替录制。", tone: "blocked" };
+    this.recordDecision("ckt26sub", m.name);
+    st.flags.ckt26SubDone = true;   // 顶替落地（2027 线可回收钩子）
+    this.addLog(st, st.month, "浙江卫视外务顶替：" + m.name + " 临时接替曹可甜随组录制（延迟录制案）。", "normal");
+    return { text: m.name + " 的名字报到了浙江卫视的导播间。录制延后两小时重启，一切照常——只是后台的通告单上，「临时顶替」四个字旁边，多了一个当天才认识节目组的名字。", tone: "good" };
+  },
+
   /* 2016 原创路线策划事件先行立项的队伍注记（行动 desc/选队窗分口唯一出口；
      决策 tag 为 2016 立项标记——暂缓档 tag=defer 不计入） */
   origPrePlanned(st) {
@@ -5695,7 +5765,10 @@ const Game = {
   /* 30 岁安置池：在籍（本部/暂休/分团/IDFT）、非殿堂/影视部、出生年月已知、
      月龄≥360、未曾安置（flags.g30_*）、赵嘉敏按用户口径排除、
      刘增艳按用户口径排除（2026-12-21：不进通用毕业安置——其毕业公演（m11_26_lzy）
-     次月走专项安置 m12_26_lzy_grad / Game.liuZy26GradSettle，本池排除避免双通道） */
+     次月走专项安置 m12_26_lzy_grad / Game.liuZy26GradSettle，本池排除避免双通道）、
+     刘念按用户口径时点化排除（2026-12-30：1993-11 出生签约即满 31 岁——2025/2026
+     不进通用安置池〔刚签约即触发安置与叙事拧巴〕；2027.6 起开启其毕业安置——
+     若已在影视部焕新主线中转入影视部（film 标记），由池内 !m.film 自然排除） */
   g30PoolAll(st) {
     st = st || this.st;
     return st.members.filter(m =>
@@ -5703,8 +5776,18 @@ const Game = {
       && !m.hall && m.team !== "HALL" && !m.film
       && m.name !== "赵嘉敏"
       && m.name !== "刘增艳"
+      && !(m.name === "刘念" && !this.lnG30Due(st))
       && this.ageMonths(st, m) >= this.G30_AGE
       && !st.flags["g30_" + m.id]);
+  },
+
+  /* 【刘念毕业安置时点（用户口径 2026-12-30）】影视部焕新主线中追加一次转入选项
+     （scenes27.filmStart·tag lnFilm27）：不移动、或 6 月未完成焕新主线 → 2027.6 起
+     开启她的毕业安置（续约/影视约/毕业/转岗四项，演技 15 达标影视约可选）；
+     已转入影视部则 film=true 恒不进池。 */
+  lnG30Due(st) {
+    const y = parseInt(st.era, 10) || 0;
+    return y > 2027 || (y === 2027 && st.month >= 6);
   },
   /* 可拍板：本部在籍（active/rest/idft）或分团在籍且玩家兼任其所在分团（同 grad24 口径） */
   g30Decidable(st, m) { return true; },   // 【用户口径 2026-12-21】兼任门槛删除，全员可拍板
@@ -6950,6 +7033,19 @@ const Game = {
     if (f.stage === 1 && st.money < 30) return "资金不足（项目遴选至少需30万）";
     if (f.stage === 2 && st.money < 120) return "资金不足（开机投入需≥120万）";
     return null;
+  },
+
+  /* 【2027 主线二·重启完成登记（用户口径 2026-12-30）】2025 安置中选择保留合约的
+     影视部成员（note 含「合约保留，影视约继续履行」·在册 active·HALL·film）重新
+     入册登记：note 追加回归标记（幂等——已登记者跳过）；返回本次登记名单（供月志
+     与 filmAir 注脚页取用）。快速档无保留成员自然返回空。 */
+  film27KeepRegister(st) {
+    st = st || this.st;
+    const keepers = st.members.filter(m => m.status === "active" && m.team === "HALL" && m.film
+      && (m.note || "").indexOf("合约保留，影视约继续履行") >= 0
+      && (m.note || "").indexOf("重新入册登记") < 0);
+    for (const m of keepers) m.note += "；2027 影视部焕新重启 · 重新入册登记";
+    return keepers;
   },
 
   /* 【2027 主线二】影视部推进（阶段场景见 STORY.scenes27.film；立项→遴选→开机，播出在月末判定） */
@@ -13042,6 +13138,8 @@ const Game = {
         st.money = Math.max(0, st.money - 15);
         st.heat = this.clamp(st.heat + 8, 0, 100);
         st.burden = this.clamp(st.burden + 3, 0, 100);
+        /* 【外务平台关系】卫视联动首次成功完成 → 外务平台名录扩容（含浙江卫视） */
+        this.tvExtUnlock(st);
         res = { text: "阿吉带着卫视资源图谱冲进办公室，一个综艺舞台位当天敲定。（热度+8 资金-15万 叶盛负担+3）", tone: "good" };
         break;
       }
@@ -14205,7 +14303,13 @@ const Game = {
       st.money += 80;
       st.heat = this.clamp(st.heat + 12, 0, 100);
       st.morale = this.clamp(st.morale + 3, 0, 100);
-      this.addLog(st, st.month, "影视部年度项目开播！平台版权收入 80 万入账，热度大涨。", "main");
+      /* 【用户口径 2026-12-30】影视部重启主线完成：2025 安置中选择保留合约的影视部成员
+         重新入册登记（维持 2025 在册口径——继承档保留成员本就在册·影视部分类，此处做
+         回归登记接续叙事；快速档无保留成员〔维持现状〕自然跳过；filmAir 场景按名单
+         出注脚页）。 */
+      const keepers = this.film27KeepRegister(st);
+      this.addLog(st, st.month, "影视部年度项目开播！平台版权收入 80 万入账，热度大涨。"
+        + (keepers.length ? "2025 年安置中保留合约的 " + keepers.length + " 名影视部成员重新入册登记（" + keepers.map(m => m.name).join("、") + "）。" : ""), "main");
       steps.push({ type: "vn", title: "影视部 · 开播之夜", pages: STORY.scenes27.filmAir(st).map(p => ({ ...p, t: this.fmt(p.t) })) });
     }
 
@@ -15388,8 +15492,11 @@ const Game = {
      其余年份：虚构模板随机抽 5 部（保证 ≥2 部设女二号槽位）。 */
   filmSlate(st) {
     /* 【2025 用户口径】影视部停用：今年没有影视部投资项目（项目书为空、filmInvest 不可用；
-       8 月 filmEvent 仅结算去年回款×80%）。 */
-    if (st.era === "2025") return [];
+       8 月 filmEvent 仅结算去年回款×80%）。
+       【2026 停用延续（用户口径 2026-12-30）】影视部停用期贯穿 2026（filmInvest 行动本身
+       era≤2024 已门控）——项目书同样置空，杜绝 2024 延后立项窗口在停用期复活；
+       2027 焕新主线（主线②）重启后影视部恢复常设板块。 */
+    if (st.era === "2025" || st.era === "2026") return [];
     if (st.flags.filmSlate && st.flags.filmSlate.era === st.era) return st.flags.filmSlate.projects;
     /* 【延后立项规则（用户口径 2026-XX）】跨年时把上年项目书归档进 flags.filmSlateHist
        （era → 项目数组）：未立项（未投资）项目按延后窗口延续到之后年份可投（见

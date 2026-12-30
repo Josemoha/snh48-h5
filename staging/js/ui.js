@@ -297,6 +297,11 @@ const UI = {
               this.showGuofeng18Picker(finish);   // 《国风美少年》（2018）：内推名额单人点将
               return;
             }
+            if (ch.pickMode === "ckt26sub") {
+              this.closeModal();
+              this.showCkt26SubPicker(finish);   // 浙江卫视录制顶替（2026·12月曹可甜缺勤案）：单人点将
+              return;
+            }
             if (ch.pickMode === "ho2pick") {
               this.closeModal();
               this.showUnit18Picker("HO2", finish);
@@ -1704,6 +1709,21 @@ const UI = {
           : "") +
         "已拍板 " + doneN + " / " + teams.length + " 队" +
         (teams.length - doneN > 0 ? "，还有 " + (teams.length - doneN) + " 队未拍板（每队 1 行动点；年末未拍板队伍将按总选成绩自动排站）" : "（可重排，每队 1 行动点）")));
+      box.appendChild(c);
+    }
+
+    /* 【全线通用·外务平台关系（用户口径 2026-12-30）】合作卫视名录与关系值：
+       2016 开档四家；完成阿吉的卫视联动（tv 行动）后扩容常见卫视频道（含浙江卫视）。 */
+    {
+      const plats = Game.tvPlats(st);
+      const c = this.el("div", "quest-card");
+      const head = this.el("div", "quest-head", this.el("span", "quest-name", "外务平台"));
+      head.appendChild(this.el("span", "quest-tag " + (st.flags.tvExt ? "q-done" : "q-open"),
+        st.flags.tvExt ? "名录已扩容 · " + plats.length + " 家" : "合作中 · " + plats.length + " 家"));
+      c.appendChild(head);
+      c.appendChild(this.el("div", "quest-detail",
+        plats.map(p => p + " " + Game.tvRelOf(st, p)).join("　|　")
+        + (st.flags.tvExt ? "" : "　|　完成阿吉的卫视联动后，名录将扩容至更多卫视频道")));
       box.appendChild(c);
     }
 
@@ -6872,6 +6892,25 @@ const UI = {
       cardInfo: m => (m.status === "branch" ? m.branchTeam + " · " : m.team + " · ") + "人气" + m.pop + (m.pwr != null ? " 实力" + m.pwr : ""),
       onConfirm: ids => {
         const res = Game.guofeng18Pick(ids[0]);
+        this.renderGame();
+        this.toast(res.text);
+        if (onDone) onDone();
+      },
+    });
+  },
+
+  /* 【2026·12月】浙江卫视录制顶替单人点将（曹可甜缺勤·延迟录制案承接）：
+     候选池 Game.cktSub26Pool（除曹可甜外在籍可外派·非殿堂·非影视部）。 */
+  showCkt26SubPicker(onDone) {
+    const pool = Game.cktSub26Pool().sort((a, b) => (b.pop || 0) - (a.pop || 0));
+    this.showMultiPick({
+      title: "浙江卫视录制 · 顶替人选 点将1人",
+      sub: "录制延迟一场，名单空出的位置需要一人顶上——除曹可甜外全团在籍成员（非殿堂·非影视部）皆可点",
+      pool: pool, count: 1,
+      confirmLabel: "人选敲定 →",
+      cardInfo: m => (m.status === "branch" ? m.branchTeam + " · " : m.team + " · ") + "人气" + m.pop + (m.pwr != null ? " 实力" + m.pwr : ""),
+      onConfirm: ids => {
+        const res = Game.ckt26SubPick(ids[0]);
         this.renderGame();
         this.toast(res.text);
         if (onDone) onDone();
