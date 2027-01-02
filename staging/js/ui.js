@@ -108,6 +108,7 @@ const UI = {
       case "vn": this.stepVN(step, next); break;
       case "chain": this.stepChain(step.events, next); break;
       case "geResult": this.stepGEResult(step, next); break;
+      case "geInterim": this.stepGeInterim(step, next); break;
       case "rtResult": this.stepRTResult(step, next); break;
       case "ending": this.showEnding(step.grade); break;   // 终局不再回调
       default: next();
@@ -300,6 +301,16 @@ const UI = {
             if (ch.pickMode === "ckt26sub") {
               this.closeModal();
               this.showCkt26SubPicker(finish);   // 浙江卫视录制顶替（2026·12月曹可甜缺勤案）：单人点将
+              return;
+            }
+            if (ch.pickMode === "zjy16t") {
+              this.closeModal();
+              this.showZjy16TPicker(finish);   // NⅢ舞蹈教师风波（2016）：替换教师点将
+              return;
+            }
+            if (ch.pickMode === "brstage16") {
+              this.closeModal();
+              this.showBrStage16Picker(finish);   // 分团三队公演安排（2016·8月）：Team Z / Team J 各选一套
               return;
             }
             if (ch.pickMode === "ho2pick") {
@@ -498,12 +509,10 @@ const UI = {
     renderPage();
   },
 
-  /* 总选举结果 */
-  stepGEResult(step, next) {
-    const c = this.card(step.title, "打投、应援与一年的经营，都压在这串名字上");
-
-    /* 单行排名：名次 + 队徽 + 姓名 + （展示用）票数 */
-    const mkRow = r => {
+  /* 榜单单行排名（名次 + 队徽 + 姓名 + 展示用票数）——总选/速报/中报共用，公开方式同源 */
+  geRankRows(list) {
+    const box = this.el("div", "ge-list");
+    for (const r of list) {
       const row = this.el("div", "settle-row");
       row.appendChild(this.el("span", "", "第" + r.rank + "名"));
       const right = this.el("span", "sr-val" + (r.rank === 1 ? " sr-plus" : ""), "");
@@ -511,14 +520,33 @@ const UI = {
       right.appendChild(document.createTextNode(r.name));
       right.appendChild(this.el("span", "ge-votes", "　" + (r.votes / 10000).toFixed(1) + " 万票"));
       row.appendChild(right);
-      return row;
-    };
+      box.appendChild(row);
+    }
+    return box;
+  },
 
-    /* 完整 TOP48 总名单（滚动） */
-    c.appendChild(this.el("p", "ge-sub", "═══ TOP48 总名单 ═══"));
-    const list = this.el("div", "ge-list");
-    step.top48.forEach(r => list.appendChild(mkRow(r)));
-    c.appendChild(list);
+  /* 总选速报（5月）/ 中报（6月）——公开方式同当年总选 */
+  stepGeInterim(step, next) {
+    const c = this.card(step.title, step.sub || "速报与中报：最终总选的风向标");
+    c.appendChild(this.el("p", "ge-sub", "═══ 公开前" + (step.list ? step.list.length : 0) + "名 ═══"));
+    c.appendChild(this.geRankRows(step.list || []));
+    c.appendChild(this.el("p", "modal-text", "速报/中报收入 " + step.money + " 万已入账；最终总选结算时将扣除，不会重复获取。"));
+    const btn = this.el("button", "btn btn-primary modal-close", "收下榜单");
+    btn.onclick = () => {
+      this.closeModal();
+      this.stepVN({ title: "——", pages: step.pagesAfter || [] }, next);
+    };
+    c.appendChild(btn);
+    this.modal(c);
+  },
+
+  /* 总选举结果 */
+  stepGEResult(step, next) {
+    const c = this.card(step.title, "打投、应援与一年的经营，都压在这串名字上");
+
+    /* 完整 TOP48 总名单（滚动；组队制为 TOP33，口径由引擎按当年总选给出） */
+    c.appendChild(this.el("p", "ge-sub", "═══ TOP" + (step.top48 ? step.top48.length : 48) + " 总名单 ═══"));
+    c.appendChild(this.geRankRows(step.top48 || []));
 
     /* 分团 TOP7（【用户口径 2026-12-03】按实际分团建立情况动态显示——branchTop7
        为引擎按在册分团动态收集；旧存档/旧键 bejTop7/gnzTop7 兜底） */
@@ -543,7 +571,8 @@ const UI = {
       c.appendChild(nb);
     }
 
-    c.appendChild(this.el("p", "modal-text", "打投与门票为账面带来 " + step.money + " 万收入，全团热度大涨。"));
+    c.appendChild(this.el("p", "modal-text", "打投与门票为账面带来 " + step.money + " 万收入，全团热度大涨。"
+      + (step.interimDeduct ? "（已扣减速报/中报先期入账 " + step.interimDeduct + " 万，不重复计收）" : "")));
     const btn = this.el("button", "btn btn-primary modal-close", "见证这一夜");
     btn.onclick = () => {
       this.closeModal();
@@ -1933,13 +1962,14 @@ const UI = {
       const b5 = this.el("div", "quest-detail", "当前热度 " + st.heat + " / 100" + (marks.length ? "　|　里程碑：" + marks.join(" · ") : "　|　提示：会后找工作人员阿吉谈谈"));
       box.appendChild(mkCard("主线⑤ · 提高团体影响力",
         st.heat >= 80 ? "✔ 影响力出圈" : "进行中", st.heat >= 80 ? "q-done" : "q-open", b5));
-      /* 主线⑥ 原创公演（复刻模式：四套新复刻公演） */
+      /* 主线⑥ 原创公演（复刻模式：新复刻公演；队伍数经 headTeams 动态——XII 实存计入） */
       const rep17 = Game.isReplicate(st);
+      const nT6 = Game.headTeams(st).length;
       const b6 = this.el("div", "quest-detail",
-        ["SII", "NII", "HII", "X"].map(t => (st.orig[t] ? "✔ " : "○ ") + t).join("　")
-        + "　|　已完成 " + Game.origCount(st) + "/4 套（" + (rep17 ? "山本学：让它们像自己的舞台一样立起来" : "王子杰：自己的歌，才是根") + "）");
-      box.appendChild(mkCard(rep17 ? "主线⑥ · 四套新复刻公演" : "主线⑥ · 四队原创公演",
-        Game.origCount(st) >= 4 ? "✔ 全部首演" : "进行中", Game.origCount(st) >= 4 ? "q-done" : "q-open", b6));
+        Game.headTeams(st).map(t => (st.orig[t] ? "✔ " : "○ ") + t).join("　")
+        + "　|　已完成 " + Game.origCount(st) + "/" + nT6 + " 套（" + (rep17 ? "山本学：让它们像自己的舞台一样立起来" : "王子杰：自己的歌，才是根") + "）");
+      box.appendChild(mkCard(rep17 ? "主线⑥ · " + nT6 + "套新复刻公演" : "主线⑥ · 本部原创公演",
+        Game.origCount(st) >= nT6 ? "✔ 全部首演" : "进行中", Game.origCount(st) >= nT6 ? "q-done" : "q-open", b6));
       this.renderActions();
       return;
     }
@@ -2727,6 +2757,8 @@ const UI = {
     }
     /* 原创公演（2017）：先弹队伍选择窗，选队后播放制作场景 */
     if (res.tone === "origPick") { this.showOrigPicker(); return; }
+    /* 【全线通用·工作人员配置（用户口径 2027-01-02）】弹配置总览窗（槽位即配即生效） */
+    if (res.tone === "staffPick") { this.showStaffPicker(); return; }
     /* 【2020】疫情裁撤补偿拍板：弹支付/不支付窗，落地在 Game.applyLayoff20(names, pay) */
     if (res.tone === "layoff20Pick") { this.showLayoff20Picker(res.names); return; }
     /* 【2017】名册精简补偿拍板：弹支付/不支付窗，落地在 Game.applyLayoff17(names, pay) */
@@ -5888,7 +5920,7 @@ const UI = {
       .concat(stC.members.filter(m => m.status === "branch"))
       .filter(m => !atStuUi || m.name !== atStuUi)
       .slice().sort((a, b) => val(a) - val(b));
-    const c = this.card(skName + "特训 · 选择成员", "选择一名成员进行一对一" + skName + "特训（" + skName + "+6 羁绊+4 资金-20万" + "）"
+    const c = this.card(skName + "特训 · 选择成员", "选择一名成员进行一对一" + skName + "特训（" + skName + "+2 羁绊+4 资金-20万（每月每项限一次）" + "）"
       + (atStuUi ? "\n⚠ " + atStuUi + " 正在演技特训中，不在候选之列（学艺期间不能进行其他特训）" : ""));
     const grid = this.el("div", "pick-grid");
     for (const m of pool) {
@@ -5924,7 +5956,7 @@ const UI = {
       ? pre.join("、") + "已于 2016 年先行策划，不在本线"
       : "2016 年策划会暂缓的队伍随本线按原价格立项";
     const c = this.card(rep ? "复刻公演排练 · 选择队伍" : "原创公演制作 · 选择队伍", rep
-      ? "排练日方授权的四套新复刻公演（主线⑥）；每套排练成本 40万"
+      ? "排练日方授权的" + TEAMS.length + "套新复刻公演（主线⑥）；每套排练成本 40万"
       : "为本部" + TEAMS.length + "支队伍各制作一套原创公演（主线⑥）；每套耗资 "
         + (st.decisions.akbSplit === "original" || st.flags.originalSongsStarted ? "60万（源头计划曲库支援）" : "80万")
         + "；" + xNote);
@@ -6916,6 +6948,201 @@ const UI = {
         if (onDone) onDone();
       },
     });
+  },
+
+  /* 【2016·NⅢ舞蹈教师风波（用户口径 2027-01-02）】替换教师点将窗：候选=可任教
+     舞蹈的基础教师+成员教师（Game.zjy16TeacherPool 已排除原任）；原任非外聘时
+     附加「外聘」选项（原任外聘 → 不能再聘，不展示）；未配置时必须配置（无清空）。 */
+  /* 【2016.8·分团三队公演安排（用户口径 2027-01-02）】Team Z / Team J 各选一套
+     2016 复刻线本部公演（候选本部五套含 XII《剧场女神》；不能与同分团已定公演
+     重复——Team Z 排除《我的太阳》《剧场女神》，Team J 排除《剧场女神》，
+     重复候选灰禁标注原因）；双排单选各一点 + 确认（低点击口径）。 */
+  showBrStage16Picker(onDone) {
+    const st = Game.st;
+    const pool = Game.brStage16Pool(st);
+    const exZ = Game.brStage16Excl(st, "GNZ48");
+    const exJ = Game.brStage16Excl(st, "BEJ48");
+    const pick = { Z: null, J: null };
+    const c = this.card("分团三队 · 公演安排",
+      "广州 Team Z / 北京 Team J 各选一套 2016 复刻线公演——不能与同分团已定公演重复（广州已定：" + exZ.join("、") + "；北京已定：" + exJ.join("、") + "）。");
+    const grid = this.el("div", "pick-grid");
+    const confirmBtn = this.el("button", "btn btn-primary modal-close", "公演敲定 →");
+    confirmBtn.disabled = true;
+    const refresh = () => { confirmBtn.disabled = !(pick.Z && pick.J); };
+    const addBtn = (label, sub, hq, side, blocked) => {
+      const b = this.el("button", "pick-btn", "");
+      b.dataset.name = label;
+      b.setAttribute("data-side", side);
+      b.innerHTML = label + '<span class="pb-team">' + sub + "</span>";
+      if (blocked) { b.disabled = true; b.title = "与同分团已定公演重复，不可选"; }
+      else b.onclick = () => {
+        pick[side] = hq;
+        grid.querySelectorAll('[data-side="' + side + '"]').forEach(x => x.classList.remove("on"));
+        b.classList.add("on");
+        refresh();
+      };
+      grid.appendChild(b);
+    };
+    for (const p of pool)
+      addBtn("Team Z ·《" + p.name + "》", "广州 · 复刻 Team " + p.hq + " 套（" + p.units.length + " 曲）", p.hq, "Z", exZ.indexOf(p.name) >= 0);
+    for (const p of pool)
+      addBtn("Team J ·《" + p.name + "》", "北京 · 复刻 Team " + p.hq + " 套（" + p.units.length + " 曲）", p.hq, "J", exJ.indexOf(p.name) >= 0);
+    refresh();
+    confirmBtn.onclick = () => {
+      this.closeModal();
+      const res = Game.brStage16Assign(pick.Z, pick.J);
+      this.renderGame();
+      this.toast(res.text);
+      if (onDone) onDone();
+    };
+    c.appendChild(grid);
+    c.appendChild(confirmBtn);
+    this.modal(c);
+  },
+
+  showZjy16TPicker(onDone) {
+    const st = Game.st;
+    const pool = Game.zjy16TeacherPool(st);
+    const zuo = st.members.find(m => m.name === "左婧媛" && m.status === "branch");
+    const tk = zuo ? Game.staffTeamKey(zuo) : "GNZ48-NIII";
+    const cur = Game.staffSlotInfo(st, tk, "da");
+    const curName = cur && (cur.src === "base" || cur.src === "member") ? cur.name
+      : cur && cur.src === "hire" ? "外聘老师" : "未配置（默认带训教师）";
+    const canHire = !(cur && cur.src === "hire");
+    const c = this.card("Team NIII · 新任舞蹈教师 点将1位",
+      "原任：" + curName + "——新教师不能与原先相同；此前未配置则必须配置。带教上限：一名老师最多 " + Game.STAFF_TEAM_CAP + " 队。");
+    const picked = new Set();
+    const counter = this.el("p", "modal-text", "已选 0 / 1");
+    const grid = this.el("div", "pick-grid");
+    const confirmBtn = this.el("button", "btn btn-primary modal-close", "人选敲定 →");
+    confirmBtn.disabled = true;
+    const refresh = () => {
+      counter.textContent = "已选 " + picked.size + " / 1" + (picked.size === 1 ? "　✔ 可以确认" : "　（点击卡片选择）");
+      confirmBtn.disabled = picked.size !== 1;
+    };
+    const addBtn = (label, sub, key) => {
+      const b = this.el("button", "pick-btn", "");
+      b.dataset.name = label;
+      b.innerHTML = label + '<span class="pb-team">' + sub + "</span>";
+      b.onclick = () => {
+        if (picked.has(key)) { picked.delete(key); b.classList.remove("on"); }
+        else { picked.clear(); grid.querySelectorAll(".on").forEach(x => x.classList.remove("on")); picked.add(key); b.classList.add("on"); }
+        refresh();
+      };
+      grid.appendChild(b);
+    };
+    for (const p of pool) {
+      addBtn(p.name, "随堂加成 +" + p.bonus + (p.member ? " · 成员教师（按舞蹈折算）" : " · 基础教师") + " · 已带 " + Game.staffTeacherLoad(st, p.key) + "/" + Game.STAFF_TEAM_CAP + " 队", p.key);
+    }
+    if (canHire) addBtn("外聘舞蹈老师", "随堂加成 +" + Game.STAFF_HIRE_BONUS + " · 月费 " + Game.STAFF_HIRE_FEE + " 万 · 不占带教名额", "hire");
+    refresh();
+    confirmBtn.onclick = () => {
+      this.closeModal();
+      const res = Game.zjy16TeacherAssign([...picked][0]);
+      this.renderGame();
+      this.toast(res.text);
+      if (onDone) onDone();
+    };
+    c.appendChild(counter);
+    c.appendChild(grid);
+    c.insertBefore(this.pickSearchBox(grid), grid);   // 成员教师入池后候选可达十几人：姓名搜索框（AGENTS 点将窗规范）
+    c.appendChild(confirmBtn);
+    this.modal(c);
+  },
+
+  /* 【全线通用·工作人员配置（用户口径 2027-01-02）】为各队配置舞蹈老师/声乐老师：
+     基础教师马跃/小朱（舞蹈·免费随堂，加成最多/次之）；殿堂偶像与毕业安置留任者
+     （续约丝芭签约/转任工作人员——非影视部、非荣誉毕业生）可任教（加成按成员卡
+     对应能力折算）；外聘老师加成最低（月费 STAFF_HIRE_FEE 万/项·月，计入月末支出）。
+     配置即时生效、不耗行动点（同 dorm 管理窗口径）；同教师可任教多队。 */
+  showStaffPicker() {
+    const st = Game.st;
+    const c = this.card("工作人员配置",
+      "为各队配置舞蹈老师/声乐老师——配置即时生效（不耗行动点）。马跃/小朱随堂指导（免费·舞蹈）；殿堂偶像与毕业安置留任成员可任教（加成按成员卡能力折算）；外聘老师加成最低（月费 " + Game.STAFF_HIRE_FEE + " 万/项）。");
+    const grid = this.el("div", "pick-grid");
+    for (const tk of Game.staffTeams(st)) {
+      for (const sk of ["da", "vo"]) {
+        const slot = Game.staffSlotInfo(st, tk, sk);
+        const b = this.el("button", "pick-btn", "");
+        b.dataset.name = Game.staffTeamName(tk);
+        b.innerHTML = Game.staffTeamName(tk) + '<span class="pb-team">'
+          + (sk === "da" ? "舞蹈老师" : "声乐老师") + "："
+          + (slot ? slot.name + "（随堂加成 +" + slot.bonus + (slot.src === "hire" ? "·月费 " + Game.STAFF_HIRE_FEE + " 万" : "") + "）" : "未配置")
+          + "</span>";
+        b.onclick = () => { this.closeModal(); this.showStaffSlotPicker(tk, sk); };
+        grid.appendChild(b);
+      }
+    }
+    c.appendChild(grid);
+    c.insertBefore(this.pickSearchBox(grid), grid);   // 队伍多：名称搜索框（AGENTS 点将窗规范）
+    const hired = Game.staffHireCost(st);
+    if (hired > 0) {
+      c.appendChild(this.el("div", "quest-detail", "当前外聘月费合计 " + Math.round(hired * 10) / 10 + " 万/月（计入月末支出）。"));
+    }
+    const cancel = this.el("button", "btn btn-ghost modal-close", "配置完成（关闭）");
+    cancel.onclick = () => this.closeModal();
+    c.appendChild(cancel);
+    this.modal(c);
+  },
+
+  /* 单槽位选师窗：外聘/清空置顶 + 基础教师（仅对应项）+ 成员教师池（姓名搜索框） */
+  showStaffSlotPicker(teamKey, sk) {
+    const st = Game.st;
+    const skName = sk === "da" ? "舞蹈" : "声乐";
+    const cur = Game.staffSlotInfo(st, teamKey, sk);
+    const c = this.card("配置 " + Game.staffTeamName(teamKey) + " · " + skName + "老师",
+      "随堂教师对应该项一对一特训的叠加加成；全团特训不受影响。");
+    c.appendChild(this.el("div", "quest-detail",
+      "当前：" + (cur ? cur.name + "（随堂加成 +" + cur.bonus + (cur.src === "hire" ? "·月费 " + Game.STAFF_HIRE_FEE + " 万" : "") + "）" : "未配置（特训为基础 +2）")));
+    const grid = this.el("div", "pick-grid");
+    const pick = npcKey => {
+      this.closeModal();
+      const res = Game.staffAssign(st, teamKey, sk, npcKey);
+      this.renderGame();
+      this.toast(res.text);
+      this.showStaffPicker();   // 回到配置总览（连续配置多槽）
+    };
+    const bh = this.el("button", "pick-btn", "");
+    bh.innerHTML = "外聘" + skName + "老师<span class=\"pb-team\">随堂加成 +" + Game.STAFF_HIRE_BONUS + " · 月费 " + Game.STAFF_HIRE_FEE + " 万</span>";
+    bh.onclick = () => pick("hire");
+    grid.appendChild(bh);
+    const bc = this.el("button", "pick-btn", "");
+    bc.innerHTML = "清空该槽位<span class=\"pb-team\">回到无随堂加成（特训基础 +2）</span>";
+    bc.onclick = () => pick(null);
+    grid.appendChild(bc);
+    for (const p of Game.staffPool(st)) {
+      /* 【用户口径 2027-01-02】一名老师最多带 3 队（STAFF_TEAM_CAP）：
+         按钮标注当前带教数 N/3，满编且非本槽现任 → 灰禁 */
+      const load = p.key === "hire" ? 0 : Game.staffTeacherLoad(st, p.key, teamKey);
+      const full = p.key !== "hire" && load >= Game.STAFF_TEAM_CAP
+        && !(cur && cur.key === p.key);
+      const loadTag = p.key === "hire" ? "" : " · 已带 " + load + "/" + Game.STAFF_TEAM_CAP + " 队";
+      if (p.member) {
+        const card = p.card;
+        const ability = card.skills && card.skills[sk] != null ? card.skills[sk] : (card.pwr != null ? card.pwr : null);
+        const where = card.status === "left" ? "丝芭签约艺人" : card.status === "staff" ? "工作人员" : card.hall ? "荣誉殿堂" : "";
+        const b = this.el("button", "pick-btn", "");
+        b.dataset.name = p.name;
+        b.innerHTML = p.name + '<span class="pb-team">' + where
+          + " " + skName + (ability != null ? " " + ability : "") + " · 随堂加成 +" + Game.staffMemberBonus(card, sk) + loadTag + "</span>";
+        if (full) { b.disabled = true; b.title = p.name + " 已任教 " + Game.STAFF_TEAM_CAP + " 支队伍（上限 3 队）"; }
+        b.onclick = () => pick(p.key);
+        grid.appendChild(b);
+      } else if (p.sk === sk) {
+        const b = this.el("button", "pick-btn", "");
+        b.dataset.name = p.name;
+        b.innerHTML = p.name + '<span class="pb-team">随堂教师 · 随堂加成 +' + p.bonus + loadTag + "</span>";
+        if (full) { b.disabled = true; b.title = p.name + " 已任教 " + Game.STAFF_TEAM_CAP + " 支队伍（上限 3 队）"; }
+        b.onclick = () => pick(p.key);
+        grid.appendChild(b);
+      }
+    }
+    c.appendChild(grid);
+    c.insertBefore(this.pickSearchBox(grid), grid);   // 教师池随年限增长：姓名搜索框（AGENTS 规范）
+    const back = this.el("button", "btn btn-ghost modal-close", "返回总览");
+    back.onclick = () => this.showStaffPicker();
+    c.appendChild(back);
+    this.modal(c);
   },
 
   /* 【2019 通用】双选秀邀约点将窗：鹅厂选秀第三季（key="T"）/ 爱奇艺选秀第二季（key="I"）。

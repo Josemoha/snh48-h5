@@ -82,9 +82,12 @@ STORY.prologue17 = {
   ];
     const post = st && st.decisions && st.decisions.branchPost;
     const rep = st && ((st.decisions && st.decisions.jpMode) || st.jpMode) === "replicate";
+    /* 主线⑥队伍数动态口径（headTeams——本部四队 + XII 实存；用户口径 2027-01-02 补主线） */
+    const nTeams = (typeof Game !== "undefined" && Game.headTeams) ? Game.headTeams(st).length : 5;
+    const nCN = ({ 2: "两", 3: "三", 4: "四", 5: "五" })[nTeams] || String(nTeams);
     if (rep) {
-      /* 复刻模式专属：第六条由「四队原创公演」改为「四套新复刻公演」（子杰亲自向日方要舞台） */
-      base[7] = { s: "王子杰", cls: "speaker-wangzj", t: "第四条，叶盛的担子继续分一半出去。第五条，热度不能只靠总选一年烧一次——团体的影响力，要变成常态。第六条……（看向你，又看向山本学）去年，你们把日方的舞台原汁原味地搬了过来，市场认。今年我要再进一步：四套全新的复刻公演，四支队伍一套一套排出来——让所有想「复制这条河」的人，永远只能追我们的尾巴。" };
+      /* 复刻模式专属：第六条由「原创公演」改为「新复刻公演」（子杰亲自向日方要舞台） */
+      base[7] = { s: "王子杰", cls: "speaker-wangzj", t: "第四条，叶盛的担子继续分一半出去。第五条，热度不能只靠总选一年烧一次——团体的影响力，要变成常态。第六条……（看向你，又看向山本学）去年，你们把日方的舞台原汁原味地搬了过来，市场认。今年我要再进一步：" + nCN + "套全新的复刻公演，" + nCN + "支队伍一套一套排出来——让所有想「复制这条河」的人，永远只能追我们的尾巴。" };
     } else {
       /* 原创路线：Team SII《心的旅程》（m5_origsii16）/ Team NII《专属派对》
          （m5_orignii16）/ Team X《梦想的旗帜》（m7_origx16）或暂缓顺延——第六条按
@@ -94,18 +97,18 @@ STORY.prologue17 = {
       if (st.orig && st.orig.SII) pre16.push("Team SII 的《心的旅程》");
       if (st.orig && st.orig.NII) pre16.push("Team NII 的《专属派对》");
       if (st.orig && st.orig.X) pre16.push("Team X 的《梦想的旗帜》");
-      const leftCN = { 1: "一", 2: "两", 3: "三", 4: "四" }[4 - pre16.length] || "四";
+      const leftCN = ({ 1: "一", 2: "两", 3: "三", 4: "四", 5: "五" })[nTeams - pre16.length] || "四";
       base[7] = { s: "王子杰", cls: "speaker-wangzj", t: "第四条，叶盛的担子继续分一半出去。第五条，热度不能只靠总选一年烧一次——团体的影响力，要变成常态。第六条……（看向你）" + (pre16.length
         ? "去年，" + pre16.join("、") + "开了个好头——自己的歌，唱满过全场。今年，把剩下" + leftCN + "支队伍的舞台一套一套排出来。借来的歌要还，自己的歌，才是根。"
-        : "我们自己写的歌，该登上队伍的舞台了——今年，把四支队伍的舞台一套一套排出来。借来的歌要还，自己的歌，才是根。") };
+        : "我们自己写的歌，该登上队伍的舞台了——今年，把" + nCN + "支队伍的舞台一套一套排出来。借来的歌要还，自己的歌，才是根。") };
     }
     let extra = [];
     if (rep) {
       extra = extra.concat([
         { nar: true, t: "会议进行到一半，会议室侧门开了——AKB48方经纪顾问山本学走了进来，在王子杰身边落座。复刻路线的第二个年头，日方的椅子，就摆在长桌尽头。" },
-        { s: "山本学", cls: "speaker-akb", t: "（微微欠身）一年前我们说，上海是最像名古屋的地方。今年，秋叶原愿意再押一注：四套全新的复刻公演，曲目、编舞、服装图样，下月起分批送达上海。" },
+        { s: "山本学", cls: "speaker-akb", t: "（微微欠身）一年前我们说，上海是最像名古屋的地方。今年，秋叶原愿意再押一注：" + nCN + "套全新的复刻公演，曲目、编舞、服装图样，下月起分批送达上海。" },
         { s: "王子杰", cls: "speaker-wangzj", t: "授权费用集团来谈，舞台质量你们把关。但我也有一个条件——让孩子们把它们当成自己的舞台来排。复刻不是照抄，是把别人的歌，唱成自己的胜利。" },
-        { s: "王婧", cls: "speaker-wangjing", t: "（在纪要上落笔）主线第六条据此调整：原定的四队原创公演，变更为「四套新复刻公演排练」——日方授权，我们出排练。总监，这笔账划得来。" },
+        { s: "王婧", cls: "speaker-wangjing", t: "（在纪要上落笔）主线第六条据此调整：原定的原创公演，变更为「" + nCN + "套新复刻公演排练」——日方授权，我们出排练。总监，这笔账划得来。" },
       ]);
     }
     if (post === "GNZ48") {
@@ -216,8 +219,15 @@ STORY.scenes17 = {
      X 恒为《梦想的旗帜》（与 2016.7 策划会同名——2016 暂缓则 2017 主线立项同名公演）。
      HII 恒为《十八个闪耀瞬间》（拼盘过渡公演——过往公演曲目拼盘，非全新公演；
      用户口径 2026-12-27）。 */
-  origTitles: { SII: "第48区", NII: "以爱之名", HII: "十八个闪耀瞬间", X: "梦想的旗帜" },
-  repTitles: { SII: "目击者", NII: "RESET", HII: "最终钟声", X: "偶像的黎明" },
+  origTitles: { SII: "第48区", NII: "以爱之名", HII: "十八个闪耀瞬间", X: "梦想的旗帜", XII: "代号XII" },
+  /* 复刻题名（用户口径 2027-01-02：SII《目击者》→《前所未有》、NII《RESET》→《勇气重生》、
+     HII《最终钟声》→《偶像的黎明》、X《偶像的黎明》→《青春派对》，站位配置同步
+     STAGE_REAL["2017"] SII/NII/HII/X 复刻条目——SII 五曲 握你的手3/燃烧的道路2/
+     爱的加速器1/星的彼岸4/仙人掌与淘金热6；NII 五曲 再见制服3/错过奇迹3/王子殿下3/
+     献给明天的吻4/心的港湾3；HII 五曲 少女的遗憾3/巧克力之吻3/单恋对角线3/天国小子4/
+     娜塔莎3；X 四曲 Blue Rose4/禁忌的爱2/雨中动物园8/浪漫夏日8；XII 五曲 黑天使3/
+     心型病毒3/恋爱禁止条例3/傲娇女孩3/盛夏的花4）。 */
+  repTitles: { SII: "前所未有", NII: "勇气重生", HII: "偶像的黎明", X: "青春派对", XII: "永恒之光" },
   origTitle17: teamName => {
     const st = (typeof Game !== "undefined" && Game.st) || null;
     const rep = !!(((st && st.decisions && st.decisions.jpMode) || (st && st.jpMode)) === "replicate");
@@ -236,16 +246,17 @@ STORY.scenes17 = {
     return {
       label: "Team " + teamName + (rep ? " · 复刻公演排练启动" : " · 原创公演制作启动"),
       pages: st => {
+        const nT = (typeof Game !== "undefined" && Game.headTeams) ? Game.headTeams(st).length : 4;
         if (rep) {
           return [
-            { nar: true, t: "日方的包裹按季送到了：曲谱、分声部表、编舞逐拍拆解图，还有一套叠得整整齐齐的演出服。四支队伍的新复刻公演——秋叶原的看家曲目，这次要在上海的剧场里亮出来。" },
+            { nar: true, t: "日方的包裹按季送到了：曲谱、分声部表、编舞逐拍拆解图，还有一套叠得整整齐齐的演出服。" + nT + "支队伍的新复刻公演——秋叶原的看家曲目，这次要在上海的剧场里亮出来。" },
             { s: "山本学", cls: "speaker-akb", t: "（远程视频里）这套舞台在东京演了三年，每一个换拍、每一个走位都有它的道理。请把它完整地排下来——上海的孩子唱日文的歌，东京的观众会看见诚意。" },
             { s: "叶盛", cls: "speaker-yesheng", t: "（翻着排练计划）授权日方出、排练我们出——每套四十万，主要是集训课时和舞美复刻。总监，孩子们这两个月，就耗在这套舞台上了。" },
           ];
         }
         const original = st.decisions.akbSplit === "original" || st.flags.originalSongsStarted;
         return [
-          { nar: true, t: "排练室的白板上贴满了便签。四支队伍的原创公演计划——这是王子杰「自己的歌，才是根」的年度答卷，也是与日方授权断供后（或从未断供前，先行一步），这条河最重要的一次内容自救。" },
+          { nar: true, t: "排练室的白板上贴满了便签。" + nT + "支队伍的原创公演计划——这是王子杰「自己的歌，才是根」的年度答卷，也是与日方授权断供后（或从未断供前，先行一步），这条河最重要的一次内容自救。" },
           { s: "叶盛", cls: "speaker-yesheng", t: "（摊开制作预算）一队一套公演，八十万起步：词曲、编舞、服装、舞美。" + (original ? "好消息——《源头计划》的曲库能支援几首成稿，制作费直接省下一块。（原创曲库伏笔回收：制作费-20万）" : "") },
           { s: "王子杰", cls: "speaker-wangzj", t: "（排练室后排，安静地听完汇报）歌名先别急着定商用的——让孩子们进录音棚，唱一遍，你们就知道哪首歌是对的。" },
         ];
@@ -255,7 +266,7 @@ STORY.scenes17 = {
           ? { label: "《" + title + "》——完整复刻日方原版舞台", hint: "Team " + teamName + " 复刻公演（日方授权曲目）",
               tag: "orig_" + teamName, value: title,
               apply: st => { return STORY.scenes17.applyOrig(st, teamName, title); } }
-          : { label: "《" + title + "》" + ({ SII: "——把巡演路上的故事唱成歌", NII: "——写给粉丝与彼此的信", HII: "——过往公演的闪耀瞬间，拼盘过渡", X: "——把梦想的旗帜插上舞台" })[teamName],
+          : { label: "《" + title + "》" + ({ SII: "——把巡演路上的故事唱成歌", NII: "——写给粉丝与彼此的信", HII: "——过往公演的闪耀瞬间，拼盘过渡", X: "——把梦想的旗帜插上舞台", XII: "——十二个人的代号，唱成自己的歌" })[teamName],
               hint: "Team " + teamName + (teamName === "HII" ? " 拼盘过渡公演（过往公演曲目拼盘）" : " 原创公演（史实向题名）"),
               tag: "orig_" + teamName, value: title,
               apply: st => { return STORY.scenes17.applyOrig(st, teamName, title); } },
@@ -278,12 +289,13 @@ STORY.scenes17 = {
     st.morale = Math.min(100, st.morale + 3);
     st.heat = Math.min(100, st.heat + 3);
     st.orig[team] = true;
+    const total = Game.origTeamsTotal ? Game.origTeamsTotal(st) : 4;
     return rep
-      ? "Team " + team + " 复刻公演《" + title + "》排练完成！首演之夜，原版舞台上每一个标志性的换拍都被完整复刻，台下日粉直呼「梦回东京」。（资金-" + cost + "万 训练度+6 士气+3 热度+3）\n\n（复刻公演进度：" + Game.origCount(st) + "/4 队）"
+      ? "Team " + team + " 复刻公演《" + title + "》排练完成！首演之夜，原版舞台上每一个标志性的换拍都被完整复刻，台下日粉直呼「梦回东京」。（资金-" + cost + "万 训练度+6 士气+3 热度+3）\n\n（复刻公演进度：" + Game.origCount(st) + "/" + total + " 队）"
       : "Team " + team + (team === "HII"
           ? " 拼盘过渡公演《" + title + "》排定完成！首演之夜，过往公演的闪耀瞬间在舞台上一一重现，老粉丝在安可段数着熟悉的旋律。"
           : "Team " + team + " 原创公演《" + title + "》制作完成！首演之夜，安可声整整持续了十分钟。")
-        + "（资金-" + cost + "万 训练度+6 士气+3 热度+3）\n\n（原创公演进度：" + Game.origCount(st) + "/4 队）";
+        + "（资金-" + cost + "万 训练度+6 士气+3 热度+3）\n\n（原创公演进度：" + Game.origCount(st) + "/" + total + " 队）";
   },
 };
 

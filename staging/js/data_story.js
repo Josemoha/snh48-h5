@@ -1642,6 +1642,72 @@ STORY.monthly[5].unshift({
 });
 
 /* ========================================================================
+   【2016·NⅢ舞蹈教师风波（用户口径 2027-01-02）】m5_16_zjy 来电 + m5b_16_zjy 点将
+   ----------------------------------------------------------------------------
+   触发：分团官宣（=五期生落分团·分团主线完成）次月，由 engine.monthStart 动态注入
+   （同 gnzReorg23 两段 chain 口径：中断未拍板逐月重注入；12 月才官宣 → 12 月兜底）。
+   来电模拟：来电者动态显示 Team NIII 舞蹈特训教师名（未配置/外聘 → 泛称「舞蹈老师」，
+   Game.zjy16Caller）——左婧媛联合队友在公共平台质疑带训教师水平，要求更换教师；
+   调查得知此前她与该教师曾因请假问题有过争执——左婧媛请假期间教师安排替补出演，
+   左婧媛提前归队后没能正常上台，为此结怨。通话内拍板：
+   ① 替换教师（tag zjy16=replace → 承接 m5b_16_zjy 点将窗 pickMode=zjy16t——不能与
+     原先相同，此前未配置则强制配置；落地 Game.zjy16TeacherAssign，走 staffAssign
+     复用带教上限校验；左婧媛羁绊+4 士气+1）；
+   ② 警告左婧媛（羁绊-6 人气-2 士气-2 热度+1·Agent 拟定可调；教师留任）。
+   通话内对话页只放来电者发言与 nar（来电规范）；专项 test-zjy16.js。
+   ======================================================================== */
+STORY.zjy16Call = {
+  id: "m5_16_zjy",
+  title: "Team NIII · 带训教师风波",
+  gate: st => !st.decisions.zjy16
+    && !!st.members.find(m => m.name === "左婧媛" && m.status === "branch"),
+  call: { mode: "phone", caller: st => Game.zjy16Caller(st), sub: "Team NIII · 带训教师来电",
+    complaint: "（电话那头的声音又急又哑）总监——我不接这个电话了，你们换个人来带吧！这课真没法上了！",
+    choices: true },
+  pages: st => {
+    const dir = Game.zjy16Caller(st);
+    return [
+      { s: dir, cls: "", t: "总监，您上网看一眼吧——左婧媛带着几个队友，把我的名字和照片挂到公共平台上了，说我的课「水平不行、照本宣科」，评论区跟着起哄，要求团里换老师。我是来问问：这课，我还能不能继续带下去？" },
+      { nar: true, t: "你先安抚了几句，挂断后让人把帖子截图调了出来——联名的是左婧媛领头，四个队友跟着转发了。措辞不算激烈，但句句冲着「更换带训教师」去。" },
+      { nar: true, t: "你翻了下生活中心的记录，又找宿管阿姨和带队干事各问了一轮，拼出了另一面：这位老师和左婧媛之间早有过节——去年冬天左婧媛家里有事请了三天假，她请假期间的公演，是这位老师临时安排替补顶上去的；结果左婧媛提前归队，替补已经排进了站位单，那三场她一场都没能正常上台。两个人为这事呛过一场，一直没缓过来。这次的联名，与其说是课程评估，不如说是旧账翻新。" },
+    ];
+  },
+  choices: [
+    { label: "替换教师——重新为 Team NIII 配置舞蹈特训教师", hint: "挂断后点将新教师（不能与原先相同；此前未配置则强制配置）；左婧媛羁绊+4 士气+1",
+      tag: "zjy16", value: "replace",
+      effect: st => "你在电话里没有多说，只应了一句「辛苦了，这边重新安排」。放下手机，你把 Team NIII 的带训安排表调了出来——这堂课，换个老师接着上。" },
+    { label: "警告左婧媛——课程问题走内部渠道，公共平台联名不合规矩", hint: "左婧媛羁绊-6 人气-2 士气-2 热度+1；教师留任",
+      tag: "zjy16", value: "warn",
+      effect: st => {
+        const zuo = st.members.find(m => m.name === "左婧媛" && m.status === "branch");
+        if (zuo) {
+          zuo.bond = Game.clamp((zuo.bond || 50) - 6, 0, 100);
+          zuo.pop = Game.clamp((zuo.pop || 55) - 2, 0, 100);
+        }
+        st.morale = Game.clamp((st.morale || 50) - 2, 0, 100);
+        st.heat = Game.clamp((st.heat || 50) + 1, 0, 100);
+        Game.addLog(st, st.month, "NⅢ舞蹈教师风波：警告左婧媛（公共平台联名不合规矩），教师留任；羁绊-6 人气-2 士气-2 热度+1。", "normal");
+        return "你把左婧媛叫到办公室，话讲得很直：课的好坏可以提，提的方式不对——联合署名挂到公共平台上，寒的是整个带训团队的心。她低着头听完了，帖子当晚撤了下来；可训练室里的空气，比帖子存在的那几天还要僵。";
+      } },
+  ],
+};
+
+STORY.zjy16Pick = {
+  id: "m5b_16_zjy",
+  title: "Team NIII · 新任舞蹈教师",
+  gate: st => st.decisions.zjy16 === "replace" && !st.decisions.zjy16t
+    && Game.zjy16TeacherPool(st).length > 0,
+  pages: st => [
+    { nar: true, t: "挂断电话，你调出 Team NIII 的带训安排表——联名发声的余波还没散，这堂舞蹈课，是没法再照原样上下去了。" },
+    { s: "叶盛", cls: "speaker-yesheng", t: "（把候选人名单放到你桌上）总监，能接 Team NIII 舞蹈课的人选都在这儿了——您点一位，我今天就去谈，下周的课表上就能换名字。" },
+  ],
+  choices: [
+    { label: "确定新任舞蹈教师", hint: "点将一位（不能与原先相同；此前未配置则必须配置——外聘亦可）",
+      pickMode: "zjy16t" },
+  ],
+};
+
+/* ========================================================================
    【2016.5 追加·用户口径 2026-12-26】Team SII 原创公演策划会《心的旅程》（m5_origsii16）
    ----------------------------------------------------------------------------
    【承载说明】与 m7_origx16（2016.7 Team X《梦想的旗帜》）同构：原创路线专属，
@@ -1743,6 +1809,141 @@ STORY.monthly[7].unshift({
       effect: st => {
         Game.addLog(st, st.month, "Team X 原创公演《梦想的旗帜》暂缓（年内不再立项；2017 原创主线⑥承接立项）。", "normal");
         return "企划案被你合上，放回了文件架第二层。王子杰没有多说，只在临走时留了一句：「歌都在了，舞台不会跑——但别让它等太久。」\n\n《梦想的旗帜》的曲谱收进了柜子。哪天取出来，是以后的事了。";
+      } },
+  ],
+});
+
+/* ========================================================================
+   【2016.8 追加·用户口径 2027-01-02】分团三队公演安排（m8_16_brstage）
+   --------------------------------------------------------------------------
+   【触发】2016 年 8 月（总选完成后的首月——「公演站位调整」行动开启当月，
+     月度事件先于行动触发，符合「站位调整开启前拍板」口径）；gate 限分团筹备线
+     官宣存续（st.branch.announce）+ geDone + 幂等 !decisions.brstage16。
+   【内容】分团联席会来函：北京/广州的第 3 支队伍（BEJ48 Team J / GNZ48 Team Z）
+     即将满编成队，向你询问新公演安排——玩家从 2016 复刻线本部五套公演（含 XII
+     《剧场女神》·2016 本部五队）中为两队各选一套（**不能与同分团已定公演重复**：
+     Team Z 排除《我的太阳》（NIII 已复刻）与《剧场女神》（G 已复刻），Team J 排除
+     《剧场女神》（B 已复刻）；E《不眠之夜》为自套不在候选池）。
+   【拍板】单选项 pickMode "brstage16" → showBrStage16Picker 双排单选窗（Team Z /
+     Team J 各一点 + 确认，低点击口径）；落地 Game.brStage16Assign——
+     flags.brStage16={Z,J}（跨年携带）+ STAGE_REAL["2016"] 的 "GNZ48-Z"/"BEJ48-J"
+     cond 条目生效（两队 2016 无在册成员卡，配置即成待用）；士气+2 热度+2。
+   【决策 tag】brstage16（登记权归 Game.brStage16Assign——同源陷阱①自查通过：
+     选项无 tag，无短路风险）。
+   ======================================================================== */
+STORY.monthly[8].push({
+  id: "m8_16_brstage",
+  title: "8月下旬 · 分团联席会来函：第 3 支队伍的舞台",
+  gate: st => st.month === 8 && !!st.geDone && !!(st.branch && st.branch.announce)
+    && !st.decisions.brstage16 && Game.brStage16Pool(st).length >= 4,
+  pages: st => [
+    { nar: true, t: "总选举的余温还没散，分团联席会的函件就到了——北京和广州几乎同时来问同一件事：各自分团的第 3 支队伍，都要成队了，公演排什么？" },
+    { s: "王婧", cls: "speaker-wangjing", t: "（把两份函件并排放在你桌上）广州这边，Team Z 的成队名单已经报上来了；北京那头，Team J 也在催——两支队伍都想在秋天亮灯首演，就差一套公演定下来。" },
+    { s: "叶盛", cls: "speaker-yesheng", t: "总部的曲库您都熟：复刻线那几套，现成的谱子、现成的编舞，分团自己就能排。就是有一条得先说死——同一个分团里，两支队伍不能排重了，粉丝会算账的。" },
+    { nar: true, t: "你翻了下两地的公演记录：广州的 Team G、Team NIII 已经各有各的舞台；北京的 Team B、Team E 也一样。留给第 3 支队伍的，是从总部复刻线里挑一套——既不能和同城姊妹队撞车，还得挑得起首演。" },
+  ],
+  choices: [
+    { label: "敲定两支队伍的公演", hint: "为 Team Z / Team J 各选一套 2016 复刻线公演（不能与同分团已定公演重复）：士气+2 热度+2",
+      pickMode: "brstage16" },
+  ],
+});
+
+/* ========================================================================
+   【2016.7 追加·用户口径 2027-01-02】左婧媛私联爆料（m7_16_zjy_sl）
+   ------------------------------------------------------------------------
+   【触发】2016 年 7 月（总选前；splice 至 monthly[7] 索引 1，排在 7 月初
+     Team X 策划会之后、7 月 30 日总选举之前）；gate 仅人物在册（active/
+     branch/rest）+ 非殿堂 + 幂等 !decisions.zjySl16——不限队籍/分团归属、
+     不限玩家兼任（事件门控规范 2026-12-20）。
+   【内容】营销号放出模糊截图，爆料左婧媛与一名女粉丝私联，但没有聊天记录
+     原件、转账或实证流传，来源也说不清，舆情在小范围发酵。四档处置：
+     ①不予处理 ②再次警告 ③罚款并停发工资 3 月 ④降格为预备生（禁止升格 3 月）。
+   【机制落地】
+     · 停薪走通用 flags.wageWaiveList（{name,era,start,months:3}，settle 自动
+       扣减，本部 0.5/分团 0.35；跨年泛化口径）；
+     · 降格按分团/本部两形态处理（分团留纯番号=预备生 + branchPrepSince，
+       本部 team="PREP"），并挂 promoBanUntil="2016-09"（起点月 +2 月、
+       含当月计 3 个月：7/8/9；升格禁令接线清单 §4 处罚类下放必挂）；
+     · 罚款金额与各项增减均 Agent 拟定可调（罚款 5 万入库）。
+   【失格值连带】本事件「无实际证据流传」，属舆情边界案/灰色地带——按
+     AGENTS.md「违规事件·失格值修正」§3 不擅自调 violationDqHit，待用户
+     确认是否补挂。
+   【同源陷阱①】登记权归选项 tag zjySl16；四档 effect 均不以
+     decisions.zjySl16 作幂等卫兵，无短路风险。
+   ======================================================================== */
+STORY.monthly[7].splice(1, 0, {
+  id: "m7_16_zjy_sl",
+  title: "7月 · 没有实证的爆料",
+  gate: st => st.month === 7 && !st.decisions.zjySl16
+    && !!st.members.find(m => m.name === "左婧媛"
+      && (m.status === "active" || m.status === "branch" || m.status === "rest") && !m.hall),
+  pages: st => {
+    const m = st.members.find(x => x.name === "左婧媛" && x.status !== "left");
+    const who = m && m.status === "branch" && m.branchTeam ? m.branchTeam + " " + m.name : "左婧媛";
+    return [
+      { nar: true, t: "七月中旬，一个营销号放出了几张打了码的截图，配文说" + who + "与一名女粉丝私下往来密切，疑似私联。截图没有原始对话、没有时间戳，连转发的账号都查不出源头，但「私联」两个字已经顺着超话慢慢爬了起来。" },
+      { s: "叶盛", cls: "speaker-yesheng", t: "（把舆情简报放到桌上）总监，法务和风控都过了一遍——目前流出来的全是拼接图，没有聊天记录原件，也没有转账或见面凭证，够不上立案的实证。可粉丝那边已经在问了，压不压得住，得您定。" },
+      { s: "王婧", cls: "speaker-wangjing", t: "（翻着简报）她是今年才被推到台前的孩子，之前为带训老师那件事已经挨过一次提醒。这回没实锤，但风声不好听：轻了，外面说公司护短；重了，又怕把没影的事坐实。四条路都摆在您面前，您拍。" },
+    ];
+  },
+  choices: [
+    { label: "不予处理——没有实证，不立案、不处分", hint: "冷处理，成员状态不变；热度+1 士气-1（Agent 拟定可调）",
+      tag: "zjySl16", value: "ignore",
+      effect: st => {
+        const z = st.members.find(m => m.name === "左婧媛" && m.status !== "left");
+        if (z) z.note = (z.note ? z.note + "；" : "") + "2016-07 私联爆料（无实证）：不予处理";
+        st.heat = Game.clamp((st.heat || 50) + 1, 0, 100);
+        st.morale = Game.clamp((st.morale || 50) - 1, 0, 100);
+        Game.addLog(st, st.month, "私联爆料（无实证）：不予处理，冷处理观察。", "normal");
+        return "你只让法务留档备查，没有发任何声明，也没有动她名册上的一行字。\n\n两天后，截图被新的八卦挤了下去。排练室里她照常压腿、照常上台，只是有几天，手机响的时候会先看一下是谁。";
+      } },
+    { label: "再次警告——风声不实，但言行要收着", hint: "左婧媛羁绊-4 人气-2 士气-2 热度+1（Agent 拟定可调）",
+      tag: "zjySl16", value: "warn",
+      effect: st => {
+        const z = st.members.find(m => m.name === "左婧媛" && m.status !== "left");
+        if (z) {
+          z.bond = Game.clamp((z.bond || 50) - 4, 0, 100);
+          z.pop = Game.clamp((z.pop || 50) - 2, 0, 100);
+          z.note = (z.note ? z.note + "；" : "") + "2016-07 私联爆料（无实证）：再次警告";
+        }
+        st.morale = Game.clamp((st.morale || 50) - 2, 0, 100);
+        st.heat = Game.clamp((st.heat || 50) + 1, 0, 100);
+        Game.addLog(st, st.month, "私联爆料（无实证）：再次警告左婧媛；羁绊-4 人气-2 士气-2 热度+1。", "normal");
+        return "她被叫进办公室时，桌上没有截图，只有一份口头提醒：没有实证，公司不会凭几张模糊的图定她的罪；但越是被盯着的时候，越要把边界守干净。\n\n她点头，说知道了。走出门时把口袋48的私信设置又检查了一遍。";
+      } },
+    { label: "罚款并停发工资三个月——以儆效尤", hint: "资金+5万（罚款入库）；停薪 3 月（本月起工资册自动扣减）；士气-2 热度+2（数值 Agent 拟定可调）",
+      tag: "zjySl16", value: "fine",
+      effect: st => {
+        const z = st.members.find(m => m.name === "左婧媛" && m.status !== "left");
+        if (z) z.note = (z.note ? z.note + "；" : "") + "2016-07 私联爆料（无实证）处罚：罚款 5 万、停发工资 3 个月（" + st.era + " 年 " + st.month + "~" + (st.month + 2) + " 月）";
+        st.flags.wageWaiveList = (st.flags.wageWaiveList || []).concat([{ name: "左婧媛", era: st.era, start: st.month, months: 3 }]);
+        st.money += 5;
+        st.morale = Game.clamp((st.morale || 50) - 2, 0, 100);
+        st.heat = Game.clamp((st.heat || 50) + 2, 0, 100);
+        Game.addLog(st, st.month, "私联爆料（无实证）：罚款 5 万并停发工资 3 个月（资金+5，士气-2 热度+2）。", "warn");
+        return "处理单当晚送到了她手里：罚款五万，另自本月起停发三个月工资。公告没有写「私联属实」，只写了「言行失察、引致舆情」——措辞留了余地，处分却落得实实在在。\n\n财务的工资册上，她的名字后面连着标了三个灰色的「0」。";
+      } },
+    { label: "降格为预备生，禁止升格三个月", hint: "下放预备生；禁止升格 3 月（至 2016-09，含当月）；羁绊-6 士气-3 热度+2（Agent 拟定可调）",
+      tag: "zjySl16", value: "demote",
+      effect: st => {
+        const z = st.members.find(m => m.name === "左婧媛" && (m.status === "active" || m.status === "branch"));
+        const endRaw = parseInt(st.era, 10) * 12 + st.month + 2;   // 起点 +2 月，含当月计 3 个月
+        const endY = Math.floor((endRaw - 1) / 12), endM = ((endRaw - 1) % 12) + 1;
+        const until = endY + "-" + (endM < 10 ? "0" : "") + endM;
+        if (z) {
+          if (z.status === "branch") {
+            z.branchLabel = z.branchTeam;
+            z.captain = false; z.vice = false;
+            z.branchPrepSince = { y: parseInt(st.era, 10), m: st.month };
+          } else { z.team = "PREP"; }
+          z.promoBanUntil = until;   // 处罚类下放必挂升格禁令（升格禁令接线清单 §4）
+          z.bond = Game.clamp((z.bond || 50) - 6, 0, 100);
+          z.note = (z.note ? z.note + "；" : "") + "2016-07 私联爆料（无实证）处罚：降格为预备生，禁止升格 3 个月（至 " + until + "）";
+        }
+        st.morale = Game.clamp((st.morale || 50) - 3, 0, 100);
+        st.heat = Game.clamp((st.heat || 50) + 2, 0, 100);
+        Game.addLog(st, st.month, "私联爆料（无实证）：左婧媛降格为预备生，禁止升格至 " + until + "（羁绊-6 士气-3 热度+2）。", "warn");
+        return "名单调整的通知发下去时，训练室安静了一瞬：她从正式公演阵容里撤了下来，名字移到预备生那一栏。没有实锤，公司也没把「私联」写进处分理由，只写「舆情期间暂缓正式活动」。\n\n按章程，接下来三个月她的升格评定资格一并冻结，直到 " + until + " 才重新开放。";
       } },
   ],
 });

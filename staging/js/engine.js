@@ -452,28 +452,38 @@ const Game = {
     return Math.round(pool.reduce((s, m) => s + m.pwr, 0) / pool.length);
   },
 
+  /* 原创公演进度计数（已完成套数；队伍口径 headTeams 同 origTeamsLeft——XII 实存
+     （保留编制/未决策期）计入，2017 补主线《代号XII》/复刻《永恒之光》可完成） */
   origCount(st) {
     if (!st.orig) return 0;
-    return ["SII", "NII", "HII", "X"].filter(t => st.orig[t]).length;
+    return this.headTeams(st).filter(t => st.orig[t]).length;
+  },
+
+  /* 原创公演主线池队伍总数（进度分母；headTeams 口径——本部四队 + XII 实存时 5） */
+  origTeamsTotal(st) {
+    st = st || this.st;
+    return this.headTeams(st).length;
   },
 
   /* 原创公演剩余可制作队伍（2017 主线⑥队伍口径唯一出口，行动 disabled/拍板拦截/点将窗
-     一律经此取，不得自写复刻）：2016.7 策划事件已立项的 X 经 st.orig.X 自然排除；
-     2016 暂缓（未立项）则 2017 原创主线⑥仍含 Team X，走原主线立项（用户口径
-     2026-12-26 修订）；复刻线四套复刻公演齐全不变。 */
+     一律经此取，不得自写复刻）：经 headTeams 动态取队——XII 实存（保留编制/未决策期）
+     动态拼入（用户口径 2027-01-02 补主线：2017 XII 原创线《代号XII》/复刻线《永恒之光》）；
+     2016.7 策划事件已立项的队伍经 st.orig[t] 自然排除；2016 暂缓（未立项）则 2017
+     原创主线⑥仍含该队，走原主线立项（用户口径 2026-12-26 修订）。 */
   origTeamsLeft(st) {
-    return ["SII", "NII", "HII", "X"].filter(t => !st.orig || !st.orig[t]);
+    st = st || this.st;
+    return this.headTeams(st).filter(t => !st.orig || !st.orig[t]);
   },
 
   /* 【外务平台关系（用户口径 2026-12-30）】与外务平台（卫视）的合作名录与关系值。
-     · 名录：2016 开档仅四家（央视/上海卫视/北京卫视/广东卫视）；
+     · 名录：2016 开档仅四家（央视/东方卫视/北京卫视/广东卫视）；
        完成阿吉的卫视联动（tv 行动首次成功）后扩容常见卫视频道（含浙江卫视）。
      · 兜底补建卡：事件出现关系升降但平台不在名录时，tvRelAdd 自动补挂
        flags.tvPlatsExtra（flags 全线 Object.assign 跨年携带，同源陷阱②无需
        逐 carryTo 登记），并记一次月志；tvPlats 合并去重后展示。
      · 关系值：缺省 50（中性，Agent 拟定可调）；存 st.flags.tvRel。
      · 消费点：浙江卫视延迟录制案（m12_26_cktm 选项②）关系略微下降。 */
-  TV_PLATS_BASE: ["央视", "上海卫视", "北京卫视", "广东卫视"],
+  TV_PLATS_BASE: ["央视", "东方卫视", "北京卫视", "广东卫视"],
   TV_PLATS_EXT: ["湖南卫视", "浙江卫视", "江苏卫视", "山东卫视"],   // 扩容名录（Agent 拟定可调·含浙江卫视）
   TV_REL_DEFAULT: 50,
   tvPlats(st) {
@@ -533,6 +543,123 @@ const Game = {
     st.flags.ckt26SubDone = true;   // 顶替落地（2027 线可回收钩子）
     this.addLog(st, st.month, "浙江卫视外务顶替：" + m.name + " 临时接替曹可甜随组录制（延迟录制案）。", "normal");
     return { text: m.name + " 的名字报到了浙江卫视的导播间。录制延后两小时重启，一切照常——只是后台的通告单上，「临时顶替」四个字旁边，多了一个当天才认识节目组的名字。", tone: "good" };
+  },
+
+  /* 【NⅢ舞蹈教师风波（m5_16_zjy·用户口径 2027-01-02）】来电者显示：Team NIII
+     舞蹈特训教师名（已配置基础/成员教师时）；未配置或外聘 → 泛称「舞蹈老师」。 */
+  zjy16Caller(st) {
+    st = st || this.st;
+    const zuo = st.members.find(m => m.name === "左婧媛" && m.status === "branch");
+    const tk = zuo ? this.staffTeamKey(zuo) : "GNZ48-NIII";
+    const slot = this.staffSlotInfo(st, tk, "da");
+    return slot && (slot.src === "base" || slot.src === "member") ? slot.name : "舞蹈老师";
+  },
+  /* 替换教师候选池：可任教舞蹈的基础教师（马跃/小朱）+ 成员教师（加成按成员卡
+     舞蹈折算），排除原任教师（原任为外聘时外聘项由 UI 不展示 + Assign 兜底拦截）。 */
+  zjy16TeacherPool(st) {
+    st = st || this.st;
+    const zuo = st.members.find(m => m.name === "左婧媛" && m.status === "branch");
+    const tk = zuo ? this.staffTeamKey(zuo) : "GNZ48-NIII";
+    const slot = this.staffSlotInfo(st, tk, "da");
+    return this.staffPool(st)
+      .filter(p => p.member ? true : p.sk === "da")
+      .filter(p => !(slot && (slot.src === "base" || slot.src === "member") && p.key === slot.key))
+      .map(p => ({ id: p.key, key: p.key, name: p.name,
+        bonus: p.member ? this.staffMemberBonus(p.card, "da") : p.bonus, member: p.member }));
+  },
+  /* 替换落地：不能与原先相同（含原任外聘不能再聘；此前未配置则必须配置——key 必填）；
+     走 staffAssign 复用带教上限校验；登记 decisions.zjy16t=教师名（幂等·同源陷阱①
+     ——选择 tag=zjy16 由 UI 登记，本函数只用 zjy16t 做卫兵）；左婧媛羁绊+4（诉求
+     被倾听）士气+1（Agent 拟定可调）。 */
+  zjy16TeacherAssign(key) {
+    const st = this.st;
+    if (st.decisions.zjy16 !== "replace" || st.decisions.zjy16t)
+      return { text: "教师人选已有定论。", tone: "blocked" };
+    const zuo = st.members.find(m => m.name === "左婧媛" && m.status === "branch");
+    const tk = zuo ? this.staffTeamKey(zuo) : "GNZ48-NIII";
+    const slot = this.staffSlotInfo(st, tk, "da");
+    const oldKey = slot ? slot.key : null;
+    if (!key || key === oldKey)
+      return { text: oldKey ? "新教师不能与原先相同。" : "必须配置一位舞蹈教师。", tone: "blocked" };
+    if (key !== "hire" && !this.staffBaseNpc(key) && !st.members.find(m => m.id === key))
+      return { text: "该教师不在可用名单中。", tone: "blocked" };
+    const pool = this.zjy16TeacherPool(st);
+    const res = this.staffAssign(st, tk, "da", key);
+    if (res.tone === "blocked") return res;   // 带教上限等守卫透传
+    const name = key === "hire" ? "外聘老师" : ((pool.find(p => p.key === key) || {}).name || "新任教师");
+    this.recordDecision("zjy16t", name);
+    if (zuo) zuo.bond = this.clamp((zuo.bond || 50) + 4, 0, 100);
+    st.morale = this.clamp((st.morale || 50) + 1, 0, 100);
+    this.addLog(st, st.month, "NⅢ舞蹈教师风波收场：Team NIII 舞蹈特训教师更换为 " + name
+      + "；左婧媛的诉求被倾听（羁绊+4 士气+1）。", "main");
+    return { text: "新老师报到那天，左婧媛在群里发了句「欢迎」，配了三个鼓掌的表情——联名的事再没人提起，Team NIII 的舞蹈课换了个人接着上。", tone: "good" };
+  },
+
+  /* 【2016.8 分团三队公演安排（m8_16_brstage·用户口径 2027-01-02）】分团向你询问
+     各分团第 3 支队伍（GNZ48 Team Z / BEJ48 Team J）的新公演安排：玩家从 2016
+     复刻线本部公演中为两队各选一套，**不能与同分团已定公演重复**。候选=本部
+     五套（SII 让梦想闪耀/NII 我的太阳/HII 手牵手/X 逆流而上/XII 剧场女神——
+     2016 本部五队，XII 经 keptXiiInRoster 动态入池，不写死）；排重：Team Z 排除
+     《我的太阳》（NIII 已复刻）与《剧场女神》（G 已复刻），Team J 排除
+     《剧场女神》（B 已复刻；E《不眠之夜》为自套不在候选池）。
+     落地：flags.brStage16 = { Z: hq键, J: hq键 }（flags 跨年携带·同源陷阱②）；
+     站位经 STAGE_REAL["2016"] 的 "GNZ48-Z"/"BEJ48-J" cond 条目生效——Team Z/J 于
+     2016 无在册成员卡（考据缺失不建卡），配置即成待用，该队后续实存后按所选套排站。
+     结算：士气+2 热度+2（新公演官宣·Agent 拟定可调），无资金支出（分团排练自理）。 */
+  BR_STAGE16_HQ: ["SII", "NII", "HII", "X"],
+  /* 候选池：2016 复刻线本部套（XII《剧场女神》经 keptXiiInRoster 动态补入——
+     2016~2018.1 未决策期 XII 实存即视同本部正常队伍；xiiKept18=false 极端态不入池。
+     以复刻路线假状态解析 STAGE_REAL——候选与玩家所走路线无关，分团复刻本部套
+     口径恒成立）。 */
+  brStage16Pool(st) {
+    st = st || this.st;
+    const rep = { era: "2016", decisions: { jpMode: "replicate" }, jpMode: "replicate", orig: {}, flags: {} };
+    const hqs = this.BR_STAGE16_HQ.slice();
+    if (this.keptXiiInRoster(st)) hqs.push("XII");
+    const out = [];
+    for (const hq of hqs) {
+      const cfg = this.stageRealCfg(rep, hq);
+      if (cfg && Array.isArray(cfg.units)) out.push({ hq: hq, name: cfg.name, units: cfg.units });
+    }
+    return out;
+  },
+  /* 同分团已定公演名集合（STAGE_REAL["2016"] 该分团其余建制队的生效配置名；
+     事件时点四队均恒生效——与路线无关）。 */
+  brStage16Excl(st, branch) {
+    st = st || this.st;
+    const tbl = (this.STAGE_REAL && this.STAGE_REAL["2016"]) || {};
+    const selfSub = branch === "GNZ48" ? "Z" : "J";
+    const out = [];
+    for (const k of Object.keys(tbl)) {
+      if (k.indexOf(branch + "-") !== 0) continue;
+      if (k.slice(branch.length + 1) === selfSub) continue;
+      const cfg = this.stageRealCfg(st, k);
+      if (cfg && cfg.name) out.push(cfg.name);
+    }
+    return out;
+  },
+  /* 拍板落地：双选必填 + 同分团重复校验；登记 decisions.brstage16（幂等卫兵——
+     同源陷阱①：选项无 tag，登记权归本函数）。 */
+  brStage16Assign(zKey, jKey) {
+    const st = this.st;
+    if (st.decisions.brstage16) return { text: "两支队伍的公演安排已有定论。", tone: "blocked" };
+    const pool = this.brStage16Pool(st);
+    const z = pool.find(p => p.hq === zKey), j = pool.find(p => p.hq === jKey);
+    if (!z || !j) return { text: "请为 Team Z 与 Team J 各选定一套公演。", tone: "blocked" };
+    const exZ = this.brStage16Excl(st, "GNZ48");
+    const exJ = this.brStage16Excl(st, "BEJ48");
+    if (exZ.indexOf(z.name) >= 0)
+      return { text: "Team Z 的公演不能与同分团已定公演重复（" + exZ.join("、") + "）。", tone: "blocked" };
+    if (exJ.indexOf(j.name) >= 0)
+      return { text: "Team J 的公演不能与同分团已定公演重复（" + exJ.join("、") + "）。", tone: "blocked" };
+    st.flags = st.flags || {};
+    st.flags.brStage16 = { Z: zKey, J: jKey };
+    this.recordDecision("brstage16", z.name + "/" + j.name);
+    st.morale = this.clamp((st.morale || 50) + 2, 0, 100);
+    st.heat = this.clamp((st.heat || 50) + 2, 0, 100);
+    this.addLog(st, st.month, "分团三队公演官宣：GNZ48 Team Z《" + z.name + "》/ BEJ48 Team J《" + j.name
+      + "》（士气+2 热度+2）；站位表随「公演站位调整」录入。", "main");
+    return { text: "北京与广州的回函在同一个下午发出：Team Z 将把《" + z.name + "》搬上广州的舞台，Team J 则带着《" + j.name + "》在北京首演。两地的排练室当晚就贴出了新的曲目单——第 3 支队伍，从这一刻起有了自己的歌单。", tone: "good" };
   },
 
   /* 2016 原创路线策划事件先行立项的队伍注记（行动 desc/选队窗分口唯一出口；
@@ -9382,6 +9509,108 @@ const Game = {
         { song: "爱恨的泪", size: 2 },
         { song: "镜中圣女", size: 5 },
       ] },
+      /* 2016 建制分团第 3 支队伍（用户口径 2027-01-02）：GNZ48 Team Z / BEJ48 Team J
+         的新公演由 8 月事件 m8_16_brstage 拍板——玩家从 2016 复刻线本部五套公演中
+         （含 XII《剧场女神》·2016 本部五队）各选一套（不能与同分团已定公演重复），
+         落 flags.brStage16={Z,J}（hq 键），本处按旗标 cond 生效对应复刻套。
+         Team Z/J 于 2016 无在册成员卡（考据缺失不建卡），配置即成待用——后续年份
+         该队实存成员入册后按所选公演排站。 */
+      "GNZ48-Z": [
+        { name: "剧场女神",
+          cond: st => !!(st.flags && st.flags.brStage16 && st.flags.brStage16.Z === "XII"),
+          units: [
+            { song: "前座曲·恋爱捉迷藏", size: 1 },
+            { song: "初恋，你好", size: 3 },
+            { song: "暴风雨之夜", size: 4 },
+            { song: "糖", size: 3 },
+            { song: "更衣室男孩", size: 5 },
+            { song: "都是夜风惹的祸", size: 1 },
+          ] },
+        { name: "让梦想闪耀",
+          cond: st => !!(st.flags && st.flags.brStage16 && st.flags.brStage16.Z === "SII"),
+          units: [
+            { song: "Bye Bye Bye", size: 3 },
+            { song: "巧克力糖果", size: 3 },
+            { song: "青涩的香蕉", size: 2 },
+            { song: "记忆迷宫", size: 4 },
+            { song: "不曾后悔", size: 4 },
+          ] },
+        { name: "我的太阳",
+          cond: st => !!(st.flags && st.flags.brStage16 && st.flags.brStage16.Z === "NII"),
+          units: [
+            { song: "专属偶像", size: 4 },
+            { song: "朱丽叶", size: 3 },
+            { song: "暮蝉之恋", size: 2 },
+            { song: "爱到累了", size: 3 },
+            { song: "向日葵", size: 4 },
+          ] },
+        { name: "手牵手",
+          cond: st => !!(st.flags && st.flags.brStage16 && st.flags.brStage16.Z === "HII"),
+          units: [
+            { song: "荣耀日", size: 3 },
+            { song: "爱心条形码", size: 3 },
+            { song: "温布顿之梦", size: 3 },
+            { song: "雨中钢琴师", size: 3 },
+            { song: "巧克力密语", size: 4 },
+          ] },
+        { name: "逆流而上",
+          cond: st => !!(st.flags && st.flags.brStage16 && st.flags.brStage16.Z === "X"),
+          units: [
+            { song: "曲终人散", size: 4 },
+            { song: "任性的流星", size: 2 },
+            { song: "爱的颜色", size: 6 },
+            { song: "如果你拥抱我", size: 3 },
+            { song: "虫之诗", size: 1 },
+          ] },
+      ],
+      "BEJ48-J": [
+        { name: "剧场女神",
+          cond: st => !!(st.flags && st.flags.brStage16 && st.flags.brStage16.J === "XII"),
+          units: [
+            { song: "前座曲·恋爱捉迷藏", size: 1 },
+            { song: "初恋，你好", size: 3 },
+            { song: "暴风雨之夜", size: 4 },
+            { song: "糖", size: 3 },
+            { song: "更衣室男孩", size: 5 },
+            { song: "都是夜风惹的祸", size: 1 },
+          ] },
+        { name: "让梦想闪耀",
+          cond: st => !!(st.flags && st.flags.brStage16 && st.flags.brStage16.J === "SII"),
+          units: [
+            { song: "Bye Bye Bye", size: 3 },
+            { song: "巧克力糖果", size: 3 },
+            { song: "青涩的香蕉", size: 2 },
+            { song: "记忆迷宫", size: 4 },
+            { song: "不曾后悔", size: 4 },
+          ] },
+        { name: "我的太阳",
+          cond: st => !!(st.flags && st.flags.brStage16 && st.flags.brStage16.J === "NII"),
+          units: [
+            { song: "专属偶像", size: 4 },
+            { song: "朱丽叶", size: 3 },
+            { song: "暮蝉之恋", size: 2 },
+            { song: "爱到累了", size: 3 },
+            { song: "向日葵", size: 4 },
+          ] },
+        { name: "手牵手",
+          cond: st => !!(st.flags && st.flags.brStage16 && st.flags.brStage16.J === "HII"),
+          units: [
+            { song: "荣耀日", size: 3 },
+            { song: "爱心条形码", size: 3 },
+            { song: "温布顿之梦", size: 3 },
+            { song: "雨中钢琴师", size: 3 },
+            { song: "巧克力密语", size: 4 },
+          ] },
+        { name: "逆流而上",
+          cond: st => !!(st.flags && st.flags.brStage16 && st.flags.brStage16.J === "X"),
+          units: [
+            { song: "曲终人散", size: 4 },
+            { song: "任性的流星", size: 2 },
+            { song: "爱的颜色", size: 6 },
+            { song: "如果你拥抱我", size: 3 },
+            { song: "虫之诗", size: 1 },
+          ] },
+      ],
       /* 2016·Team X 双配置（按路线分流，按序匹配·用户口径 2026-12-26）：
          ① 复刻路线《逆流而上》——复刻线史实既成，恒生效；
          ② 原创路线《梦想的旗帜》——仅 7 月策划事件 m7_origx16 **立项后**生效
@@ -9409,24 +9638,117 @@ const Game = {
       ],
     },
     "2017": {
-      /* 2017·Team HII《十八个闪耀瞬间》（用户口径 2026-12-27）：
-         拼盘过渡公演（过往公演曲目拼盘·荣耀日/雨中钢琴师/温布顿之梦出 2016《手牵手》套），
-         仅原创路线生效——复刻线 HII 走复刻《最终钟声》通用模板。 */
-      HII: { name: "十八个闪耀瞬间",
-        cond: st => (((st.decisions && st.decisions.jpMode) || st.jpMode) !== "replicate"),
-        units: [
-          { song: "荣耀日", size: 3 },
-          { song: "雨中钢琴师", size: 3 },
-          { song: "Blue Rose", size: 4 },
-          { song: "禁忌的爱", size: 2 },
-          { song: "巧克力之吻", size: 3 },
-          { song: "温布顿之梦", size: 3 },
-        ] },
-      /* 2017·Team NII 双配置（原创路线·按 2016.5 策划会立项状态分流·用户口径 2026-12-26）：
-         ① 2016《专属派对》未立项（含事件暂缓 defer）→ 2017 主线立项《专属派对》（曲目同 2016 套）；
-         ② 2016 已立项《专属派对》→ 2017 NII 改排《以爱之名》。
-         复刻线 NII 走复刻《RESET》，无本配置。 */
+      /* 2017·GNZ48 分团双配置（用户口径 2027-01-02）：
+         ① 原创线 → G《双面偶像》（六曲 3/2/1/3/5/3）、NIII《第1人称》（五曲
+            4/3/4/4/1）、Z《代号林和西》（站位同《代号XII》仅《自以为》为粤语版·
+            2/1/4/3/6），均按用户口径挂载；
+         ② 复刻线 → G 改《心的旅程》（2027-01-02 修订，同本部《心的旅程》曲表），
+            NIII《我的太阳》、Z 2016.8 拍板公演仍同 2016；
+         BEJ48-E 原创线《奇幻加冕礼》（五曲 3/4/3/4/2）、复刻线《不眠之夜》同 2016。
+         BEJ48-B 原创/复刻两线均《心的旅程》（2027-01-02 修订，曲表同本部）。
+         BEJ48-J 原创线《因为喜欢你》（拼盘公演·五曲人数按游戏既有曲表挂载），
+         复刻线按 2016.8 拍板旗标。上述复刻条件均由文件尾 brStage17Alias
+         统一追加（引用既有曲表，不重复维护）。 */
+      "GNZ48-G": [
+        { name: "双面偶像",
+          cond: st => (((st.decisions && st.decisions.jpMode) || st.jpMode) !== "replicate"),
+          units: [
+            { song: "梦想咖啡厅", size: 3 },
+            { song: "9 to 9", size: 2 },
+            { song: "MC Queen", size: 1 },
+            { song: "美杜莎的温柔", size: 3 },
+            { song: "Im not your girl", size: 5 },
+            { song: "I wanna be your girl", size: 3 },
+          ] },
+      ],
+      "GNZ48-NIII": [
+        { name: "第1人称",
+          cond: st => (((st.decisions && st.decisions.jpMode) || st.jpMode) !== "replicate"),
+          units: [
+            { song: "精灵", size: 4 },
+            { song: "粉红狙击手", size: 3 },
+            { song: "上下左右", size: 4 },
+            { song: "暴走少女", size: 4 },
+            { song: "Mario My Love", size: 1 },
+          ] },
+      ],
+      "GNZ48-Z": [
+        { name: "代号林和西",
+          cond: st => (((st.decisions && st.decisions.jpMode) || st.jpMode) !== "replicate"),
+          units: [
+            { song: "她和她", size: 2 },
+            { song: "Love Letter", size: 1 },
+            { song: "初吻练习曲", size: 4 },
+            { song: "都不会", size: 3 },
+            { song: "自以为（粤语版）", size: 6 },
+          ] },
+      ],
+      "BEJ48-E": [
+        { name: "奇幻加冕礼",
+          cond: st => (((st.decisions && st.decisions.jpMode) || st.jpMode) !== "replicate"),
+          units: [
+            { song: "公主号", size: 3 },
+            { song: "暗夜脚步声", size: 4 },
+            { song: "一千零一夜", size: 3 },
+            { song: "爱的魔法", size: 4 },
+            { song: "灰姑娘的玻璃手机", size: 2 },
+          ] },
+      ],
+      "BEJ48-J": [
+        { name: "因为喜欢你",
+          cond: st => (((st.decisions && st.decisions.jpMode) || st.jpMode) !== "replicate"),
+          /* 拼盘公演：曲目按用户口径，各曲 unit 人数按游戏既有曲表挂载
+             （温布顿之梦3/燃烧的道路2/都是夜风惹的祸1/Don't touch3/单恋对角线3） */
+          units: [
+            { song: "温布顿之梦", size: 3 },
+            { song: "燃烧的道路", size: 2 },
+            { song: "都是夜风惹的祸", size: 1 },
+            { song: "Don't touch", size: 3 },
+            { song: "单恋对角线", size: 3 },
+          ] },
+      ],
+      /* 2017·Team HII 双配置：
+         ① 复刻线（用户口径 2027-01-02）→ 复刻《偶像的黎明》（五曲）；
+         ② 原创线《十八个闪耀瞬间》（用户口径 2026-12-27）：拼盘过渡公演
+            （过往公演曲目拼盘·荣耀日/雨中钢琴师/温布顿之梦出 2016《手牵手》套）。
+         题名真源 repTitles.HII（data_story_2017.js）同步《偶像的黎明》
+         （与 Team X 复刻题名同名——按用户口径，两队各自显示）。 */
+      HII: [
+        { name: "偶像的黎明",
+          cond: st => (((st.decisions && st.decisions.jpMode) || st.jpMode) === "replicate"),
+          units: [
+            { song: "少女的遗憾", size: 3 },
+            { song: "巧克力之吻", size: 3 },
+            { song: "单恋对角线", size: 3 },
+            { song: "天国小子", size: 4 },
+            { song: "娜塔莎", size: 3 },
+          ] },
+        { name: "十八个闪耀瞬间",
+          cond: st => (((st.decisions && st.decisions.jpMode) || st.jpMode) !== "replicate"),
+          units: [
+            { song: "荣耀日", size: 3 },
+            { song: "雨中钢琴师", size: 3 },
+            { song: "Blue Rose", size: 4 },
+            { song: "禁忌的爱", size: 2 },
+            { song: "巧克力之吻", size: 3 },
+            { song: "温布顿之梦", size: 3 },
+          ] },
+      ],
+      /* 2017·Team NII 双配置 + 复刻线配置：
+         ① 复刻线（用户口径 2027-01-02）→ 复刻《勇气重生》（五曲）；
+         ② 原创线·2016《专属派对》未立项（含事件暂缓 defer）→ 2017 主线立项《专属派对》（曲目同 2016 套）；
+         ③ 原创线·2016 已立项《专属派对》→ 2017 NII 改排《以爱之名》。
+         题名真源 repTitles.NII（data_story_2017.js）同步《勇气重生》。 */
       NII: [
+        { name: "勇气重生",
+          cond: st => (((st.decisions && st.decisions.jpMode) || st.jpMode) === "replicate"),
+          units: [
+            { song: "再见制服", size: 3 },
+            { song: "错过奇迹", size: 3 },
+            { song: "王子殿下", size: 3 },
+            { song: "献给明天的吻", size: 4 },
+            { song: "心的港湾", size: 3 },
+          ] },
         { name: "专属派对",
           cond: st => (((st.decisions && st.decisions.jpMode) || st.jpMode) !== "replicate")
             && !((st.decisions && st.decisions.orig_NII) === "专属派对"),
@@ -9447,11 +9769,21 @@ const Game = {
             { song: "梦中的婚礼", size: 2 },
           ] },
       ],
-      /* 2017·Team SII 双配置（原创路线·按 2016.5 策划会立项状态分流·用户口径 2026-12-26）：
-         ① 2016《心的旅程》未立项（含事件暂缓 defer）→ 2017 主线立项《心的旅程》（曲目同 2016 套）；
-         ② 2016 已立项《心的旅程》→ 2017 SII 改排《第48区》（曲目待用户补充——units 缺省
-            走通用模板，公演名照常显示）。复刻线 SII 走复刻《目击者》，无本配置。 */
+      /* 2017·Team SII 双配置 + 复刻线配置：
+         ① 复刻线（用户口径 2027-01-02）→ 复刻《前所未有》（五曲）；
+         ② 原创线·2016《心的旅程》未立项（含事件暂缓 defer）→ 2017 主线立项《心的旅程》（曲目同 2016 套）；
+         ③ 原创线·2016 已立项《心的旅程》→ 2017 SII 改排《第48区》。
+         题名真源 repTitles.SII（data_story_2017.js）同步《前所未有》。 */
       SII: [
+        { name: "前所未有",
+          cond: st => (((st.decisions && st.decisions.jpMode) || st.jpMode) === "replicate"),
+          units: [
+            { song: "握你的手", size: 3 },
+            { song: "燃烧的道路", size: 2 },
+            { song: "爱的加速器", size: 1 },
+            { song: "星的彼岸", size: 4 },
+            { song: "仙人掌与淘金热", size: 6 },
+          ] },
         { name: "心的旅程",
           cond: st => (((st.decisions && st.decisions.jpMode) || st.jpMode) !== "replicate")
             && !((st.decisions && st.decisions.orig_SII) === "心的旅程"),
@@ -9473,19 +9805,54 @@ const Game = {
             { song: "寒夜", size: 1 },
           ] },
       ],
-      /* 2017·Team X《梦想的旗帜》仅原创路线（cond 条件配置——复刻线 Team X 走复刻
-         《偶像的黎明》，无史实配置回退通用模板）。原创路线下**无论主线是否完成**
-         本配置恒生效（用户口径 2026-12-26 修订：2016.7 已立项或 2016 暂缓后随 2017
-         主线⑥立项，站位规格均按本配置取）。 */
-      X: { name: "梦想的旗帜",
-        cond: st => ((st.decisions && st.decisions.jpMode) || st.jpMode) !== "replicate",
-        units: [
-          { song: "梦", size: 3 },
-          { song: "水手服", size: 4 },
-          { song: "无可替代", size: 3 },
-          { song: "Monster", size: 4 },
-          { song: "人鱼", size: 2 },
-        ] },
+      /* 2017·Team XII 双配置（用户口径 2027-01-02）：
+         ① 复刻线 → 复刻《永恒之光》（五曲）；
+         ② 原创线（补主线）→ 主线立项《代号XII》。
+         XII 保留编制路线（xiiKept18）下 2017 实存即参与站位与主线⑥。 */
+      XII: [
+        { name: "永恒之光",
+          cond: st => (((st.decisions && st.decisions.jpMode) || st.jpMode) === "replicate"),
+          units: [
+            { song: "黑天使", size: 3 },
+            { song: "心型病毒", size: 3 },
+            { song: "恋爱禁止条例", size: 3 },
+            { song: "傲娇女孩", size: 3 },
+            { song: "盛夏的花", size: 4 },
+          ] },
+        { name: "代号XII",
+          cond: st => ((st.decisions && st.decisions.jpMode) || st.jpMode) !== "replicate",
+          units: [
+            { song: "她和她", size: 2 },
+            { song: "Love Letter", size: 1 },
+            { song: "初吻练习曲", size: 4 },
+            { song: "都不会", size: 3 },
+            { song: "自以为", size: 6 },
+          ] },
+      ],
+      /* 2017·Team X 双配置：
+         ① 复刻线（用户口径 2027-01-02）→ 复刻《青春派对》（四曲·含两个 8 人大 unit）；
+         ② 原创线《梦想的旗帜》恒生效（cond 条件配置——原创路线下**无论主线是否完成**
+            本配置恒生效：2016.7 已立项或 2016 暂缓后随 2017 主线⑥立项，站位规格均按本配置取）。
+         题名真源 repTitles.X（data_story_2017.js）同步《青春派对》。 */
+      X: [
+        { name: "青春派对",
+          cond: st => (((st.decisions && st.decisions.jpMode) || st.jpMode) === "replicate"),
+          units: [
+            { song: "Blue Rose", size: 4 },
+            { song: "禁忌的爱", size: 2 },
+            { song: "雨中动物园", size: 8 },
+            { song: "浪漫夏日", size: 8 },
+          ] },
+        { name: "梦想的旗帜",
+          cond: st => ((st.decisions && st.decisions.jpMode) || st.jpMode) !== "replicate",
+          units: [
+            { song: "梦", size: 3 },
+            { song: "水手服", size: 4 },
+            { song: "无可替代", size: 3 },
+            { song: "Monster", size: 4 },
+            { song: "人鱼", size: 2 },
+          ] },
+      ],
     },
     "2025": {
       SII: { name: "INTO THE LIGHT", units: [
@@ -10292,6 +10659,7 @@ const Game = {
 
   addLog(st, month, text, tone) {
     if (!text) return;                       // 空文本（如待弹窗的中转结果）不入日志
+    if (!st.log) st.log = [];                // 兜底：最小伪造存档（如 test-monthly22）无 log 字段
     st.log.unshift({ month, text, tone: tone || "normal" });
     if (st.log.length > 120) st.log.pop();
   },
@@ -10793,6 +11161,51 @@ const Game = {
       st.morale = Math.max(0, st.morale - 2);
       this.addLog(st, st.month, "沈馨/曾昕妍 协商解约离团（录音风波；传闻录音没收封存；违约金合计 " + this.SXZXY_PENALTY + " 万；" + relNote + "）。", "bad");
       text = "法务带着封存袋上门那天，两个人都明白没有转圜了。录音设备当场封存，标签只有一行字：2026-02 生活中心录音（涉密）。解约协议签得很快——那段录音里到底有什么，从此只有档案柜知道。";
+    }
+    return { text: text, tone: "normal" };
+  },
+
+  /* 【2026·12月·私联实锤（用户口径 2027-01-02 批次）】年末最后一天，曾昕妍的私联对象
+     爆出两人聊天记录与翻牌记录，披露多项违纪：多次违规收受礼物；聊天中提及和沈馨的
+     风波并要求私联对象组织攻击沈馨；沈馨翻牌提及的「曾带女朋友进入生活中心」被做实
+     一半（至少那时曾昕妍确实有女朋友）。无论后续处置如何，此次事件都是曾昕妍违纪的
+     铁证。结算 sxzxy25dSettle 三案（tag/value 由 UI 登记、effect 只结算——同源陷阱①）：
+     · out  解除合约：违纪解除（不支付违约金——口径同卢晨昕 2024 私联案），离团终止
+       清 liveBan；violationDqHit（违规事件·同队失格值连带）+ dqCalmMark（离团处置
+       ·原队伍 2 个月失格值免涨窗）；士气-2 热度-3（Agent 拟定可调）。
+     · idft 移籍 IDFT：停公演安排，转直播岗（保留合约）——口径同吴婳祎案/刘诗彤案
+       （status="idft"、team=IDFT、清 branch 字段与职务）；violationDqHit 连带。
+     · none 暂时不予处理：档案留档（截图封存），不做人事处置、无数值结算；
+       violationDqHit 连带（违规事件已发生，处置方式不影响连带口径）。
+     幂等卫兵在事件 gate（decisions.sxzxy25d 由选项 tag/value 登记），结算函数不再
+     复刻卫兵（同源陷阱①）。 */
+  sxzxy25dSettle(st, mode) {
+    st = st || this.st;
+    const m = st.members.find(x => x.name === "曾昕妍"
+      && (x.status === "active" || x.status === "branch" || x.status === "idft"));
+    if (!m) return { text: "记录里找不到曾昕妍的在册信息——人事系统出了岔子。", tone: "blocked" };
+    /* 违规事件·失格值连带：三案通算（铁证已爆，无论处置如何，同队队员都压了块石头） */
+    this.violationDqHit(st, "曾昕妍");
+    let text;
+    if (mode === "out") {
+      m.status = "left";
+      m.liveBan = false; m.liveBanUntil = null;   // 离团终止处理清封禁标记（AGENTS 口径）
+      m.captain = false; m.vice = false;
+      m.note = (m.note ? m.note + "；" : "") + "2026-12 私联实锤 · 违纪解除合约离团（不支付违约金）";
+      this.dqCalmMark(st, "曾昕妍");               // 违纪离团处置：原队伍 2 个月失格值免涨窗
+      st.morale = Math.max(0, st.morale - 2);
+      st.heat = Math.max(0, st.heat - 3);
+      this.addLog(st, st.month, "曾昕妍 违纪解除合约离团（私联实锤：违规收礼/组织攻击同队成员/恋爱铁证；不支付违约金）。", "bad");
+      text = "解约协议在今年的最后一个工作日送进了她的房间。没有违约金——条例写明的违纪解除，不需要公司掏一分钱。她在交接单上签了字，没有提任何异议，行李是第二天一早搬走的。\n\n生活中心的门禁记录里，几个月前的那几条访客登记还在。做实了一半的事，就这样停在了「一半」上。";
+    } else if (mode === "idft") {
+      m.status = "idft"; m.team = "IDFT"; m.branchTeam = null; m.branchLabel = null;
+      m.captain = false; m.vice = false;
+      m.note = (m.note ? m.note + "；" : "") + "2026-12 私联实锤 · 移入 IDFT（停公演，转直播岗）";
+      this.addLog(st, st.month, "曾昕妍 移入 IDFT（私联实锤风波：停公演，转直播岗，保留合约）。", "bad");
+      text = "公告赶在跨年前发出：曾昕妍暂停公演安排，转入 IDFT 以直播工作为主。聊天记录她删不掉，粉丝群里的截图也撤不回——合约还在，公演的名单上从此没有她。\n\n离组那天她收拾得很慢。没有人送，也没有人拦。";
+    } else {
+      this.addLog(st, st.month, "私联实锤暂不处理：截图证据封存留档，未做人事处置。", "normal");
+      text = "证据封存进了档案柜，处理意见那一栏空着。年底了——人心浮动，帖子的热度沉得快，或许等过完年，会有一个更合适的时机。\n\n只是那沓截图安静地躺在柜子里，每一页都是实据。";
     }
     return { text: text, tone: "normal" };
   },
@@ -11810,11 +12223,11 @@ const Game = {
           disabled: st.month < 2 || st.month > 6 || st.geDone },
         { id: "rt", main: true, name: "筹备金曲大赏", desc: "舞台编排与新歌打磨（12月大赏前，筹备度+20）",
           disabled: st.month < 10 || st.month > 12 || st.rtDone },
-        { id: "orig", main: true, name: this.isReplicate(st) ? "复刻公演排练" : "原创公演制作", desc: this.isReplicate(st) ? "排练日方授权的四套新复刻公演（每套40万排练成本；主线⑥）" : "为本部各队各制作一套原创公演（每套80万，源头计划曲库支援则60万；主线⑥" + (this.origPrePlanned(st).length ? "——" + this.origPrePlanned(st).join("、") + "已于 2016 先行策划，不在本线" : "") + "）",
+        { id: "orig", main: true, name: this.isReplicate(st) ? "复刻公演排练" : "原创公演制作", desc: this.isReplicate(st) ? "排练日方授权的" + this.origTeamsTotal(st) + "套新复刻公演（每套40万排练成本；主线⑥）" : "为本部各队各制作一套原创公演（每套80万，源头计划曲库支援则60万；主线⑥" + (this.origPrePlanned(st).length ? "——" + this.origPrePlanned(st).join("、") + "已于 2016 先行策划，不在本线" : "") + "）",
           disabled: !this.origTeamsLeft(st).length || st.money < (this.isReplicate(st) ? 50 : (st.decisions.akbSplit === "original" || st.flags.originalSongsStarted ? 70 : 90)) },
-        { id: "coachVo", main: true, name: "唱功特训", desc: "一对一特训：目标成员唱功+6 羁绊+4（耗资20万；主线③）" },
-        { id: "coachDa", main: true, name: "舞蹈特训", desc: "一对一特训：目标成员舞蹈+6 羁绊+4（耗资20万；主线③）" },
-        { id: "coachMc", main: true, name: "MC特训", desc: "一对一特训：目标成员MC+6 羁绊+4（耗资20万；主线③）" },
+        { id: "coachVo", main: true, name: "唱功特训", desc: "一对一特训：目标成员唱功+2 羁绊+4（每月每项限一次·耗资20万；主线③）" },
+        { id: "coachDa", main: true, name: "舞蹈特训", desc: "一对一特训：目标成员舞蹈+2 羁绊+4（每月每项限一次·耗资20万；主线③）" },
+        { id: "coachMc", main: true, name: "MC特训", desc: "一对一特训：目标成员MC+2 羁绊+4（每月每项限一次·耗资20万；主线③）" },
         { id: "visit", main: true, name: this.branchDutyPost(st) ? "分团巡访" : "走访成员", desc: this.branchDutyPost(st) ? "赴" + this.branchDutyPost(st) + "与成员谈心：羁绊↑ 士气↑ 叶盛负担↓" : "与一名成员谈心：羁绊↑ 士气↑ 叶盛负担↓" },
         { id: "duty", name: this.branchDutyPost(st) ? "分团事务值班" : "替叶盛值班", desc: this.branchDutyPost(st) ? "巡查" + this.branchDutyPost(st) + "口袋48成员房间发言，揪出不适宜发言：叶盛负担↓" : "巡查口袋48成员房间发言，揪出其中 1~2 条不适宜发言：叶盛负担↓（全部精准命中-15）" },
         { id: "show", name: "剧场公演", desc: "稳定票仓：资金↑ 热度↑ 士气↓" },
@@ -11872,9 +12285,9 @@ const Game = {
           disabled: st.month < 2 || st.month > 6 || st.geDone },
         { id: "rt", main: true, name: "筹备金曲大赏", desc: "舞台编排与新歌打磨（12月大赏前，筹备度+20）",
           disabled: st.month < 10 || st.month > 12 || st.rtDone },
-        { id: "coachVo", main: true, name: "唱功特训", desc: "一对一特训：目标成员唱功+6 羁绊+4（耗资20万；主线③）" },
-        { id: "coachDa", main: true, name: "舞蹈特训", desc: "一对一特训：目标成员舞蹈+6 羁绊+4（耗资20万；主线③）" },
-        { id: "coachMc", main: true, name: "MC特训", desc: "一对一特训：目标成员MC+6 羁绊+4（耗资20万；主线③）" },
+        { id: "coachVo", main: true, name: "唱功特训", desc: "一对一特训：目标成员唱功+2 羁绊+4（每月每项限一次·耗资20万；主线③）" },
+        { id: "coachDa", main: true, name: "舞蹈特训", desc: "一对一特训：目标成员舞蹈+2 羁绊+4（每月每项限一次·耗资20万；主线③）" },
+        { id: "coachMc", main: true, name: "MC特训", desc: "一对一特训：目标成员MC+2 羁绊+4（每月每项限一次·耗资20万；主线③）" },
         { id: "visit", main: true, name: this.branchDutyPost(st) ? "分团巡访" : "走访成员", desc: this.branchDutyPost(st) ? "赴" + this.branchDutyPost(st) + "与成员谈心：羁绊↑ 士气↑ 叶盛负担↓" : "与一名成员谈心：羁绊↑ 士气↑ 叶盛负担↓" },
         { id: "duty", name: this.branchDutyPost(st) ? "分团事务值班" : "替叶盛值班", desc: this.branchDutyPost(st) ? "巡查" + this.branchDutyPost(st) + "口袋48成员房间发言，揪出不适宜发言：叶盛负担↓" : "巡查口袋48成员房间发言，揪出其中 1~2 条不适宜发言：叶盛负担↓（全部精准命中-15）" },
         { id: "show", name: "剧场公演", desc: "稳定票仓：资金↑ 热度↑ 士气↓" },
@@ -12287,9 +12700,9 @@ const Game = {
           disabled: st.month < 2 || st.month > 6 || st.geDone },
         { id: "rt", main: true, name: "筹备金曲大赏", desc: "舞台编排与新歌打磨（12月大赏前，筹备度+20）",
           disabled: st.month < 10 || st.month > 12 || st.rtDone },
-        { id: "coachVo", main: true, name: "唱功特训", desc: "一对一特训：目标成员唱功+6 羁绊+4（耗资20万）" },
-        { id: "coachDa", main: true, name: "舞蹈特训", desc: "一对一特训：目标成员舞蹈+6 羁绊+4（耗资20万）" },
-        { id: "coachMc", main: true, name: "MC特训", desc: "一对一特训：目标成员MC+6 羁绊+4（耗资20万）" },
+        { id: "coachVo", main: true, name: "唱功特训", desc: "一对一特训：目标成员唱功+2 羁绊+4（每月每项限一次·耗资20万）" },
+        { id: "coachDa", main: true, name: "舞蹈特训", desc: "一对一特训：目标成员舞蹈+2 羁绊+4（每月每项限一次·耗资20万）" },
+        { id: "coachMc", main: true, name: "MC特训", desc: "一对一特训：目标成员MC+2 羁绊+4（每月每项限一次·耗资20万）" },
         { id: "visit", main: true, name: this.branchDutyPost(st) ? "分团巡访" : "走访成员", desc: this.branchDutyPost(st) ? "赴" + this.branchDutyPost(st) + "与成员谈心：羁绊↑ 士气↑ 叶盛负担↓" : "与一名成员谈心：羁绊↑ 士气↑ 叶盛负担↓" },
         { id: "duty", name: this.branchDutyPost(st) ? "分团事务值班" : "替叶盛值班", desc: this.branchDutyPost(st) ? "巡查" + this.branchDutyPost(st) + "口袋48成员房间发言，揪出不适宜发言：叶盛负担↓" : "巡查口袋48成员房间发言，揪出其中 1~2 条不适宜发言：叶盛负担↓（全部精准命中-15）" },
         { id: "show", name: "剧场公演", desc: "稳定票仓：资金↑ 热度↑ 士气↓" },
@@ -12355,9 +12768,9 @@ const Game = {
           disabled: st.month < 2 || st.month > 6 || st.geDone },
         { id: "rt", main: true, name: "筹备金曲大赏", desc: st.rtCancelled ? "金曲大赏已被取消" : "舞台编排与新歌打磨（12月大赏前，筹备度+20）",
           disabled: st.rtCancelled || st.month < 10 || st.month > 12 || st.rtDone },
-        { id: "coachVo", main: true, name: "唱功特训", desc: "一对一特训：目标成员唱功+6 羁绊+4（耗资20万；主线③）" },
-        { id: "coachDa", main: true, name: "舞蹈特训", desc: "一对一特训：目标成员舞蹈+6 羁绊+4（耗资20万；主线③）" },
-        { id: "coachMc", main: true, name: "MC特训", desc: "一对一特训：目标成员MC+6 羁绊+4（耗资20万；主线③）" },
+        { id: "coachVo", main: true, name: "唱功特训", desc: "一对一特训：目标成员唱功+2 羁绊+4（每月每项限一次·耗资20万；主线③）" },
+        { id: "coachDa", main: true, name: "舞蹈特训", desc: "一对一特训：目标成员舞蹈+2 羁绊+4（每月每项限一次·耗资20万；主线③）" },
+        { id: "coachMc", main: true, name: "MC特训", desc: "一对一特训：目标成员MC+2 羁绊+4（每月每项限一次·耗资20万；主线③）" },
         { id: "visit", main: true, name: "走访成员", desc: "与一名成员谈心：羁绊↑ 士气↑ 叶盛负担↓" },
         { id: "duty", name: "替叶盛值班", desc: "巡查口袋48成员房间发言，揪出其中 1~2 条不适宜发言：叶盛负担↓（全部精准命中-15）" },
         { id: "show", name: "剧场公演", desc: "稳定票仓：资金↑ 热度↑ 士气↓" },
@@ -12443,6 +12856,183 @@ const Game = {
     return { text: "演技特训开课：" + stu.name + " 将随 " + men.name + " 进组学艺半年——期满按导师演技结算收获（导师演技越高，收获越高）；学艺期间不能进行其他特训，也不参与全团特训。（资金-40万；行动点-1）", tone: "good" };
   },
 
+  /* ==================== 工作人员配置系统（用户口径 2027-01-02） ====================
+     为各队配置舞蹈老师/声乐老师，随堂加成对应项的一对一特训（coachDa/coachVo）：
+     · 基础教师：2016 开档仅两人——马跃（舞蹈·加成最多）/ 小朱（舞蹈·次之），
+       免费随堂；两人均只任教舞蹈项，声乐项早期只能外聘。
+     · 外聘：未配置教师的队伍可花资金外聘（加成最低），按月计费（月费/项·月），
+       配置/更换/清空动作本身不收费。
+     · 教师池扩展：殿堂偶像（hall 在册卡）与毕业安置留任者（续约丝芭签约 / 转任
+       工作人员——非影视部、非荣誉毕业生）此后均可任教；成员教师加成按其成员卡
+       对应能力折算（高能力成员加成可超过基础教师）。
+     · 配置存 st.flags.staffCfg = { 队伍键: { da: 教师键|null, vo: 教师键|null } }
+       （flags 全线 Object.assign 跨年携带，同源陷阱②无需逐 carryTo 登记）。
+     · 教师带教上限（用户口径 2027-01-02）：一名老师最多同时带 3 支队伍（`STAFF_TEAM_CAP`，
+       计全部 da/vo 槽位在配数；外聘不限——每次外聘视为不同老师）；超编配置在 staffAssign
+       拦截（UI 选师窗同步灰禁）。
+     · 加成仅作用于对应项一对一特训；全团特训（train）不受影响。 */
+  STAFF_TEAM_CAP: 3,     // 一名老师最多同时带 3 支队伍（Agent 拟定可调；外聘不限）
+  /* 【养成感平衡（用户口径 2027-01-02）】一对一项特训基础增益：原 +6 过快（最优配置
+     5 个月练满双项），下调至 +2 并叠加每月每项一次的冷却（coach 冷却见 doAction coach
+     分支）；最优配置（马跃随堂+外聘）下 2016 最低实力成员练满舞蹈+唱功约 2~3 年。 */
+  COACH_BASE: 2,         // 一对一项特训基础增益（Agent 拟定可调）
+  STAFF_BASE: [
+    { key: "mayue",   name: "马跃", sk: "da", bonus: 2 },   // 舞蹈（加成最多·Agent 拟定可调）
+    { key: "xiaozhu", name: "小朱", sk: "da", bonus: 1 },   // 舞蹈（次之·Agent 拟定可调）
+  ],
+  STAFF_HIRE_BONUS: 1,   // 外聘老师加成（最低·Agent 拟定可调）
+  STAFF_HIRE_FEE: 5,     // 外聘月费（万/项·月，Agent 拟定可调）
+  STAFF_NPC_MIN: 1,      // 成员教师加成下限（Agent 拟定可调）
+  STAFF_NPC_MAX: 3,      // 成员教师加成上限（Agent 拟定可调）
+  STAFF_NPC_DIV: 30,     // 成员教师能力折算除数（round(能力/30)；Agent 拟定可调）
+
+  staffCfgOf(st) {
+    st = st || this.st;
+    if (!st.flags.staffCfg) st.flags.staffCfg = {};
+    return st.flags.staffCfg;
+  },
+
+  /* 成员的队伍键：本部=team 短键；分团=建制队复合键（如 "BEJ48-B"）/ 纯番号（预备生层）
+     ——与 STAGE_REAL 复合键同构（brSubOf 同源解析）。 */
+  staffTeamKey(m) {
+    if (m.status === "branch" && m.branchTeam) {
+      const sub = this.brSubOf(m);
+      return sub ? m.branchTeam + "-" + sub : m.branchTeam;
+    }
+    return m.team;
+  },
+
+  /* 队伍键 → 展示名（本部 Team X / 预备生 / 分团复合键） */
+  staffTeamName(key) {
+    if (key === "PREP") return "预备生";
+    const i = key.indexOf("-");
+    if (i > 0) return key.slice(0, i) + " Team" + key.slice(i + 1);
+    return "Team " + key;
+  },
+
+  /* 当前可配置的队伍清单：按在册可特训成员（active/branch·非殿堂·非影视部）动态派生；
+     排序：本部四队（headTeams 顺序）→ 预备生 → 分团队列（按分团名+番号）。 */
+  staffTeams(st) {
+    st = st || this.st;
+    const keys = [];
+    for (const m of st.members) {
+      if (m.status !== "active" && m.status !== "branch") continue;
+      if (m.hall || m.film) continue;
+      const k = this.staffTeamKey(m);
+      if (k && keys.indexOf(k) < 0) keys.push(k);
+    }
+    const head = this.headTeams(st);
+    keys.sort((a, b) => {
+      const ia = head.indexOf(a) >= 0 ? head.indexOf(a) : a === "PREP" ? head.length : 99;
+      const ib = head.indexOf(b) >= 0 ? head.indexOf(b) : b === "PREP" ? head.length : 99;
+      if (ia !== ib) return ia - ib;
+      if (ia === 99 && a !== b) return a < b ? -1 : 1;
+      return 0;
+    });
+    return keys;
+  },
+
+  staffBaseNpc(key) {
+    for (const b of this.STAFF_BASE) if (b.key === key) return b;
+    return null;
+  },
+
+  /* 成员教师对应项加成：按成员卡能力折算（round(能力/30)，下限 STAFF_NPC_MIN
+     上限 STAFF_NPC_MAX；无技能体系旧卡按 pwr 兑底）。 */
+  staffMemberBonus(card, sk) {
+    const ability = card.skills && card.skills[sk] != null ? card.skills[sk] : (card.pwr != null ? card.pwr : 30);
+    return Math.max(this.STAFF_NPC_MIN, Math.min(this.STAFF_NPC_MAX, Math.round(ability / this.STAFF_NPC_DIV)));
+  },
+
+  /* 可用教师池：基础两人 + 殿堂偶像（hall 在册·非影视部）+ 毕业安置留任者（status="staff"
+     转任工作人员 / status="left"+siba 续约丝芭签约——非影视部 film、非荣誉毕业生 honorGrad）。
+     成员教师两项（da/vo）均可任教，加成按成员卡对应能力折算。 */
+  staffPool(st) {
+    st = st || this.st;
+    const base = this.STAFF_BASE.map(b => ({ key: b.key, name: b.name, sk: b.sk, bonus: b.bonus, member: false }));
+    const mem = st.members.filter(m =>
+      (m.hall && !m.film && (m.status === "active" || m.status === "branch"))
+      || m.status === "staff"
+      || (m.status === "left" && m.siba && !m.honorGrad && !m.film))
+      .map(m => ({ key: m.id, name: m.name, sk: null, bonus: null, member: true, card: m }));
+    return base.concat(mem);
+  },
+
+  /* 槽位当前教师信息：{key,name,bonus,src}（src: base|member|hire）；未配置/配置失效→null */
+  staffSlotInfo(st, teamKey, sk) {
+    st = st || this.st;
+    const cfg = this.staffCfgOf(st)[teamKey];
+    const key = cfg && cfg[sk];
+    if (!key) return null;
+    if (key === "hire") return { key: "hire", name: "外聘老师", bonus: this.STAFF_HIRE_BONUS, src: "hire" };
+    const b = this.staffBaseNpc(key);
+    if (b) return b.sk === sk ? { key, name: b.name, bonus: b.bonus, src: "base" } : null;
+    const card = st.members.find(m => m.id === key);
+    if (!card) return null;   // 教师卡已不在数据中（异常旧档）→ 视为未配置
+    return { key, name: card.name, bonus: this.staffMemberBonus(card, sk), src: "member" };
+  },
+
+  /* 某教师当前带教队伍数（计全部 da/vo 槽位在配数；exceptTeam 换配前排除目标槽） */
+  staffTeacherLoad(st, key, exceptTeam) {
+    st = st || this.st;
+    const cfg = st.flags.staffCfg;
+    if (!cfg) return 0;
+    let n = 0;
+    for (const tk in cfg) {
+      if (tk === exceptTeam) continue;
+      const c = cfg[tk];
+      if (c && (c.da === key || c.vo === key)) n++;
+    }
+    return n;
+  },
+
+  /* 配置/更换/清空一个槽位（npcKey=null 清空；幂等）；月费在 settle 按在配外聘槽计 */
+  staffAssign(st, teamKey, sk, npcKey) {
+    st = st || this.st;
+    if (sk !== "da" && sk !== "vo") return { text: "未知的教学项。", tone: "blocked" };
+    const cfg = this.staffCfgOf(st);
+    if (!cfg[teamKey]) cfg[teamKey] = { da: null, vo: null };
+    if (npcKey && npcKey !== "hire" && !this.staffBaseNpc(npcKey)
+      && !st.members.find(m => m.id === npcKey))
+      return { text: "该教师不在可用名单中。", tone: "blocked" };
+    const prev = cfg[teamKey][sk];
+    if (npcKey && npcKey !== "hire" && npcKey !== prev
+      && this.staffTeacherLoad(st, npcKey, teamKey) >= this.STAFF_TEAM_CAP) {
+      const nb = this.staffBaseNpc(npcKey);
+      const nName = nb ? nb.name : (st.members.find(m => m.id === npcKey) || {}).name;
+      return { text: nName + " 已任教 " + this.STAFF_TEAM_CAP + " 支队伍（一名老师最多带 "
+        + this.STAFF_TEAM_CAP + " 队）——请先为其卸下任一队伍的职务，或改聘其他老师。", tone: "blocked" };
+    }
+    cfg[teamKey][sk] = npcKey || null;
+    const tName = this.staffTeamName(teamKey);
+    const skName = sk === "da" ? "舞蹈" : "声乐";
+    if (prev === (npcKey || null)) return { text: tName + " 的" + skName + "教师配置未变动。", tone: "normal" };
+    let text;
+    if (!npcKey) text = tName + " 的" + skName + "教师已清空（该项特训回到无随堂加成）。";
+    else if (npcKey === "hire") text = tName + " 已外聘" + skName + "老师（加成最低；月费 " + this.STAFF_HIRE_FEE + " 万）。";
+    else {
+      const b = this.staffBaseNpc(npcKey);
+      const nName = b ? b.name : (st.members.find(m => m.id === npcKey) || {}).name;
+      const load = this.staffTeacherLoad(st, npcKey);
+      text = tName + " 的" + skName + "教师已配置为 " + nName
+        + "（随堂加成 +" + (b ? b.bonus : this.staffMemberBonus(st.members.find(m => m.id === npcKey), sk))
+        + "；已带 " + load + "/" + this.STAFF_TEAM_CAP + " 队）。";
+    }
+    this.addLog(st, st.month, "工作人员配置：" + text, "normal");
+    this.save();
+    return { text: text, tone: "normal" };
+  },
+
+  /* 本月外聘费用（settle 支出项）：按在配外聘槽数 × 月费计 */
+  staffHireCost(st) {
+    st = st || this.st;
+    const cfg = st.flags.staffCfg;
+    if (!cfg) return 0;
+    let n = 0;
+    for (const tk in cfg) for (const sk of ["da", "vo"]) if (cfg[tk] && cfg[tk][sk] === "hire") n++;
+    return n * this.STAFF_HIRE_FEE;
+  },
+
   /* 【v0.13.1】全线通用：在各年代线行动列表末尾追加「队伍团建」 */
   listActions() {
     const st = this.st;
@@ -12461,7 +13051,7 @@ const Game = {
     for (const ct of [["coachVo", "唱功"], ["coachDa", "舞蹈"], ["coachMc", "MC"]]) {
       if (!acts.some(a => a.id === ct[0])) {
         acts.push({ id: ct[0], main: true, name: ct[1] + "特训",
-          desc: "一对一特训：目标成员" + ct[1] + "+6 羁绊+4（耗资20万；可选本部/分团在籍成员）",
+          desc: "一对一特训：目标成员" + ct[1] + "+2 羁绊+4（每月每项限一次·耗资20万；可选本部/分团在籍成员）",
           disabled: st.money < 20, disabledTip: st.money < 20 ? "资金不足（需≥20万）" : "" });
       }
     }
@@ -12480,6 +13070,17 @@ const Game = {
           desc: "指定成员向影视部成员一对一学艺半年（固定 6 个月，可跨年）：收获按导师演技×0.4（导师演技越高收获越高）羁绊+6（耗资40万；导师：" + mentors.slice(0, 3).map(m => m.name + "·演技" + m.skills.ac).join("、") + (mentors.length > 3 ? " 等" : "") + "）",
           disabled: st.money < 40, disabledTip: st.money < 40 ? "资金不足（需≥40万）" : "" });
       }
+    }
+    /* 【全线通用·工作人员配置（用户口径 2027-01-02）】为各队配置舞蹈/声乐老师：
+       基础教师马跃/小朱（舞蹈·免费随堂）；殿堂偶像与毕业安置留任者可任教；
+       未配置可外聘（加成最低·月费 STAFF_HIRE_FEE 万/项）。 */
+    {
+      const hired = Math.round(this.staffHireCost(st) * 10) / 10;
+      acts.push({
+        id: "staff", main: true, name: "工作人员配置",
+        desc: "为各队配置舞蹈老师/声乐老师——马跃/小朱随堂指导（免费）；殿堂偶像与毕业安置留任者可任教；外聘老师加成最低（月费 " + this.STAFF_HIRE_FEE + " 万/项）"
+          + (hired > 0 ? "；当前外聘月费 " + hired + " 万" : ""),
+      });
     }
     /* 2020 疫情 1~3 月 / 2022 奥密克戎停演 3~6 月：聚众类行动（队伍团建）停办 */
     const lockPeak = (st.era === "2020" && st.month <= 3) || this.omicronLock22(st);
@@ -12870,6 +13471,11 @@ const Game = {
     let res = { text: "", tone: "normal" };
 
     switch (id) {
+      case "staff": {
+        /* 【工作人员配置（用户口径 2027-01-02）】先弹配置窗（早退不耗AP），槽位落地
+           在 Game.staffAssign（窗口内即配即生效，无月度拍板） */
+        return { text: "", tone: "staffPick" };
+      }
       case "teamBld": {
         /* 【v0.13.1】队伍团建（全线通用）：先弹队伍选择窗（早退不耗AP），选定后落地 */
         if (st.era === "2020" && st.month <= 3) return { text: "政策红线：疫情期间聚众活动不能进行。", tone: "blocked" };
@@ -13103,7 +13709,7 @@ const Game = {
       }
       case "orig": {
         const repOrig = this.isReplicate(st);
-        if (!this.origTeamsLeft(st).length) return { text: repOrig ? "四支队伍的复刻公演都已排练完成。" : "四支队伍的原创公演都已制作完成。", tone: "blocked" };
+        if (!this.origTeamsLeft(st).length) return { text: repOrig ? this.origTeamsTotal(st) + "支队伍的复刻公演都已排练完成。" : this.origTeamsTotal(st) + "支队伍的原创公演都已制作完成。", tone: "blocked" };
         const discount = st.decisions.akbSplit === "original" || st.flags.originalSongsStarted;
         const cost = repOrig ? 40 : (discount ? 60 : 80);
         if (st.money < cost + 10) return { text: "资金不足（" + (repOrig ? "复刻公演排练" : "原创公演") + "需" + cost + "万）。", tone: "blocked" };
@@ -13119,18 +13725,36 @@ const Game = {
         if (st.flags.actTrain && st.flags.actTrain.student === (m && m.name))
           return { text: m.name + " 正在演技特训中（" + st.flags.actTrain.mentor + " 一对一指导，剩余 " + st.flags.actTrain.left + " 个月）——不能同时进行其他特训。", tone: "blocked" };
         if (!m || (m.status !== "active" && m.status !== "branch")) return null;
-        st.money = Math.max(0, st.money - 20);
         const sk = id === "coachVo" ? "vo" : id === "coachDa" ? "da" : "mc";
         const SKN = { vo: "唱功", da: "舞蹈", mc: "MC" };
-        if (m.skills) { m.skills[sk] = Math.min(90, m.skills[sk] + 6); this.syncPwr(m); }
-        else if (m.pwr != null) m.pwr = Math.min(90, m.pwr + 6);
+        /* 【养成感平衡（用户口径 2027-01-02）】同一成员同一技能项每月限特训一次——
+           技能沉淀需要时间；键=era-month，跨月自动恢复，旧键留存无害（flags 跨年携带）。 */
+        st.flags = st.flags || {};
+        st.flags.coachCd = st.flags.coachCd || {};
+        const cdKey = m.id + ":" + sk;
+        if (st.flags.coachCd[cdKey] === st.era + "-" + st.month)
+          return { text: m.name + " 本月已完成过这项特训（每月每项限一次）——技能沉淀需要时间，下月再安排。", tone: "blocked" };
+        st.flags.coachCd[cdKey] = st.era + "-" + st.month;
+        st.money = Math.max(0, st.money - 20);
+        /* 【工作人员配置（用户口径 2027-01-02）】对应项特训随堂加成：成员所在队伍
+           已配置教师（马跃/小朱/殿堂偶像/毕业安置留任者）→ 基础增益上叠加教师加成；
+           外聘加成最低；未配置/声乐无教师则维持基础增益。MC 项不设教师。 */
+        const slot = (id === "coachVo" || id === "coachDa")
+          ? this.staffSlotInfo(st, this.staffTeamKey(m), sk) : null;
+        const bonus = slot ? slot.bonus : 0;
+        const gain = this.COACH_BASE + bonus;
+        if (m.skills) { m.skills[sk] = Math.min(90, m.skills[sk] + gain); this.syncPwr(m); }
+        else if (m.pwr != null) m.pwr = Math.min(90, m.pwr + gain);
         m.bond = this.clamp(m.bond + 4, 0, 100);
         /* 【2020·黄婷婷承诺线】特训她计数（htt19=promise 专属；兑现需特训≥3次；三项特训均计） */
         if (st.era === "2020" && st.decisions.htt19 === "promise" && m.name === "黄婷婷") {
           st.flags.httCoach20 = (st.flags.httCoach20 || 0) + 1;
         }
         res = { text: "你为" + m.name + "安排了一周" + SKN[sk] + "特训，一条一条抠细节。"
-          + "（" + SKN[sk] + "+6 羁绊+4 资金-20万" + (m.skills ? "；聚合实力随四维均值重算" : "") + "）", tone: "main" };
+          + (slot ? " " + slot.name + "全程随堂指导，抠得比平时更细。" : "")
+          + "（" + SKN[sk] + "+" + gain + " 羁绊+4 资金-20万"
+          + (slot ? "；含" + slot.name + "随堂加成 +" + bonus : "")
+          + (m.skills ? "；聚合实力随四维均值重算" : "") + "）", tone: "main" };
         break;
       }
       case "tv": {
@@ -14045,7 +14669,10 @@ const Game = {
     /* 【日本模式（用户口径 2026-XX）】复刻线进行中：月度成本上浮（日方授权/分成）——
        2020 主线④和平分手完成后恢复；分手前的 2020 疫情支出减半同口径含本项。 */
     const jpCost = this.jpModeOn(st) ? this.JP_MODE_COST : 0;
-    const rawExpense = salary + top7 + branchCost + fixed - wageWaive + jpCost + dormCost;
+    /* 【工作人员配置（用户口径 2027-01-02）】外聘老师月费：按在配外聘槽数 ×
+       STAFF_HIRE_FEE 计（内部教师免费；未配置不计费） */
+    const staffCost = this.staffHireCost(st);
+    const rawExpense = salary + top7 + branchCost + fixed - wageWaive + jpCost + dormCost + staffCost;
     /* 2020 疫情年：1~3 月公司半速运转，支出减半 */
     let expense = Math.round(st.era === "2020" && st.month <= 3 ? rawExpense * 0.5 : rawExpense);
     /* 【经营模式（用户口径 2026-12-22）】难度特则：收入×0.92 / 支出×1.12（BIZ，数值可调）；
@@ -14057,7 +14684,7 @@ const Game = {
     }
     return {
       income: incomeOut, expense, net: incomeOut - expense,
-      detail: { salary, top7, top7Count: t7.n, branchCost, fixed, hqCount, brCount, wageWaive, jpCost, dormCost, live: liveShow, liveCount },
+      detail: { salary, top7, top7Count: t7.n, branchCost, fixed, hqCount, brCount, wageWaive, jpCost, dormCost, staffCost, live: liveShow, liveCount },
     };
   },
 
@@ -14373,6 +15000,23 @@ const Game = {
         steps.push({ type: "chain", events: [STORY.gnzReorg23Call, STORY.gnzReorg23Pick] });
       }
     }
+    /* ⑤* 【2016·NⅢ舞蹈教师风波（用户口径 2027-01-02）】分团官宣（=五期生落分团·
+       分团主线完成）次月注入：左婧媛联合队友公共平台质疑带训教师（来电，caller 按
+       Team NIII 舞蹈特训教师动态显示，未配置/外聘 → 泛称「舞蹈老师」）→ 拍板后
+       承接点将窗（pickMode zjy16t，两段 chain 下发——含 pickMode 的事件不走来电，
+       见 ui.stepVN 口径）。主线未完成则顺延至官宣次月（announceMonth+1 即完成月
+       次月）；中断未拍板 → 此后逐月重注入（flags.zjy16Pending）；12 月才官宣
+       （次月不存在）→ 12 月兜底。 */
+    if (st.era === "2016" && st.branch.announce && !st.decisions.zjy16) {
+      if (st.month === st.branch.announceMonth + 1) st.flags.zjy16Pending = true;
+      const zjyDue = (st.flags.zjy16Pending && st.month > st.branch.announceMonth)
+        || (st.month === 12 && st.branch.announceMonth >= 12);
+      if (zjyDue && STORY.zjy16Call && STORY.zjy16Pick
+        && st.members.find(m => m.name === "左婧媛" && m.status === "branch")) {
+        st.flags.zjy16Pending = false;
+        steps.push({ type: "chain", events: [STORY.zjy16Call, STORY.zjy16Pick] });
+      }
+    }
     /* ⑤* 【2025·TEB48 名称使用权（用户口径 2026-XX 批次）】主线三完成且拍板
        「推荐立项」（decisions.hk25Report=recommend，完成时登记 flags.hk25ReportMonth）
        → 次月注入 TEB48 名称使用权商议剧情（办公室谈判，非通话，不占月度表）。
@@ -14420,6 +15064,14 @@ const Game = {
     if (st.era === "2025" && st.decisions.pf25Net === "go" && !st.flags.pf25NetDone && !st.geDone && st.month >= 7) {
       steps.push(this.pf25NetSettle(st));
     }
+    /* ⑥' 【全线通用·用户口径 2027-01-02】5 月总选速报 / 6 月总选中报开榜：
+       放在月度事件之后、总选结算之前，让当月拍板（如 2024 章程、2025 网络小总选）
+       即时反映到榜单；公开方式同当年总选，资金在最终总选结算中扣除。 */
+    if (st.month === 5 || st.month === 6) {
+      const interim = this.geInterimSettle(st, st.month === 5 ? "flash" : "mid");
+      if (interim) steps.push(interim);
+    }
+
     /* ⑥ 七月：总选举结算（2020 疫情年、2021「春潮」年与 2022「元宇宙」年、2023「交棒」、2024「焕新」、2025「启航」延迟至 8 月开榜，见下） */
     if (st.month === 7 && !st.geDone && st.era !== "2020" && st.era !== "2021" && st.era !== "2022" && st.era !== "2023" && st.era !== "2024" && st.era !== "2025") {
       steps.push(this.resolveGE(st));
@@ -14631,12 +15283,14 @@ const Game = {
     const rel = this.relGet(st, ma.id, mb.id) || 0;
     let s = (ma.pop + mb.pop) * 1.5 + ((ma.pwr || 0) + (mb.pwr || 0)) + rel * 0.3
       + st.gePlan * 0.3 + st.heat * 0.25 + this.rnd(0, 16);
-    if (partnerLine) s += ((ma.bond || 0) + (mb.bond || 0)) * 0.25;   // 总监羁绊加成（总选线限定）
+    if (partnerLine) s += ((ma.bond || 0) + (mb.bond || 0)) * 0.25
+      + (ma.geBoost || 0) + (mb.geBoost || 0);   // 总监羁绊 + 速报/中报名次加成（总选线限定，不影响综艺线）
     return s;
   },
 
   resolveGEPartner21(st) {
     st.geDone = true;
+    this.applyGeInterimBoost(st);   // 速报/中报名次加成（用户口径 2027-01-02）
     const pairs = (st.decisions.gePairs21 || []).filter(p => Array.isArray(p) && p.length === 2);
     /* 参赛池含分团在籍卡（组队全团可选） */
     const pool = st.members.filter(m => (m.status === "active" || m.status === "branch" || m.status === "idft") && !m.hall && m.team !== "HALL");
@@ -14652,7 +15306,7 @@ const Game = {
     }
     for (const m of pool) {
       if (used[m.name]) continue;
-      entries.push({ ms: [m], score: m.pop * 1.5 + st.gePlan * 0.3 + st.heat * 0.25 + this.rnd(0, 16) });
+      entries.push({ ms: [m], score: m.pop * 1.5 + st.gePlan * 0.3 + st.heat * 0.25 + (m.geBoost || 0) + this.rnd(0, 16) });
     }
     entries.sort((a, b) => b.score - a.score);
     /* 【2021·苏杉杉后援会事件（用户口径 2026-XX）】拍档模式排名较正常下降 2 位
@@ -14701,19 +15355,21 @@ const Game = {
       rewardNames.push("第" + (i + 1) + "名 " + e.ms.map(m => m.name).join(" & ") + "（+" + rewards[i] + "万 / 好感度+" + relUp[i] + "）");
     });
     st.money += bonus;
-    const money = Math.round(120 + st.heat * 0.8 + this.geHostBonus(st));
+    const interimDeduct = this.geInterimIncomeDone(st);   // 扣除速报/中报已入账资金（不重复获取）
+    const money = Math.max(0, Math.round(120 + st.heat * 0.8 + this.geHostBonus(st)) - interimDeduct);
     st.money += money;
     st.heat = this.clamp(st.heat + 12, 0, 100);
     this.addLog(st, st.month, "《最佳拍档》总选开榜（公开前33名），最佳拍档：" + champLabel + "。"
       + (st.flags["geHost" + st.era] ? "（主持人 " + st.flags["geHost" + st.era] + "：收益加成 +" + this.geHostBonus(st) + " 万）" : "")
-      + (rewardNames.length ? "前三队伍额外奖励：" + rewardNames.join("；") + "。" : ""), "gold");
+      + (rewardNames.length ? "前三队伍额外奖励：" + rewardNames.join("；") + "。" : "")
+      + (interimDeduct ? "（已扣除速报/中报已入账 " + interimDeduct + " 万，不重复计收）" : ""), "gold");
     const narr = STORY.geNarrative.good;
     const crownPages = STORY.geNarrative.crown.map(p => ({
       ...p, s: p.s === "{top1}" ? champ.ms.map(m => m.name).join(" & ") : p.s, t: this.fmt(p.t),
     }));
     const aftermath = STORY.geAftermath21(st);
     return {
-      type: "geResult", top48: st.geResult.top48, bejTop7: null, gnzTop7: null, money,
+      type: "geResult", top48: st.geResult.top48, bejTop7: null, gnzTop7: null, money, interimDeduct,
       title: "「最佳拍档」偶像年度人气总决选 · 结果",
       pagesAfter: [...crownPages, ...narr.map(p => ({ ...p, t: this.fmt(p.t) })),
         ...aftermath.map(p => ({ ...p, t: this.fmt(p.t) }))],
@@ -15103,6 +15759,7 @@ const Game = {
      本年度冠军组合另获双人旅行综艺（tag bp22Travel22 留档）。 */
   resolveGEPartner22(st) {
     st.geDone = true;
+    this.applyGeInterimBoost(st);   // 速报/中报名次加成（用户口径 2027-01-02）
     const pairs = (st.decisions.gePairs22 || []).filter(p => Array.isArray(p) && p.length === 2);
     const pool = st.members.filter(m => (m.status === "active" || m.status === "branch" || m.status === "idft") && !m.hall && m.team !== "HALL");
     const byName = {};
@@ -15117,7 +15774,7 @@ const Game = {
     }
     for (const m of pool) {
       if (used[m.name]) continue;
-      entries.push({ ms: [m], score: m.pop * 1.5 + st.gePlan * 0.3 + st.heat * 0.25 + this.rnd(0, 16) });
+      entries.push({ ms: [m], score: m.pop * 1.5 + st.gePlan * 0.3 + st.heat * 0.25 + (m.geBoost || 0) + this.rnd(0, 16) });
     }
     entries.sort((a, b) => b.score - a.score);
     const top33 = entries.slice(0, 33).map((e, i) => ({
@@ -15154,19 +15811,21 @@ const Game = {
       rewardNames.push("第" + (i + 1) + "名 " + e.ms.map(m => m.name).join(" & ") + "（+" + rewards[i] + "万 / 好感度+" + relUp[i] + "）");
     });
     st.money += bonus;
-    const money = Math.round(120 + st.heat * 0.8 + this.geHostBonus(st));
+    const interimDeduct = this.geInterimIncomeDone(st);   // 扣除速报/中报已入账资金（不重复获取）
+    const money = Math.max(0, Math.round(120 + st.heat * 0.8 + this.geHostBonus(st)) - interimDeduct);
     st.money += money;
     st.heat = this.clamp(st.heat + 12, 0, 100);
     this.addLog(st, st.month, "年度最佳拍档开榜（公开前33名），年度拍档：" + champLabel + "。"
       + (st.flags["geHost" + st.era] ? "（主持人 " + st.flags["geHost" + st.era] + "：收益加成 +" + this.geHostBonus(st) + " 万）" : "")
-      + (rewardNames.length ? "前三队伍额外奖励：" + rewardNames.join("；") + "。" : ""), "gold");
+      + (rewardNames.length ? "前三队伍额外奖励：" + rewardNames.join("；") + "。" : "")
+      + (interimDeduct ? "（已扣除速报/中报已入账 " + interimDeduct + " 万，不重复计收）" : ""), "gold");
     const narr = STORY.geNarrative.good;
     const crownPages = STORY.geNarrative.crown.map(p => ({
       ...p, s: p.s === "{top1}" ? champ.ms.map(m => m.name).join(" & ") : p.s, t: this.fmt(p.t),
     }));
     const aftermath = STORY.geAftermath22(st);
     return {
-      type: "geResult", top48: st.geResult.top48, bejTop7: null, gnzTop7: null, money,
+      type: "geResult", top48: st.geResult.top48, bejTop7: null, gnzTop7: null, money, interimDeduct,
       title: "年度最佳拍档 · 结果",
       pagesAfter: [...crownPages, ...narr.map(p => ({ ...p, t: this.fmt(p.t) })),
         ...aftermath.map(p => ({ ...p, t: this.fmt(p.t) }))],
@@ -15180,6 +15839,7 @@ const Game = {
      本年度冠军组合另获双人旅行综艺（tag bp23Travel23 留档）。 */
   resolveGEPartner23(st) {
     st.geDone = true;
+    this.applyGeInterimBoost(st);   // 速报/中报名次加成（用户口径 2027-01-02）
     const pairs = (st.decisions.gePairs23 || []).filter(p => Array.isArray(p) && p.length === 2);
     const pool = st.members.filter(m => (m.status === "active" || m.status === "branch" || m.status === "idft") && !m.hall && m.team !== "HALL");
     const byName = {};
@@ -15194,7 +15854,7 @@ const Game = {
     }
     for (const m of pool) {
       if (used[m.name]) continue;
-      entries.push({ ms: [m], score: m.pop * 1.5 + st.gePlan * 0.3 + st.heat * 0.25 + this.rnd(0, 16) });
+      entries.push({ ms: [m], score: m.pop * 1.5 + st.gePlan * 0.3 + st.heat * 0.25 + (m.geBoost || 0) + this.rnd(0, 16) });
     }
     entries.sort((a, b) => b.score - a.score);
     const top33 = entries.slice(0, 33).map((e, i) => ({
@@ -15231,19 +15891,21 @@ const Game = {
       rewardNames.push("第" + (i + 1) + "名 " + e.ms.map(m => m.name).join(" & ") + "（+" + rewards[i] + "万 / 好感度+" + relUp[i] + "）");
     });
     st.money += bonus;
-    const money = Math.round(120 + st.heat * 0.8 + this.geHostBonus(st));
+    const interimDeduct = this.geInterimIncomeDone(st);   // 扣除速报/中报已入账资金（不重复获取）
+    const money = Math.max(0, Math.round(120 + st.heat * 0.8 + this.geHostBonus(st)) - interimDeduct);
     st.money += money;
     st.heat = this.clamp(st.heat + 12, 0, 100);
     this.addLog(st, st.month, "年度最佳拍档开榜（公开前33名），年度拍档：" + champLabel + "。"
       + (st.flags["geHost" + st.era] ? "（主持人 " + st.flags["geHost" + st.era] + "：收益加成 +" + this.geHostBonus(st) + " 万）" : "")
-      + (rewardNames.length ? "前三队伍额外奖励：" + rewardNames.join("；") + "。" : ""), "gold");
+      + (rewardNames.length ? "前三队伍额外奖励：" + rewardNames.join("；") + "。" : "")
+      + (interimDeduct ? "（已扣除速报/中报已入账 " + interimDeduct + " 万，不重复计收）" : ""), "gold");
     const narr = STORY.geNarrative.good;
     const crownPages = STORY.geNarrative.crown.map(p => ({
       ...p, s: p.s === "{top1}" ? champ.ms.map(m => m.name).join(" & ") : p.s, t: this.fmt(p.t),
     }));
     const aftermath = STORY.geAftermath23(st);
     return {
-      type: "geResult", top48: st.geResult.top48, bejTop7: null, gnzTop7: null, money,
+      type: "geResult", top48: st.geResult.top48, bejTop7: null, gnzTop7: null, money, interimDeduct,
       title: "年度最佳拍档 · 结果",
       pagesAfter: [...crownPages, ...narr.map(p => ({ ...p, t: this.fmt(p.t) })),
         ...aftermath.map(p => ({ ...p, t: this.fmt(p.t) }))],
@@ -15965,6 +16627,138 @@ const Game = {
     st.flags.ge20Idft = idftList;
   },
 
+  /* ==================== 总选速报（5月）/ 中报（6月）·全线通用（用户口径 2027-01-02） ====================
+     · 速报每年 5 月公布，只按人气排序；中报每年 6 月公布，不计羁绊加成；
+     · 公开方式同当年总选（传统/2020/2024~ 公开前48名带票数；2021~2023 组队制公开前33名带票数）；
+     · 票数约为最终总选票数 1/3 与 1/2（最终 score×1200，故速报×400、中报×600）；
+     · 两报均获资金（GE_INTERIM.money，Agent 拟定可调），在最终总选结算中扣除，不重复获取；
+     · 按总选筹备度 st.gePlan 分档，当期最终总选预测名次的前 N 名成员不投速报/中报（藏票）；
+     · 最终总选时，在速报/中报获得过名次（入选公布名单）的成员获得 geBoost 加成。
+     排序与避投判定均无随机项（不扰动既有总选 RNG 序列）；flags 按 era 分键，跨年不串档。 */
+  GE_INTERIM: {
+    /* 筹备度档次：gePlan < max 命中该档（Agent 拟定可调；总选筹备行动每次 +18） */
+    tiers: [
+      { max: 35, flashSkip: 24, midSkip: 10, label: "无筹备度或筹备度低" },
+      { max: 65, flashSkip: 16, midSkip: 7, label: "筹备度中等" },
+      { max: 100, flashSkip: 3, midSkip: 3, label: "筹备中等以上但未满" },
+      { max: Infinity, flashSkip: 0, midSkip: 0, label: "筹备度已满" },
+    ],
+    votePerScore: 1200,              // 与 resolveGE 展示票数同源
+    voteDiv: { flash: 3, mid: 2 },   // 速报 1/3、中报 1/2
+    money: {
+      flash: { base: 20, heat: 0.25, plan: 0.25, heatUp: 2 },
+      mid:   { base: 30, heat: 0.35, plan: 0.35, heatUp: 3 },
+    },
+    boost: { flash: 3, mid: 4 },     // 速报入榜+3 / 中报入榜+4（可叠加，Agent 拟定可调）
+  },
+
+  /* 总选参选池唯一出口（resolveGE 与速报/中报共用，避免三处口径脱节） */
+  geCandidatePool(st) {
+    const extraPool = st.era === "2027"
+      ? (st.branch27 && st.branch27.open ? st.members.filter(m => m.status === "branch" && m.branchTeam === "WHN48") : [])
+      : (st.branch && st.branch.announce ? st.members.filter(m => m.status === "branch") : []);
+    if (parseInt(st.era, 10) >= 2020) extraPool.push(...st.members.filter(m => m.status === "idft"));
+    /* HALL 不参选；赵嘉敏仅 2016 不参选；2024 起总团长不参选；虚拟形象回归不参选；
+       2020 除赵嘉敏外一期生不参选（一期生合约年）。 */
+    return this.activeMembers(st).concat(extraPool)
+      .filter(m => !(st.era === "2016" && m.name === "赵嘉敏") && m.team !== "HALL"
+        && !(parseInt(st.era, 10) >= 2024 && m.ztc)
+        && !m.vf)
+      .filter(m => st.era !== "2020" || m.gen !== "一期生" || m.name === "赵嘉敏");
+  },
+
+  /* 当年总选公开名次数（公开方式同当年总选） */
+  geInterimPublishCount(st) {
+    const y = parseInt(st.era, 10);
+    return (y >= 2021 && y <= 2023 && st.decisions.geMode21 === "partner") ? 33 : 48;
+  },
+
+  /* 筹备度档次 → 速报/中报避投高名次人数 */
+  geInterimTier(st) {
+    const plan = st.gePlan || 0;
+    for (const t of this.GE_INTERIM.tiers) if (plan < t.max) return t;
+    return this.GE_INTERIM.tiers[this.GE_INTERIM.tiers.length - 1];
+  },
+
+  /* 当期最终总选名次预测（确定性，无随机）：判定「高名次成员不投速报/中报」 */
+  geInterimProjection(st) {
+    const wp = 1.1, wb = st.era === "2016" ? 0.8 : 0.6;   // 与 resolveGE 权重同源（避开源码级正则锚点 pwrW/bondW）
+    return this.geCandidatePool(st)
+      .map(m => ({ m, score: m.pop * 1.5 + (m.pwr || 0) * wp + m.bond * wb
+        + (st.gePlan || 0) * 0.3 + (st.heat || 0) * 0.25 + (m.geBoost || 0) }))
+      .sort((a, b) => b.score - a.score || (a.m.name < b.m.name ? -1 : 1));
+  },
+
+  /* 速报/中报单次开榜（kind = "flash" | "mid"）；flags 按 era 分键，幂等 */
+  geInterimSettle(st, kind) {
+    const cfg = this.GE_INTERIM.money[kind];
+    if (!cfg) return null;
+    const flagKey = "geInterim" + (kind === "flash" ? "Flash" : "Mid") + st.era;
+    if (st.flags[flagKey]) return null;
+    const tier = this.geInterimTier(st);
+    const skip = kind === "flash" ? tier.flashSkip : tier.midSkip;
+    const proj = this.geInterimProjection(st);
+    const absent = proj.slice(0, skip).map(r => r.m.name);   // 高名次藏票不投
+    const scored = proj.filter(r => absent.indexOf(r.m.name) < 0).map(r => {
+      const m = r.m;
+      const score = kind === "flash"
+        ? (m.pop || 0)                                                    // 速报：只按人气排序
+        : (m.pop || 0) * 1.5 + (m.pwr || 0) * 1.1
+          + (st.gePlan || 0) * 0.3 + (st.heat || 0) * 0.25 + (m.geBoost || 0);  // 中报：不计羁绊加成
+      return { m, score, votes: Math.round(score * this.GE_INTERIM.votePerScore / this.GE_INTERIM.voteDiv[kind]) };
+    }).sort((a, b) => b.score - a.score || (a.m.name < b.m.name ? -1 : 1));
+    const publish = this.geInterimPublishCount(st);
+    const list = scored.slice(0, publish).map((r, i) => ({
+      rank: i + 1, name: r.m.name,
+      team: r.m.status === "branch" ? r.m.branchTeam : r.m.team,
+      votes: r.votes,
+    }));
+    const income = Math.round((cfg.base + (st.heat || 0) * cfg.heat + (st.gePlan || 0) * cfg.plan)
+      * (st.era === "2020" ? 0.5 : 1));
+    st.money += income;
+    st.heat = this.clamp(st.heat + cfg.heatUp, 0, 100);
+    st.flags[flagKey] = {
+      done: true, kind, tier: tier.label, skip, absent,
+      list, names: list.map(r => r.name), money: income,
+    };
+    this.addLog(st, st.month, (kind === "flash" ? "总选速报" : "总选中报") + "公布（" + tier.label
+      + "，前" + skip + "名未投票）：公开前" + list.length + "名，榜首 " + (list[0] ? list[0].name : "——")
+      + "；资金+" + income + "万（总选结算时扣除，不重复计收）。", "gold");
+    return {
+      type: "geInterim", kind, title: kind === "flash" ? "5月 · 总选速报" : "6月 · 总选中报",
+      sub: (kind === "flash" ? "只按人气排序" : "不计羁绊加成") + " · 总选筹备度 " + (st.gePlan || 0)
+        + "/100（" + tier.label + "，前" + skip + "名未投票）",
+      list, money: income,
+      pagesAfter: [{ nar: true, t: (kind === "flash"
+        ? "五月的速报先放出了第一份榜单——只看人气，票数约是最终总选的三分之一。"
+        : "六月的中报接上——这一份把舞台与筹备的分量算了进去，唯独不算与总监的羁绊，票数约是最终总选的二分之一。")
+        + "\n\n按筹备进度，前 " + skip + " 名这次没有投票，榜单从下一梯队开始揭晓。"
+        + (list[0] ? "领跑的是 " + list[0].name + "（" + (list[0].votes / 10000).toFixed(1) + " 万票）。" : "")
+        + "\n\n速报/中报收入 " + income + " 万已入账，最终总选结算时会扣除，不会重复计收。" }],
+    };
+  },
+
+  /* 本年速报+中报已得资金（最终总选结算扣除，不重复获取） */
+  geInterimIncomeDone(st) {
+    const a = st.flags["geInterimFlash" + st.era], b = st.flags["geInterimMid" + st.era];
+    return (a && a.money ? a.money : 0) + (b && b.money ? b.money : 0);
+  },
+
+  /* 最终总选加成：在速报/中报获得过名次（入选公布名单）的成员 geBoost 叠加 */
+  applyGeInterimBoost(st) {
+    const b = this.GE_INTERIM.boost;
+    const f = st.flags["geInterimFlash" + st.era], m = st.flags["geInterimMid" + st.era];
+    const fn = f ? f.names : [], mn = m ? m.names : [];
+    let cnt = 0;
+    for (const member of this.geCandidatePool(st)) {
+      let add = 0;
+      if (fn.indexOf(member.name) >= 0) add += b.flash;
+      if (mn.indexOf(member.name) >= 0) add += b.mid;
+      if (add) { member.geBoost = (member.geBoost || 0) + add; cnt++; }
+    }
+    return cnt;
+  },
+
   resolveGE(st) {
     st.geDone = true;
     /* 【2021·方案一 geMode21=partner】《最佳拍档》改造总选：两人一组参赛，
@@ -15982,28 +16776,18 @@ const Game = {
       for (const m of this.activeMembers(st)) if (m.bond >= 40) m.geBoost = (m.geBoost || 0) + 6;
       st.morale = this.clamp(st.morale + 8, 0, 100);
     }
+    /* 【总选速报/中报名次加成（用户口径 2027-01-02）】在速报/中报获得过名次的成员
+       获得 geBoost 加成（速报+3 / 中报+4，可叠加）——先于计分排名落地。 */
+    this.applyGeInterimBoost(st);
     // 计分排名：SNH48 在籍成员 + 分团成员（2016 官宣后参选；2017 含全部分团；2027 含WHN48 开业后成员）。
-    // HALL 不参选；赵嘉敏仅 2016 年不参选（史实：本年未参加第三届总决选，无论在籍状态）——
-    // 2017+ 按在籍状态自然判定：学业线 2017-09 学成归队后自 2018 总选恢复参选，
-    // 官司暂休线 2018-06 毕业离团自然退出；2017 年 7 月总选时学业线尚未归队（rest 不在池）。
+    // 参选池、HALL/赵嘉敏/总团长/虚拟形象回归/2020 一期生排除口径统一经 geCandidatePool。
     /* 【总选计分权重·自更新年起持续生效（用户口径 2026-XX 全修）】
        实力（pwr）权重 1.1：2017 年更新引入，此后持续生效、不再按线枚举（原白名单漏 2020~2023/2026）；
        2016 按用户口径同权重计入。羁绊权重 0.6 随实力权重同批更新、持续生效；仅 2016 维持原口径 0.8。
        （2026 线成员卡无 pwr 字段——权重乘 0 无副作用，通道保留供后续线启用。） */
     const pwrW = 1.1;                               // 实力权重（占比第二；2017 起持续生效，2016 同权重）
     const bondW = st.era === "2016" ? 0.8 : 0.6;    // 羁绊权重（2017 起 0.6 持续生效；2016 原口径 0.8）
-    const extraPool = st.era === "2027"
-      ? (st.branch27 && st.branch27.open ? st.members.filter(m => m.status === "branch" && m.branchTeam === "WHN48") : [])
-      : (st.branch.announce ? st.members.filter(m => m.status === "branch") : []);
-    /* 【2020 新机制·用户口径】IDFT 训练生池成员入总选名单——入榜者可升格移籍（含分团，由玩家安排）。
-       【自更新年起持续生效（用户口径 2026-XX 全修）】era 枚举改数值比较，2026/2027 及后续新线自动
-       继承（池空时无副作用）；2020 总选除赵嘉敏外一期生不参选（一期生合约年，毕业公演后安置）。 */
-    if (parseInt(st.era, 10) >= 2020) extraPool.push(...st.members.filter(m => m.status === "idft"));
-    const pool = this.activeMembers(st).concat(extraPool)
-      .filter(m => !(st.era === "2016" && m.name === "赵嘉敏") && m.team !== "HALL"   // 荣誉殿堂/影视部成员不参选
-        && !(parseInt(st.era, 10) >= 2024 && m.ztc)   // 【2024 总选改革】总团长视为在籍但不参选（2024 起持续生效）
-        && !m.vf)   // 【2025】虚拟形象回归（塞纳河48 买断签约）在籍不参选
-      .filter(m => st.era !== "2020" || m.gen !== "一期生" || m.name === "赵嘉敏");   // 2020：除赵嘉敏外一期生不参选
+    const pool = this.geCandidatePool(st);
     /* 【成员属性系统 v2】最近一届总选排名（lastRank，供失格值自然增长判定）：
        参选池成员先清空（未入榜=未参选=null），top48 出榜后回填名次 */
     for (const p of pool) p.lastRank = null;
@@ -16139,7 +16923,9 @@ const Game = {
     /* 【2020 线特例】疫情年线上直播收费（flags.geOnline20），活动收益减半（用户口径）。
        【总选主持人（用户口径 2026-XX）】主持人人气略微提升总选收益（人气×0.3 万；
        2020 收益减半口径同步生效；组队制路径在各自结算函数内同口径接入）。 */
-    const money = Math.round((120 + st.heat * 0.8 + this.geHostBonus(st)) * (st.era === "2020" ? 0.5 : 1));
+    /* 【速报/中报资金扣除（用户口径 2027-01-02）】两报已入账资金在最终总选结算中去除，不重复获取。 */
+    const interimDeduct = this.geInterimIncomeDone(st);
+    const money = Math.max(0, Math.round((120 + st.heat * 0.8 + this.geHostBonus(st)) * (st.era === "2020" ? 0.5 : 1)) - interimDeduct);
     st.money += money;
     st.heat = this.clamp(st.heat + (st.geStrategy === "focus" ? 15 : 12), 0, 100);
     /* 【2022 行业规范·逐年持续生效（用户口径 2026-XX 全修）】对外口径不再称「总选举」——
@@ -16149,7 +16935,8 @@ const Game = {
     this.addLog(st, st.month, st.era === "2022" || st.era === "2023" || st.era === "2024"
       ? "青春盛典落幕（行业规范：不再称总选举），第一名：" + ranked[0].m.name + "。全团话题度暴涨。"
       : "总选举落幕（" + (st.era === "2020" ? "线上直播" : "") + "），第一名：" + ranked[0].m.name + "。全团话题度暴涨。"
-      + (hostNm16 ? "（主持人 " + hostNm16 + "：收益加成 +" + this.geHostBonus(st) + " 万）" : ""), "gold");
+      + (hostNm16 ? "（主持人 " + hostNm16 + "：收益加成 +" + this.geHostBonus(st) + " 万）" : "")
+      + (interimDeduct ? "（已扣除速报/中报已入账 " + interimDeduct + " 万，不重复计收）" : ""), "gold");
 
     const narr = st.geStrategy === "balance" ? STORY.geNarrative.balance : STORY.geNarrative.good;
     const crownPages = STORY.geNarrative.crown.map(p => ({
@@ -16204,6 +16991,7 @@ const Game = {
     }
     return {
       type: "geResult", top48: st.geResult.top48, bejTop7: st.geResult.bejTop7, gnzTop7: st.geResult.gnzTop7, money,
+      interimDeduct,
       branchTop7: st.geResult.branchTop7 || [],
       newTop7: newTop7,
       title: title,
@@ -16952,3 +17740,57 @@ const Game = {
     return st.era + "年" + st.month + "月";
   },
 };
+
+/* ============================================================================
+   【2017 分团各队公演（用户口径 2027-01-02）】复刻线 GNZ48/BEJ48 各队 2017
+   公演配置除 G/B 改《心的旅程》外与 2016 相同——复刻 cond 条目由本块追加、
+   引用既有配置对象（引用共享，同源不重复维护）。GNZ48-Z/BEJ48-J 的 cond 只读
+   flags.brStage16——旗标跨年携带，2017 复刻线沿用 2016.8 m8_16_brstage 拍板
+   结果。G/NIII/Z/BEJ48-E/BEJ48-J 已在 2017 节显式登记原创线公演（双面偶像/
+   第1人称/代号林和西/奇幻加冕礼/因为喜欢你）——本块对已存在键追加复刻线
+   cond 条目（复刻线 jpMode=replicate 且沿用 2016 各条目自身 cond——Z/J 的
+   拍板旗标分支逐条带过）；BEJ48-B 两线恒《心的旅程》不复用 2016 配置。
+   【用户口径 2027-01-02 修订】2017 复刻线 GNZ48-G 改《心的旅程》；
+   BEJ48-B 原创/复刻两线均《心的旅程》（曲表直接引用 2017·SII《心的旅程》
+   配置，不重复维护）；非复刻线 G 仍《双面偶像》。
+   ========================================================================== */
+(function brStage17Alias() {
+  const s16 = Game.STAGE_REAL["2016"], s17 = Game.STAGE_REAL["2017"];
+  const isRep = st => (((st.decisions && st.decisions.jpMode) || st.jpMode) === "replicate");
+  /* 《心的旅程》曲表引用 2017·SII 同套 */
+  const heart = (s17.SII || []).find(c => c.name === "心的旅程");
+  /* 复刻线改《心的旅程》队伍（B 两线恒生效，在循环内提前处理） */
+  const repChange = heart ? ["GNZ48-G"] : [];
+  for (const k of ["GNZ48-G", "GNZ48-NIII", "GNZ48-Z", "BEJ48-B", "BEJ48-E", "BEJ48-J"]) {
+    if (!s16[k]) continue;
+    /* BEJ48-B 两线恒《心的旅程》（用户口径 2027-01-02） */
+    if (k === "BEJ48-B" && heart) { s17[k] = { name: heart.name, units: heart.units }; continue; }
+    const alt = repChange.indexOf(k) >= 0 ? heart : null;
+    if (!s17[k]) {
+      if (!alt) { s17[k] = s16[k]; continue; }
+      /* 键缺失且复刻线改配：复刻线《心的旅程》，非复刻线沿用 2016 配置 */
+      const list = Array.isArray(s16[k]) ? s16[k] : [s16[k]];
+      s17[k] = [
+        { name: alt.name, cond: isRep, units: alt.units },
+        ...list.map(c => ({
+          name: c.name,
+          cond: st => !isRep(st) && (!c.cond || c.cond(st)),
+          units: c.units,
+        })),
+      ];
+      continue;
+    }
+    /* 键已存在（G/NIII/Z/E/J 双配置）：逐条追加复刻线 cond 条目，units 引用 2016 曲表；
+       2016 条目自身的 cond（如 Z/J 拍板旗标分支）在复刻线前提下继续生效；
+       复刻线改配队伍（G）以《心的旅程》曲表替代 */
+    if (Array.isArray(s17[k])) {
+      for (const c of (Array.isArray(s16[k]) ? s16[k] : [s16[k]])) {
+        s17[k].push({
+          name: alt ? alt.name : c.name,
+          cond: st => isRep(st) && (!c.cond || c.cond(st)),
+          units: alt ? alt.units : c.units,
+        });
+      }
+    }
+  }
+})();
